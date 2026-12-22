@@ -25,9 +25,13 @@ kubectl get ingressclass -o yaml | grep -q 'is-default-class: "true"' ||
   fail "The cluster has no default ingress class. Set ingressClassName in k8s/ingress.yaml."
 [ -z "$(git status --porcelain)" ] || fail "Commit your changes first, so the live site always matches a commit."
 
-pnpm test
-pnpm check
+pnpm test &
+tests=$!
+pnpm check &
+types=$!
 pnpm build
+wait "$tests"
+wait "$types"
 
 # Commit dist to the release branch, without touching the working folder.
 git fetch -q origin
