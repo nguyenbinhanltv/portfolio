@@ -5,7 +5,8 @@ export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
 
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash;
+uniform vec4 uStrike;
 uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
@@ -168,11 +169,20 @@ vec3 caustics(vec3 p, vec3 n) {
   // Waves gather the light into brighter lines.
   return (uGlow * uHolo + uCool * .25) * net * reach * (1. + uStir * 1.5);
 }
+// Lightning in the hall is a lamp above the rig for a moment. The ring of the rig stands between it and
+// the wall, and throws a band of shadow all the way around.
+vec3 struck(vec3 p, vec3 n) {
+  if (uFlash < .01) return vec3(0.);
+  vec3 to = vec3(uStrike.x, 8.9, uStrike.z) - p;
+  float d = length(to), a = max(dot(n, to / d), 0.) * 260. / (d * d + 12.);
+  if (p.y < 7.6) a *= smoothstep(.12, .5, abs(length(p.xz + to.xz * (7.6 - p.y) / to.y) - 3.6));
+  return vec3(.72, .85, 1.) * uFlash * a;
+}
 vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
   stored.x *= tilt(n, bumped, OCULUS - vP);
   stored.y *= tilt(n, bumped, lampNear(vP) - vP);
   stored.z *= tilt(n, bumped, vec3(clamp(vP.x, -3., 3.), 3., 0.) - vP);
-  return lightFrom(stored, vP);
+  return lightFrom(stored, vP) + struck(vP, bumped);
 }`;
 
 /** Colour of a node at work: moon blue with room to spare, amber as it nears its limit. */

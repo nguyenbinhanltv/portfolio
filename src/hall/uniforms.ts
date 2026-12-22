@@ -28,6 +28,9 @@ export function createUniforms() {
     uStir: { value: 0 },
     /** How hard it rains through the oculus, 0 to 1. */
     uRain: { value: 0 },
+    /** Lightning: how bright it is now, where it struck, and a number that shapes its way. */
+    uFlash: { value: 0 },
+    uStrike: { value: new THREE.Vector4() },
     uN: { value: list(MAX_NODES, () => new THREE.Vector4()) },
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** On the way back from an outage: 0 lies on the water, 1 hangs in its place. */

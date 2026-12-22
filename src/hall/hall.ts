@@ -31,6 +31,7 @@ import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
+import { Storm, STORMLIGHT } from "./storm";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -125,6 +126,7 @@ export class Hall {
   private readonly governor: Governor;
   private readonly lamps: Lamps;
   private readonly rain: Rain;
+  private readonly storm: Storm;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -224,6 +226,7 @@ export class Hall {
       coarsePointer ? 0.03 : 0.0215,
     );
     this.rain = new Rain(this.uniforms, this.quality.rain);
+    this.storm = new Storm(this.uniforms);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -236,6 +239,7 @@ export class Hall {
       this.floor.mesh,
       this.architecture.group,
       this.rain.mesh,
+      this.storm.mesh,
       this.spark.mesh,
       this.answer.mesh,
     );
@@ -255,7 +259,8 @@ export class Hall {
       this.pause();
       options.onLabels(this.labels, false);
     });
-    canvas.addEventListener("webglcontextrestored", () => {
+    canvas.addEventListener("webglcontextrestored", async () => {
+      await options.assets.revive();
       this.lost = false;
       this.resize();
       if (this.wanted) this.resume();
@@ -268,9 +273,9 @@ export class Hall {
    * scrolls and answers meanwhile. Built on first use, they would block it for seconds.
    */
   private async build(): Promise<void> {
-    const { renderer, scene, camera, post, floor, spark, answer } = this;
+    const { renderer, scene, camera, post, floor, storm, spark, answer } = this;
     renderer.setRenderTarget(post.main);
-    spark.mesh.visible = answer.mesh.visible = true;
+    storm.mesh.visible = spark.mesh.visible = answer.mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
     const effects = [post.compile(renderer), floor.water.compile(renderer)];
     // This thread has nothing to do until the shaders are ready.
@@ -291,7 +296,7 @@ export class Hall {
       pass();
       await breathe();
     }
-    spark.mesh.visible = answer.mesh.visible = false;
+    storm.mesh.visible = spark.mesh.visible = answer.mesh.visible = false;
     this.ready = true;
     if (this.wanted) this.resume();
   }
@@ -388,11 +393,13 @@ export class Hall {
     this.view = view;
   }
 
-  /** Ripples in the wet floor where a node is about to land. */
+  /** Ripples in the wet floor where a node is about to land. In a downpour lightning brings it down. */
   drop(id: string): void {
     const node = this.world.def.nodes.find((n) => n.id === id);
     if (!node) return;
-    const { x, z } = placeNode(node, this.layout);
+    const place = placeNode(node, this.layout);
+    if (this.world.nodes[id]!.down > 1) this.storm.strike(place);
+    const { x, z } = place;
     const now = this.uniforms.uT.value;
     this.floor.water.drop(x, z, now + 0.35, 1.6);
     this.floor.water.drop(x + 0.4, z + 0.3, now + 0.7, 0.8);
@@ -438,6 +445,7 @@ export class Hall {
     this.intro += Math.min(elapsed, 0.6);
 
     this.options.onFrame(dt);
+    this.storm.step(dt);
     this.powerOn(dt);
     this.follow(dt);
     this.readWorld(dt);
@@ -482,7 +490,11 @@ export class Hall {
   private get moving(): boolean {
     const opening = this.intro < 5 || this.uniforms.uMix.value < 1;
     return (
-      opening || this.riding !== undefined || this.inside !== undefined || this.travel > STEADY
+      opening ||
+      this.uniforms.uFlash.value > 0.03 ||
+      this.riding !== undefined ||
+      this.inside !== undefined ||
+      this.travel > STEADY
     );
   }
 
@@ -495,6 +507,8 @@ export class Hall {
     if (this.frames % SKY_FRAMES === 1) this.sky = skyAt(this.options.hour());
     u.uCool.value.fromArray(this.sky.shade).multiplyScalar(dawn);
     u.uBeam.value.fromArray(this.sky.beam).multiplyScalar(dawn);
+    for (const light of [u.uCool.value, u.uBeam.value])
+      light.addScaledVector(STORMLIGHT, u.uFlash.value);
     const power = this.sky.lamps * smooth(intro, 3, 4.6) * this.flicker(intro);
     u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(power);
     u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);

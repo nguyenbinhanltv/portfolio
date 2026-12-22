@@ -177,7 +177,7 @@ varying vec3 vP;
 void main() {
   if (uWave < 14.) discard;
   float cloud = fbm(vP.xz * .16 + uT * .01);
-  gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * smoothstep(14., 30., uWave), 1.);
+  gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
 
 function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
