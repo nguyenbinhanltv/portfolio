@@ -7,6 +7,7 @@ import {
   lookBack,
   OPENING,
   poseFor,
+  poseOnPaper,
   Rig,
   travel,
   type Frame,
@@ -189,4 +190,18 @@ describe("the look back at an outage", () => {
     expect(back / pose.back).toBeGreaterThan(0.95);
     expect(pan).toBe(pose.pan);
   });
+});
+
+it("comes closer for a print than for a page, and stays in the middle", () => {
+  for (const { slug } of systems)
+    for (const layout of ["tall", "side"] as const) {
+      const frame = { width: layout === "tall" ? 632 : 1372, height: 680, layout };
+      const [page, paper] = [
+        poseFor({ from: slug, to: slug, blend: 0, textBeside: true }, frame),
+        poseOnPaper(slug, frame),
+      ];
+      expect(paper.back).toBeLessThan(page.back);
+      expect(paper.shift).toBe(0);
+      expect(paper.turn).toBe(page.turn);
+    }
 });

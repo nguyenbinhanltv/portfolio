@@ -12,7 +12,7 @@ import { Floor } from "./floor";
 import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
-import type { Cut, Order } from "./forms/worker";
+import { Cutter } from "./forms/cutter";
 import { Orbit } from "./orbit";
 import { Attention, Pace } from "./pace";
 import { Post } from "./post";
@@ -37,7 +37,17 @@ import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
-import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type View } from "./shots";
+import {
+  dissolved,
+  gathered,
+  leanTo,
+  lookBack,
+  type Pose,
+  poseFor,
+  poseOnPaper,
+  Rig,
+  type View,
+} from "./shots";
 import { Spark } from "./spark";
 import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
@@ -89,6 +99,7 @@ const SPARK_SECONDS = 0.22;
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** How often names look for a better place. */
 const SETTLE_FRAMES = 6;
+const NAMELESS: Name = { x: 0, y: 0, wide: 0, tall: 0, dx: 0, dy: 0 };
 /** In units of ten jobs. */
 const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
@@ -211,13 +222,11 @@ export class Hall {
   private readonly gaze = new THREE.Vector3();
 
   /** Forms are cut on another thread, then handed over here. */
-  private readonly worker = new Worker(new URL("./forms/worker.ts", import.meta.url), {
-    type: "module",
-  });
+  private readonly cutter = new Cutter((cut) => this.relay.deliver(cut));
   private lit: readonly string[] = [];
   private held: number | undefined;
   private readonly relay = new Relay(
-    (name) => this.worker.postMessage({ name, count: this.quality.particles } satisfies Order),
+    (name) => this.cutter.order({ name, count: this.quality.particles }),
     (slot, cut) => {
       this.architecture.place(slot, cut);
       this.statue = cut.info.size;
@@ -238,6 +247,8 @@ export class Hall {
   private drawn = 0;
   private dressed = false;
   private warm = false;
+  /** Whether there is something in the mirror under the water. */
+  private mirrored = false;
   /** How often the hall has seen each service being run over. */
   private readonly overruns = new Map<string, number>();
   /** Share of its capacity the system uses, 0 to 1, eased. */
@@ -308,7 +319,6 @@ export class Hall {
       this.answer.mesh,
     );
 
-    this.worker.onmessage = ({ data }: MessageEvent<Cut>) => this.relay.deliver(data);
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -466,9 +476,62 @@ export class Hall {
     this.tempo = 1;
   }
 
+  /** Whether everything is there: the opening is over, and there is something to draw with. */
+  get standing(): boolean {
+    return !this.waiting && !this.lost && this.intro >= 4.6;
+  }
+
+  /** Turns the whole hall into its drawing for a moment, and resolves once it is one. */
+  develop(): Promise<void> {
+    return this.blueprint.print();
+  }
+
+  /**
+   * Draws the hall and the system as they stand now as a blueprint of any size: pixels of a page, and
+   * how many real ones each has. Nobody sees that, because it happens between two frames. Names keep
+   * out of each other's way there as well.
+   */
+  print(
+    width: number,
+    height: number,
+    ratio: number,
+  ): { picture: HTMLCanvasElement; names: { x: number; y: number }[] } | undefined {
+    if (!this.standing) return undefined;
+    const { renderer, camera, uniforms, post } = this;
+    const { uPlan } = uniforms;
+    const plan = uPlan.value.clone();
+    this.measure(width, height, ratio);
+    this.hidden = 0;
+    // Everything lies inside, and the centre lines cross in the middle of the system.
+    uPlan.value.set(0, 3.2, 0, 60);
+    const pose = poseOnPaper(this.world.def.slug, this);
+    const { turn, height: climb } = this.orbit;
+    this.stand(
+      pose,
+      THREE.MathUtils.degToRad(pose.turn + turn),
+      Math.max(0.6, pose.height + climb),
+    );
+    renderer.setRenderTarget(post.main);
+    renderer.render(this.scene, camera);
+    post.render(renderer, camera, camera.position.distanceTo(this.target), false);
+    const picture = document.createElement("canvas");
+    const { canvas } = this.options;
+    [picture.width, picture.height] = [canvas.width, canvas.height];
+    // Now, because the browser empties the canvas once this task is over.
+    picture.getContext("2d")!.drawImage(canvas, 0, 0);
+    const names = this.world.def.nodes.map((_, i) => ({ ...this.nameUnder(i), dx: 0, dy: 0 }));
+    settle(names, this.outlines(), width);
+
+    uPlan.value.copy(plan);
+    this.resize();
+    this.moveCamera(1e-4);
+    this.draw();
+    return { picture, names: names.map(({ x, y, dx, dy }) => ({ x: x + dx, y: y + dy })) };
+  }
+
   /** Shows the drawing of the hall under this pointer, until `finish`. */
   draft(e: PointerEvent): boolean {
-    if (this.waiting || this.intro < 4.6) return false;
+    if (!this.standing) return false;
     this.point(e);
     return (this.blueprint.held = true);
   }
@@ -641,7 +704,7 @@ export class Hall {
 
   frame(elapsed: number): void {
     const real = THREE.MathUtils.clamp(elapsed, 0.001, 0.05);
-    const { uniforms, renderer, camera, quality } = this;
+    const { uniforms, renderer, camera } = this;
     this.frames++;
     // The power-on follows real time, so a slow first second does not stretch it.
     const passed = Math.min(elapsed, 0.6);
@@ -702,14 +765,20 @@ export class Hall {
       uniforms.uStir.value = this.floor.water.unrest;
     }
 
+    this.draw();
+    this.placeLabels(real);
+  }
+
+  private draw(): void {
+    const { renderer, camera, quality } = this;
     // Lines have no mirror image.
-    if (this.warm && this.frames % quality.reflectionEvery === 0) {
+    if (this.warm && (!this.mirrored || this.frames % quality.reflectionEvery === 0)) {
+      this.mirrored = true;
       this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust, this.rain.mesh]);
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
     this.post.render(renderer, camera, camera.position.distanceTo(this.target), quality.softFocus);
-    this.placeLabels(real);
   }
 
   /** Whether a fast screen shows a difference between 60 pictures a second and more. */
@@ -980,7 +1049,7 @@ export class Hall {
   }
 
   private moveCamera(dt: number): void {
-    const { rig, target, mouse, camera, orbit } = this;
+    const { rig, mouse, camera, orbit } = this;
     this.returning.seconds += dt;
     const { arrival } = this;
     if (arrival && (arrival.seconds > 0 || this.world.nodes[arrival.id]!.down > 0)) {
@@ -1001,18 +1070,34 @@ export class Hall {
     const before = this.scratch.copy(camera.position);
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
-    const back = pose.back * (1 + open * 0.3);
-    target.set(pose.pan, pose.look, 0);
-    camera.position.set(
-      Math.sin(angle) * back,
+    const { pan, look, shift, lift } = pose;
+    this.stand(
+      {
+        back: pose.back * (1 + open * 0.3),
+        // The lens gives way under the crowd.
+        fov: pose.fov + open * 8 + this.press * 3,
+        ...{ pan, look, shift, lift },
+      },
+      angle,
       Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6),
-      Math.cos(angle) * back,
+      -mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02),
     );
     this.travel = before.distanceTo(camera.position) / dt;
-    // The lens gives way under the crowd.
-    camera.fov = pose.fov + open * 8 + this.press * 3;
+  }
+
+  /** Puts the camera there. The angle is in radians around the system. */
+  private stand(
+    pose: Pick<Pose, "back" | "fov" | "pan" | "look" | "shift" | "lift">,
+    angle: number,
+    height: number,
+    lean = 0,
+  ): void {
+    const { target, camera } = this;
+    target.set(pose.pan, pose.look, 0);
+    camera.position.set(Math.sin(angle) * pose.back, height, Math.cos(angle) * pose.back);
+    camera.fov = pose.fov;
     camera.lookAt(target);
-    camera.rotateZ(-mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02));
+    camera.rotateZ(lean);
     camera.setViewOffset(
       this.width,
       this.height,
@@ -1024,20 +1109,27 @@ export class Hall {
     camera.updateMatrixWorld();
   }
 
+  /** The place of a name under its shape. */
+  private nameUnder(i: number): Pick<Name, "x" | "y" | "wide" | "tall"> {
+    const { wide = 0, tall = 0, above = 0 } = this.options.nameSizes()[i] ?? {};
+    const p = this.scratch.copy(this.uniforms.uC.value[i]!);
+    p.y -= (this.world.def.nodes[i]!.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
+    p.project(this.camera);
+    return {
+      x: (p.x * 0.5 + 0.5) * this.width,
+      y: (0.5 - p.y * 0.5) * this.height + above,
+      wide,
+      tall,
+    };
+  }
+
   private placeLabels(dt: number): void {
     const { nodes } = this.world.def;
     const { labels, names } = this;
     const sizes = this.options.nameSizes();
     labels.length = names.length = nodes.length;
-    nodes.forEach((n, i) => {
-      const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
-      p.project(this.camera);
-      const name = (names[i] ??= { x: 0, y: 0, wide: 0, tall: 0, dx: 0, dy: 0 });
-      name.x = (p.x * 0.5 + 0.5) * this.width;
-      name.y = (0.5 - p.y * 0.5) * this.height + (sizes[i]?.above ?? 0);
-      name.wide = sizes[i]?.wide ?? 0;
-      name.tall = sizes[i]?.tall ?? 0;
+    nodes.forEach((_, i) => {
+      names[i] = Object.assign((names[i] ??= { ...NAMELESS }), this.nameUnder(i));
     });
     if (this.frames % SETTLE_FRAMES === 0) settle(names, this.outlines(), this.width);
     names.forEach(({ x, y, dx, dy }, i) => {
@@ -1055,11 +1147,27 @@ export class Hall {
 
   private resize(): void {
     const { canvas } = this.options;
-    this.width = Math.max(1, canvas.clientWidth);
-    this.height = Math.max(1, canvas.clientHeight);
+    this.measure(
+      Math.max(1, canvas.clientWidth),
+      Math.max(1, canvas.clientHeight),
+      Math.min(devicePixelRatio || 1, this.quality.dpr),
+    );
     // The canvas is as tall as the screen without the address bar, the page starts out shorter.
     this.hidden = Math.max(0, this.height - document.documentElement.clientHeight);
-    const ratio = Math.min(devicePixelRatio || 1, this.quality.dpr);
+    const layout = layoutFor(this.width, this.height);
+    if (layout !== this.layout) {
+      this.layout = layout;
+      // The first one follows once the page can spare the time. See `build`.
+      if (!this.architecture.empty) this.architecture.show(this.world.def, layout, false);
+    }
+  }
+
+  /** Makes every picture this large: pixels of the page, and how many real ones each has. */
+  private measure(width: number, height: number, ratio: number): void {
+    // The new mirror is empty.
+    this.mirrored = false;
+    this.width = width;
+    this.height = height;
     const w = Math.max(2, Math.floor(this.width * ratio));
     const h = Math.max(2, Math.floor(this.height * ratio));
     this.renderer.setSize(w, h, false);
@@ -1068,12 +1176,6 @@ export class Hall {
     this.uniforms.uPx.value = h;
     this.uniforms.uBeamSteps.value = this.quality.beamSteps;
     this.camera.aspect = this.width / this.height;
-    const layout = layoutFor(this.width, this.height);
-    if (layout !== this.layout) {
-      this.layout = layout;
-      // The first one follows once the page can spare the time. See `build`.
-      if (!this.architecture.empty) this.architecture.show(this.world.def, layout, false);
-    }
   }
 
   private point(e: PointerEvent): void {

@@ -43,7 +43,9 @@ const dock = byId("dock");
 const loadInput = byId<HTMLInputElement>("load");
 const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
+const printButton = byId<HTMLButtonElement>("print");
 const replayButton = byId<HTMLButtonElement>("replay");
+const sheet = byId<HTMLDialogElement>("sheet");
 const timeline = byId<HTMLInputElement>("timeline");
 
 const controls = {
@@ -194,14 +196,11 @@ function press(id: string | undefined): void {
   readout();
 }
 
-/** Puts what the visitor did into the address, so that copying it shows the same to someone else. */
-function record(): void {
-  // The page for wrong addresses is dark by itself.
-  if (!world || document.body.classList.contains("dark")) return;
-  const { def, nodes } = world;
+/** What the visitor did, as the end of an address that shows the same to someone else. */
+function sceneNow({ def, nodes }: World): string {
   const which = (test: (s: World["nodes"][string]) => boolean) =>
     def.nodes.filter((n) => test(nodes[n.id]!)).map((n) => nameOf(n.label));
-  const hash = writeScene({
+  return writeScene({
     ...controls,
     load: pour.rest ?? controls.load,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
@@ -211,7 +210,51 @@ function record(): void {
     down: which((s) => s.down > STEP && s.standby <= 0),
     standby: which((s) => s.standby > 0),
   });
+}
+
+/** Puts that into the address, so that it can be copied. */
+function record(): void {
+  // The page for wrong addresses is dark by itself.
+  if (!world || document.body.classList.contains("dark")) return;
+  const hash = sceneNow(world);
   history.replaceState(history.state, "", hash || location.pathname + location.search);
+}
+
+/** Turns the scene into a sheet with a title block: the hall becomes its drawing, then the sheet lies there. */
+async function print(): Promise<void> {
+  if (!world || !hall?.standing || printButton.disabled) return;
+  printButton.disabled = true;
+  try {
+    const { drawSheet, showSheet } = await import("./sheet");
+    readout(true);
+    const { title } = world.def;
+    const page = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+    const address = (page ?? location.origin + location.pathname) + sceneNow(world);
+    const drawn = drawSheet(
+      hall,
+      {
+        title,
+        address: address.replace(/^https?:\/\/|\/$/g, ""),
+        figures: [
+          { name: "Load", value: `${controls.load}×`, level: "" },
+          ...[...document.querySelectorAll(".metrics > div")].map((box) => ({
+            name: box.firstElementChild!.textContent!,
+            value: box.lastElementChild!.textContent!,
+            level: box.className,
+          })),
+        ],
+        names: [...labels.children].map((button) => ({
+          name: button.firstChild!.textContent!,
+          note: button.lastElementChild!.textContent!,
+          level: button.className,
+        })),
+      },
+      !touch,
+    );
+    if (drawn) await showSheet(sheet, drawn, nameOf(title), hall.develop());
+  } finally {
+    printButton.disabled = false;
+  }
 }
 
 /** Sets a system up as a scene says. The outage comes after `seconds`, or at once. */
@@ -338,7 +381,8 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
   put(box.lastElementChild!, "textContent", value);
 }
 
-function readout(): void {
+/** On paper stands what is, not what a tap would do. */
+function readout(onPaper = false): void {
   if (!world) return;
   const { success, latency, waiting, instances, def, nodes } = world;
   const riding = hall?.riding;
@@ -366,7 +410,7 @@ function readout(): void {
       note =
         s.standby > 0
           ? "standby takes over"
-          : (traced === n.id || touch) && hasStandby(world!, n.id)
+          : (traced === n.id || (touch && !onPaper)) && hasStandby(world!, n.id)
             ? s.lag > BEHIND
               ? `use standby, ${s.lag.toFixed(1)} s behind`
               : "use the standby"
@@ -442,6 +486,8 @@ function readout(): void {
     put(button.lastElementChild!, "textContent", note);
   });
   measureNames();
+  const ready = !!hall?.standing;
+  if (printButton.hidden === ready) printButton.hidden = !ready;
 }
 
 function tick(seconds: number): void {
@@ -731,6 +777,9 @@ limitInput.addEventListener("change", () => {
   controls.limit = limitInput.checked = checked;
   record();
 });
+printButton.addEventListener("click", () => void print());
+// A click beside the sheet closes it, as people expect.
+sheet.addEventListener("click", (e) => e.target === sheet && sheet.close());
 replayButton.addEventListener("click", () => (replay ? endReplay() : startReplay()));
 // Some phones move a slider only by its thumb, which is a hairline here. So the whole line listens.
 const seekTo = (e: PointerEvent) => {
@@ -834,6 +883,7 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && hall?.leave())
 /** Milliseconds for the words of a page to leave. They fade while the next page loads. */
 const LEAVE = 220;
 document.addEventListener("astro:before-preparation", (e) => {
+  if (sheet.open) sheet.close();
   const { loader } = e;
   const root = document.documentElement;
   root.classList.remove("arriving");
