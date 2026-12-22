@@ -361,3 +361,72 @@ describe("a circuit breaker on the direct call", () => {
     expect(w.success).toBeGreaterThan(0.99);
   });
 });
+
+describe("a rate limit", () => {
+  const LOADS = [2, 4, 6, 8, 10];
+  /** Runs one system at a load and returns it with the slowest answer on the way. */
+  const guarded = (
+    slug: string,
+    load: number,
+    seconds: number,
+    autoscale: boolean,
+    limit = true,
+  ) => {
+    const w = createWorld(findSystem(slug));
+    let slowest = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      step(w, { load, autoscale, limit });
+      slowest = Math.max(slowest, w.latency);
+    }
+    return { w, slowest };
+  };
+
+  it.each(systems.map((s) => s.slug))("%s: whoever gets in is answered at once", (slug) => {
+    for (const load of LOADS) {
+      for (const autoscale of [true, false])
+        expect(guarded(slug, load, 30, autoscale).slowest).toBeLessThan(0.09);
+    }
+  });
+
+  it.each(systems.map((s) => s.slug))("%s: turns nobody away at the usual load", (slug) => {
+    const { w } = guarded(slug, 2, 20, true);
+    expect(w.share).toBe(1);
+    expect(w.refused.every((r) => r === 0)).toBe(true);
+    expect(w.success).toBeGreaterThan(0.999);
+  });
+
+  it.each(systems.map((s) => s.slug))("%s: opens again as instances arrive", (slug) => {
+    const early = guarded(slug, 10, 1, true).w.share!;
+    expect(early).toBeLessThan(0.8);
+    expect(guarded(slug, 10, 20, true).w.share).toBeGreaterThan(0.95);
+    // Without them it stays as it is.
+    expect(guarded(slug, 10, 20, false).w.share).toBeCloseTo(early, 1);
+  });
+
+  it("serves about as many as an overloaded system does, only faster", () => {
+    const [open, closed] = [false, true].map((limit) => guarded("warranty", 10, 40, false, limit));
+    expect(Math.abs(open!.w.success - closed!.w.success)).toBeLessThan(0.08);
+    expect(open!.w.latency).toBeGreaterThan(closed!.w.latency * 20);
+  });
+
+  it("counts a request once, however many services it asks", () => {
+    const { w } = guarded("warranty", 10, 30, false);
+    expect(w.success).toBeCloseTo(w.share!, 1);
+  });
+
+  it("stands where visitors come in, and not before a queue", () => {
+    const doors = (slug: string) => {
+      const { def, doors } = createWorld(findSystem(slug));
+      return def.links.filter((_, i) => doors[i]).map((l) => `${l.from}-${l.to}`);
+    };
+    expect(doors("warranty")).toEqual(["portal-api", "portal-sock"]);
+    expect(doors("pinbus")).toEqual(["app-core"]);
+  });
+
+  it("is gone without a trace when it is switched off", () => {
+    const { w } = guarded("warranty", 10, 5, false);
+    step(w, { load: 10, autoscale: false });
+    expect(w.share).toBeUndefined();
+    expect(w.refused.every((r) => r === 0)).toBe(true);
+  });
+});

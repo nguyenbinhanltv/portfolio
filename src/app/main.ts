@@ -38,8 +38,13 @@ const labels = byId("labels");
 const dock = byId("dock");
 const loadInput = byId<HTMLInputElement>("load");
 const autoscaleInput = byId<HTMLInputElement>("autoscale");
+const limitInput = byId<HTMLInputElement>("limit");
 
-const controls: Controls = { load: Number(loadInput.value), autoscale: autoscaleInput.checked };
+const controls = {
+  load: Number(loadInput.value),
+  autoscale: autoscaleInput.checked,
+  limit: limitInput.checked,
+} satisfies Controls;
 let world: World | undefined;
 let hall: Hall | undefined;
 let sections: HTMLElement[] = [];
@@ -134,6 +139,7 @@ function play(scene: Scene, seconds = 0): void {
   pour.cancel();
   setLoad(scene.load);
   controls.autoscale = autoscaleInput.checked = scene.autoscale;
+  controls.limit = limitInput.checked = scene.limit;
   for (const { id, label } of nodes.filter((n) => n.kind === "queue")) {
     const breaker = scene.breaker.includes(nameOf(label));
     const bypassed = breaker || scene.bypass.includes(nameOf(label));
@@ -234,6 +240,8 @@ function readout(): void {
   metric("waiting", String(Math.round(waiting * JOBS_PER_UNIT)));
   metric("instances", String(instances));
 
+  const turnedAway = 1 - (world.share ?? 1);
+  const doored = (id: string) => def.links.some((l, i) => l.from === id && world!.doors[i]);
   def.nodes.forEach((n, i) => {
     const button = labels.children[i] as HTMLButtonElement;
     const s = nodes[n.id]!;
@@ -268,6 +276,8 @@ function readout(): void {
             : riding.answered !== undefined
               ? `answered in ${time(riding.answered)}`
               : "";
+    else if (doored(n.id) && turnedAway > 0.005)
+      note = `${Math.round(turnedAway * 100)}% turned away`;
     else if (hall?.pouring === n.id) note = `${controls.load}×`;
     else if (traced === n.id && isStart(n.id))
       note = rode && !poured ? "hold for a crowd" : "follow a request";
@@ -554,6 +564,10 @@ loadInput.addEventListener("input", () => {
 loadInput.addEventListener("change", record);
 autoscaleInput.addEventListener("change", () => {
   controls.autoscale = autoscaleInput.checked;
+  record();
+});
+limitInput.addEventListener("change", () => {
+  controls.limit = limitInput.checked;
   record();
 });
 const wasHeld = holding(

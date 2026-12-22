@@ -9,6 +9,7 @@ describe("a scene in an address", () => {
         section: "pinbus",
         load: 6.5,
         autoscale: false,
+        limit: true,
         bypass: ["mqtt"],
         breaker: ["rabbitmq"],
         down: ["core"],

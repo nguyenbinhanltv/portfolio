@@ -107,7 +107,14 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
           </output>
         </label>
         <label>
-          <input id="autoscale" type="checkbox" checked /> Autoscale
+          <input id="autoscale" type="checkbox" aria-label="Autoscale" checked />
+          <span class="long">Autoscale</span>
+          <span class="short">Scale</span>
+        </label>
+        <label>
+          <input id="limit" type="checkbox" aria-label="Rate limit" />
+          <span class="long">Rate limit</span>
+          <span class="short">Limit</span>
         </label>
         <div class="metrics">
           <div id="success">

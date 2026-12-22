@@ -7,6 +7,8 @@ export interface Scene {
   section: string;
   load: number;
   autoscale: boolean;
+  /** Whether a rate limit guards the way in. */
+  limit: boolean;
   /** Names of the queues that are left out. */
   bypass: string[];
   /** Names of the queues with a direct call and a circuit breaker in their place. */
@@ -23,6 +25,7 @@ export const STANDARD: Scene = {
   section: "",
   load: 2,
   autoscale: true,
+  limit: false,
   bypass: [],
   breaker: [],
   down: [],
@@ -38,13 +41,14 @@ const listOf = (text: string | null) => text?.split(",").filter(Boolean) ?? [];
 /** Returns nothing for an address that only names a section, or nothing at all. */
 export function readScene(hash: string): Scene | undefined {
   const said = new URLSearchParams(hash.replace(/^#/, ""));
-  if (!["load", "autoscale", "bypass", "breaker", "down"].some((key) => said.has(key)))
+  if (!["load", "autoscale", "limit", "bypass", "breaker", "down"].some((key) => said.has(key)))
     return undefined;
   const [first] = said;
   return {
     section: first && !first[1] ? first[0] : "",
     load: loadOf(said.get("load")),
     autoscale: said.get("autoscale") !== "off",
+    limit: said.get("limit") === "on",
     bypass: listOf(said.get("bypass")),
     breaker: listOf(said.get("breaker")),
     down: listOf(said.get("down")),
@@ -52,10 +56,12 @@ export function readScene(hash: string): Scene | undefined {
 }
 
 /** The reverse. Empty when everything is as it was. */
-export function writeScene({ section, load, autoscale, bypass, breaker, down }: Scene): string {
+export function writeScene(scene: Scene): string {
+  const { section, load, autoscale, limit, bypass, breaker, down } = scene;
   const parts = [
     load !== STANDARD.load && `load=${load}`,
     !autoscale && "autoscale=off",
+    limit && "limit=on",
     bypass.length > 0 && `bypass=${bypass.join(",")}`,
     breaker.length > 0 && `breaker=${breaker.join(",")}`,
     down.length > 0 && `down=${down.join(",")}`,

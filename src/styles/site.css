@@ -288,6 +288,9 @@ nav [aria-current] {
   border: 1px solid var(--dim);
   cursor: pointer;
 }
+.dock .short {
+  display: none;
+}
 .dock [type="checkbox"]:checked {
   border-color: var(--ink);
   background: linear-gradient(var(--ink) 0 0) center / 8px 8px no-repeat;
@@ -849,7 +852,7 @@ main::after {
   }
   .dock {
     flex-wrap: wrap;
-    gap: 0 18px;
+    gap: 0 16px;
     bottom: 6px;
   }
   body:not(.opening) #dock {
@@ -872,8 +875,23 @@ main::after {
   .dock label {
     gap: 8px;
   }
+  /* The slider takes what the rest of the row leaves. */
+  .dock label:first-child {
+    flex: 1;
+    max-width: 260px;
+  }
   .dock [type="range"] {
-    width: min(27vw, 130px);
+    flex: 1;
+    width: 60px;
+  }
+  .dock .long {
+    display: none;
+  }
+  .dock .short {
+    display: inline;
+  }
+  .dock output {
+    min-width: 2.1em;
   }
   .metrics {
     order: 3;
