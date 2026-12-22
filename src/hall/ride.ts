@@ -59,7 +59,7 @@ export class Ride {
   /** Seconds until the visitor had the answer, and until all the work was done. */
   answered: number | undefined;
   done: number | undefined;
-  /** Seconds until the caller gave up, if the service behind it was down and no queue in between. */
+  /** Seconds until the call failed, if the service behind it was down and no queue in between. */
   failed: number | undefined;
   /** The request has reached its end. The camera steps back and the whole way lights up. */
   closing = false;
@@ -150,12 +150,14 @@ export class Ride {
     }
     // Without a queue in between, the caller itself waits for the service behind it.
     const direct = next !== undefined && world.nodes[next]!.bypassed;
+    // An open breaker answers for the service that is down.
+    const refused = direct && world.nodes[next!]!.open > 0;
     if (direct) next = this.route[this.leg + 2];
     // Work waits where it is while the next service is down. That is what the queues are for.
     const blocked = down > 0 || (next !== undefined && world.nodes[next]!.down > 0);
-    if (blocked) this.held += dt;
-    if (direct && this.held > TIMEOUT) {
-      this.spent.set(id, HOP_SECONDS + wait + TIMEOUT);
+    if (blocked && !refused) this.held += dt;
+    if (refused ? this.stay >= DWELL : direct && this.held > TIMEOUT) {
+      this.spent.set(id, HOP_SECONDS + wait + Math.min(this.held, TIMEOUT));
       this.failed = this.total(this.leg);
       this.closing = true;
       return;

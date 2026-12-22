@@ -18,8 +18,9 @@ void main() {
   vec2 p = vP.xz;
   float r = length(p), water = step(r, ${(BASIN + 0.05).toFixed(2)});
 
-  float tone = texture2D(tTone, p * .21).r - .5;
-  vec2 relief = texture2D(tRelief, p * .21).rg - .5;
+  vec3 concrete = texture2D(tConcrete, p * .21).rgb - .5;
+  float tone = concrete.g;
+  vec2 relief = concrete.rb;
   // Puddles lie in the wide, low parts and leave the worn parts dry.
   float puddle = fbm(p * .38 + 3.) + .16 * fbm(p * 2.6) + tone * .25;
   float wet = max(smoothstep(.40, .56, puddle), water);

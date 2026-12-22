@@ -11,9 +11,9 @@ void main() {
   if (d > uWave) discard;
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
-  float tone = texture2D(tTone, q * .25).r - .5;
-  float wide = texture2D(tTone, q.yx * .061 + .37).r - .5;
-  vec2 bump = texture2D(tRelief, q * .25).rg - .5;
+  vec3 concrete = texture2D(tConcrete, q * .25).rgb - .5;
+  float tone = concrete.g, wide = texture2D(tConcrete, q.yx * .061 + .37).g - .5;
+  vec2 bump = concrete.rb;
   vec3 bumped = normalize(n + (u * bump.x + v * bump.y) * 1.9);
   // Damp climbs from the floor and hangs below the ceiling.
   float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3;
@@ -32,7 +32,7 @@ void main() {
   if (d > uWave) discard;
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
-  vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tTone, q * .4).r * .6) * lightFrom(bakedAt(vL), vP);
+  vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tConcrete, q * .4).g * .6) * lightFrom(bakedAt(vL), vP);
   c += vec3(.11, .115, .12) * caustics(vP, n) * CAUSTICS;
   if (n.y < -.7) {
     float r = length(vP.xz), a = atan(vP.x, vP.z);

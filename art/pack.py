@@ -47,8 +47,8 @@ for g in GROUPS:
     print(g, "scale", scale, "median", float(np.median(v[v > 0])))
 
 tile = pixels(os.path.join(OUT, "concrete.png"))
-webp("concrete-tone", tile[..., 2], 72)
-webp("concrete-relief", tile[..., :3] * [1, 1, 0] + [0, 0, .5], 78)
+# Slope, colour, slope. The colour is in green, the channel that webp keeps sharpest.
+webp("concrete", tile[..., [0, 2, 1]], 75)
 leaf = pixels(os.path.join(OUT, "leaves.png"))
 webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70)
 

@@ -17,6 +17,12 @@ export interface NodeState {
   coldFor: number;
   /** A queue that is left out. Whoever sent it work now calls the service behind it, and waits. */
   bypassed: boolean;
+  /** Whether a circuit breaker guards the direct call that took the place of the queue. */
+  breaker: boolean;
+  /** Seconds until the breaker lets a call through again. 0 means it is closed. */
+  open: number;
+  /** Seconds the direct calls have been failing. */
+  failing: number;
 }
 
 export interface World {
@@ -50,6 +56,10 @@ const QUEUE_LIMIT = 200;
 const SERVICE_LIMIT = 8;
 /** A direct call to a service that is down fails after this many seconds. */
 export const TIMEOUT = 3;
+/** Calls have to fail for this many seconds before a breaker opens. */
+export const TRIP = 1;
+/** An open breaker tries one call after this many seconds. */
+export const RETRY = 3;
 /** What a service that is not busy adds to the response time. */
 export const HOP_SECONDS = 0.018;
 const SCALE_UP_AFTER = 1.2;
@@ -95,6 +105,9 @@ const freshNode = (n: SystemNode): NodeState => ({
   hotFor: 0,
   coldFor: 0,
   bypassed: false,
+  breaker: false,
+  open: 0,
+  failing: 0,
 });
 
 export function createWorld(def: SystemDef): World {
@@ -121,9 +134,36 @@ export function toggleBypass(world: World, id: string): void {
   const queue = world.nodes[id];
   if (!queue) return;
   queue.bypassed = !queue.bypassed;
-  queue.queued = 0;
+  queue.breaker = false;
+  queue.queued = queue.open = queue.failing = 0;
   const without = world.def.nodes.map((n) => n.id).filter((id) => world.nodes[id]!.bypassed);
   Object.assign(world, couple(world.def, new Set(without)));
+}
+
+/**
+ * The three ways to connect two services, one after another: with a queue, with a direct call, and with
+ * a direct call behind a circuit breaker.
+ */
+export function nextConnection(world: World, id: string): void {
+  const queue = world.nodes[id];
+  if (queue?.bypassed && !queue.breaker) queue.breaker = true;
+  else toggleBypass(world, id);
+}
+
+/**
+ * Opens once calls have failed for a while, so that callers hear at once that nobody is there. Every few
+ * seconds one call may try, and if it gets through, so does everyone.
+ */
+function guard(s: NodeState, gone: boolean, dt: number): void {
+  if (s.open > 0) {
+    s.open -= dt;
+    if (s.open <= 0) s.open = gone ? RETRY : 0;
+    return;
+  }
+  s.failing = gone ? s.failing + dt : 0;
+  if (s.failing < TRIP) return;
+  s.open = RETRY;
+  s.failing = 0;
 }
 
 /** Takes everything down for good, until `wake`. */
@@ -152,7 +192,7 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
   let latency = 0;
   let waiting = 0;
   let instances = 0;
-  /** Direct calls run into their timeout. It already covers the wait for the service that is down. */
+  /** Direct calls fail, by timeout or at once. Nobody waits for the service that is down on top. */
   let failing = false;
 
   def.nodes.forEach((n, i) => {
@@ -175,7 +215,10 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
       !s.bypassed &&
       out.some(({ link }) => nodes[link.to]!.down > 0 || nodes[link.to]!.queued > 1);
     // Nobody keeps the work of a caller who has no queue: while the service is down, it is lost.
-    const lost = s.bypassed && out.some(({ link }) => nodes[link.to]!.down > 0);
+    const gone = s.bypassed && out.some(({ link }) => nodes[link.to]!.down > 0);
+    if (s.breaker) guard(s, gone, dt);
+    // Behind an open breaker nobody waits for the timeout.
+    const lost = gone && s.open === 0;
     const most = s.bypassed ? Infinity : s.instances * n.capacity;
     const capacity = s.down > 0 || held ? 0 : most;
 
@@ -209,15 +252,17 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
 
     for (const { link, index } of out) {
       const flow = s.throughput * link.share;
-      world.flow[index] = flow;
-      if (lost && nodes[link.to]!.down > 0) dropped += flow * dt;
+      // An open breaker turns the call away before it leaves the caller.
+      const refused = nodes[link.to]!.open > 0;
+      world.flow[index] = refused ? 0 : flow;
+      if (refused) dropped += flow * dt;
+      else if (lost && nodes[link.to]!.down > 0) dropped += flow * dt;
       else arriving[link.to]! += flow;
     }
 
-    if (lost) {
-      latency += TIMEOUT;
-      failing = true;
-    } else if (world.sync[i] && !(failing && s.down > 0))
+    if (gone) failing = true;
+    if (lost) latency += TIMEOUT;
+    else if (world.sync[i] && !(failing && s.down > 0))
       latency += HOP_SECONDS + Math.min(s.wait, 3);
     waiting += s.queued;
     if (s.down <= 0 && !s.bypassed) instances += s.instances;

@@ -14,10 +14,7 @@ interface Manifest {
 export interface HallAssets {
   lightScale: THREE.Vector3;
   parts: Record<PartName, THREE.BufferGeometry>;
-  textures: Record<
-    "tCool" | "tWarm" | "tHolo" | "tTone" | "tRelief" | "tLeaves",
-    { value: THREE.Texture }
-  >;
+  textures: Record<"tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves", { value: THREE.Texture }>;
 }
 
 const UNITS_PER_METRE = 512;
@@ -104,14 +101,13 @@ export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallA
   const image = async (file: HallFile, tiles = false, grey = true) => ({
     value: await readTexture(urlOf(file), tiles, grey),
   });
-  const [manifest, data, tCool, tWarm, tHolo, tTone, tRelief, tLeaves] = await Promise.all([
+  const [manifest, data, tCool, tWarm, tHolo, tConcrete, tLeaves] = await Promise.all([
     get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
     get(urlOf("data")).then((b) => b.arrayBuffer()),
     image("tCool"),
     image("tWarm"),
     image("tHolo"),
-    image("tTone", true),
-    image("tRelief", true, false),
+    image("tConcrete", true, false),
     image("tLeaves"),
   ]);
   const parts = Object.fromEntries(
@@ -121,6 +117,6 @@ export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallA
   return {
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,
-    textures: { tCool, tWarm, tHolo, tTone, tRelief, tLeaves },
+    textures: { tCool, tWarm, tHolo, tConcrete, tLeaves },
   };
 }
