@@ -31,6 +31,7 @@ It tests and builds, commits the result to the `release` branch, and rolls out t
 | Folder                     | What it does                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------ |
 | `src/content`              | All copy and the system definitions. Start here to change the site.            |
+| `src/content/lab`          | One folder per Lab project. `project.ts` holds the rules each one must meet.   |
 | `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                    |
 | `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers.     |
 | `art`                      | Blender scripts that model the hall and bake its light into `public/hall`.     |

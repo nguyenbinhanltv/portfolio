@@ -1,0 +1,64 @@
+---
+import { getCollection, type CollectionEntry } from "astro:content";
+import { grouped, STATUS, years } from "../../content/project";
+import Facts from "../../layouts/Facts.astro";
+import Page from "../../layouts/Page.astro";
+
+export async function getStaticPaths() {
+  const all = grouped(await getCollection("lab")).flatMap(([, projects]) => projects);
+  return all.map((project, i) => ({
+    params: { slug: project.id },
+    props: { project, next: all[(i + 1) % all.length]! },
+  }));
+}
+interface Props {
+  project: CollectionEntry<"lab">;
+  next: CollectionEntry<"lab">;
+}
+const { project, next } = Astro.props;
+const { title, summary, role, status, built, credit, links, steps } = project.data;
+const facts: [string, string][] = [
+  ["Role", role],
+  ["Year", years(project.data)],
+  ["Status", STATUS[status]],
+  ["Built with", built.join(", ")],
+];
+if (credit) facts.push(["Credit", credit]);
+---
+
+<Page title={title} description={summary}>
+  <section class="live work" id="top" data-view="lab">
+    <div>
+      <h1>{title}</h1>
+      <p class="lead">{summary}</p>
+      <Facts facts={facts} />
+      {links.length > 0 && (
+        <p class="actions">
+          {links.map(({ label, href }) => (
+            <a href={href}>{label}</a>
+          ))}
+        </p>
+      )}
+    </div>
+  </section>
+
+  {steps.map((step) => (
+    <section class="live step" data-view="lab">
+      <div>
+        <h2>{step.name}</h2>
+        <p>{step.text}</p>
+      </div>
+    </section>
+  ))}
+
+  {next.id !== project.id && (
+    <section class="live slide next" id="next" data-view="lab">
+      <div>
+        <p class="tag">Next</p>
+        <h2>
+          <a href={`${import.meta.env.BASE_URL}lab/${next.id}/`}>{next.data.title}</a>
+        </h2>
+      </div>
+    </section>
+  )}
+</Page>
