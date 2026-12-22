@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { dissolved, OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
+import { dip, dissolved, OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
 
 const desktop: Frame = { width: 1920, height: 1080, layout: "wide" };
 const phone: Frame = { width: 390, height: 844, layout: "tall" };
@@ -63,6 +63,14 @@ describe("shots", () => {
       expect(middle - 3.65 * scale).toBeGreaterThan(width * 0.41);
       expect(middle + 3.65 * scale).toBeLessThan(width - 40);
     }
+  });
+
+  it("hides the cut in the dark when motion is reduced", () => {
+    expect(dip(0.5)).toBe(0);
+    expect(dip(0)).toBe(1);
+    expect(dip(1)).toBe(1);
+    expect(dip(0.4)).toBeCloseTo(dip(0.6), 6);
+    expect(dip(0.4)).toBeLessThan(dip(0.35));
   });
 
   it("lands on the contact shot without a jump, wherever the visitor comes from", () => {
