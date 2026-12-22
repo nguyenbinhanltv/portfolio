@@ -3,6 +3,7 @@ import type { NodeKind, SystemDef } from "../content/types";
 import { hasStandby, isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
 import type { Incident } from "../sim/tape";
 import { Air } from "./air";
+import { arriveAt, arrived, NAMES_WAIT, SPACE } from "./arrival";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
 import { Blaze } from "./blaze";
@@ -129,6 +130,8 @@ function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
 }
 
+/** Seconds of the opening that show nothing but lines. */
+const LINES_ONLY = 0.8;
 /** Metres. Nothing comes this close to the camera, and depth is stored in few steps. See post.ts. */
 const NEAREST = 0.4;
 
@@ -169,6 +172,8 @@ export class Hall {
   recalled: string | undefined;
   /** That outage, the moment of it, and whether a hand holds it there. */
   private story: { incident: Incident; at: number; held: boolean } | undefined;
+  /** The service that the address of the visit is about, and the seconds since it fell. */
+  private arrival: { id: string; seconds: number } | undefined;
   /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
   tempo = 1;
   /** Seconds since that began, and the side the camera takes. */
@@ -224,7 +229,10 @@ export class Hall {
   private sky = skyAt(0);
   /** Metres a second of the camera. */
   private travel = 0;
-  private intro: number;
+  private intro = 0;
+  /** Seconds that the lines have had, and whether the pictures for all that follows are there. */
+  private drawn = 0;
+  private dressed = false;
   /** How often the hall has seen each service being run over. */
   private readonly overruns = new Map<string, number>();
   /** Share of its capacity the system uses, 0 to 1, eased. */
@@ -239,7 +247,6 @@ export class Hall {
     const { canvas, coarsePointer, reducedMotion } = options;
     this.world = options.world;
     this.view = options.view;
-    this.intro = reducedMotion ? 9 : 0;
     this.orbit = new Orbit(reducedMotion);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -309,7 +316,8 @@ export class Hall {
     // three.js rebuilds its GPU state by itself. Until then the canvas shows its CSS gradient.
     canvas.addEventListener("webglcontextlost", () => {
       this.lost = true;
-      this.pause();
+      // Only the loop ends. The page still wants the hall, and gets it back below.
+      this.halt();
       options.onLabels(this.labels, false);
     });
     canvas.addEventListener("webglcontextrestored", async () => {
@@ -319,6 +327,22 @@ export class Hall {
       if (this.wanted) this.resume();
     });
     void this.build();
+    void this.dress();
+  }
+
+  /** Whether the opening stands still as lines, because the pictures are still on their way. */
+  get waiting(): boolean {
+    return !this.dressed && (this.options.reducedMotion || this.intro >= LINES_ONLY);
+  }
+
+  private async dress(): Promise<void> {
+    await this.options.assets.dress((texture) => {
+      this.renderer.initTexture(texture);
+      return breathe();
+    });
+    this.dressed = true;
+    // Without motion there is no opening: first the lines, then the hall.
+    if (this.options.reducedMotion) this.intro = this.drawn = 9;
   }
 
   /**
@@ -406,7 +430,20 @@ export class Hall {
 
   leave(): void {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
+    this.arrival = undefined;
     this.tempo = 1;
+  }
+
+  /** Begins the visit close to this service, and backs off when it falls. */
+  arrive(id: string): void {
+    if (this.options.reducedMotion || !this.world.nodes[id]) return;
+    this.arrival = { id, seconds: 0 };
+    this.rig.jump(this.goal());
+  }
+
+  /** The service that fills the picture at the start of a visit, until the camera backs off. */
+  get subject(): string | undefined {
+    return this.arrival && this.arrival.seconds < NAMES_WAIT ? this.arrival.id : undefined;
   }
 
   /** Looks at the system from the other side, while this outage plays again. */
@@ -530,6 +567,10 @@ export class Hall {
 
   pause(): void {
     this.wanted = false;
+    this.halt();
+  }
+
+  private halt(): void {
     cancelAnimationFrame(this.request);
     this.request = 0;
   }
@@ -556,7 +597,9 @@ export class Hall {
     const { uniforms, renderer, camera, quality } = this;
     this.frames++;
     // The power-on follows real time, so a slow first second does not stretch it.
-    this.intro += Math.min(elapsed, 0.6);
+    const passed = Math.min(elapsed, 0.6);
+    this.drawn += passed;
+    if (!this.waiting) this.intro += passed;
 
     this.options.onFrame(real);
     // Rain, sparks and dust follow this clock wherever it goes, so they also fall upward. What has a
@@ -629,6 +672,7 @@ export class Hall {
       this.riding !== undefined ||
       this.inside !== undefined ||
       this.recalled !== undefined ||
+      this.arrival !== undefined ||
       this.press > 0 ||
       this.travel > STEADY
     );
@@ -637,7 +681,7 @@ export class Hall {
   /** Lines first, then surfaces under the moon, then the lamps, then matter. */
   private powerOn(dt: number): void {
     const { uniforms: u, intro } = this;
-    u.uLines.value = smooth(intro, 0, 2.4) * 52;
+    u.uLines.value = smooth(Math.max(intro, this.drawn), 0, 2.4) * 52;
     u.uWave.value = intro > 4.4 ? 60 : smooth(intro, 0.8, 4.4) * 50;
     const dawn = 0.35 + 0.65 * smooth(intro, 1.4, 4);
     if (this.frames % SKY_FRAMES === 1) this.sky = skyAt(this.options.hour());
@@ -844,6 +888,8 @@ export class Hall {
       const { seconds, side } = this.returning;
       return lookBack(pose, this.place(this.recalled), side, seconds, this.layout);
     }
+    if (this.arrival)
+      return arriveAt(this.closeTo(this.arrival.id, SPACE), pose, this.arrival.seconds);
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
     this.world.def.nodes.forEach((n, i) => {
@@ -852,7 +898,7 @@ export class Hall {
     return leanTo(pose, middle.divideScalar(this.focus.size));
   }
 
-  private closeTo(id: string): Pose {
+  private closeTo(id: string, space?: number): Pose {
     const i = this.world.def.nodes.findIndex((n) => n.id === id);
     const { x, y, z } = this.uniforms.uC.value[i]!;
     const one = this.uniforms.uTall.value[i]!;
@@ -860,12 +906,17 @@ export class Hall {
     const tall = one * stackHeight(this.uniforms.uN.value[i]!.w);
     const wide = nodeScale(this.layout) * (this.world.def.nodes[i]!.kind === "queue" ? 1.5 : 1);
     const shape = { x, y: y + (tall - one) / 2, z, tall, wide };
-    return lookInto(shape, this.layout, this.width / this.height);
+    return lookInto(shape, this.layout, this.width / this.height, space);
   }
 
   private moveCamera(dt: number): void {
     const { rig, target, mouse, camera, orbit } = this;
     this.returning.seconds += dt;
+    const { arrival } = this;
+    if (arrival && (arrival.seconds > 0 || this.world.nodes[arrival.id]!.down > 0)) {
+      arrival.seconds += dt;
+      if (arrived(arrival.seconds)) this.arrival = undefined;
+    }
     const goal = this.goal();
     orbit.step(dt, goal);
     if (this.options.reducedMotion) {

@@ -11,6 +11,9 @@ export const HALL_FILES = {
 
 export type HallFile = keyof typeof HALL_FILES;
 
+/** What the hall cannot begin without. The page asks for these before the scripts have run. */
+export const FIRST_FILES: readonly HallFile[] = ["manifest", "data"];
+
 /**
  * Where a file is. The version is part of the address, because browsers may keep a file for a year:
  * after a rebuild they must not pair an old one with a new one. astro.config.mjs works it out.

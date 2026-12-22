@@ -213,8 +213,16 @@ nav [aria-current] {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+#labels button {
+  transition: opacity 0.4s;
+}
 #labels .far {
   opacity: 0.35;
+}
+/* In the first close-up of a shared address only one service has a name. */
+#labels .gone {
+  opacity: 0;
+  pointer-events: none;
 }
 #labels small {
   display: block;
