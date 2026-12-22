@@ -41,6 +41,7 @@ import { Spark } from "./spark";
 import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
+import { Blueprint } from "./blueprint";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -153,6 +154,7 @@ export class Hall {
   private readonly gates: Gates;
   private readonly blaze: Blaze;
   private readonly torch: Torch;
+  private readonly blueprint: Blueprint;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -283,6 +285,7 @@ export class Hall {
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
     this.blaze = new Blaze(this.uniforms, reducedMotion);
     this.torch = new Torch(this.uniforms, reducedMotion);
+    this.blueprint = new Blueprint(this.uniforms, reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -307,7 +310,6 @@ export class Hall {
     this.worker.onmessage = ({ data }: MessageEvent<Cut>) => this.relay.deliver(data);
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
-    this.architecture.show(this.world.def, this.layout, false);
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener("pointermove", (e) => this.point(e), { passive: true });
     for (const sign of ["pointermove", "pointerdown", "keydown", "scroll", "focus"])
@@ -362,14 +364,20 @@ export class Hall {
     const { renderer, scene, camera, post, floor } = this;
     this.warm = false;
     camera.layers.set(SKETCH);
+    await breathe();
     const parts: THREE.Object3D[] = [];
     scene.traverse((o) => "material" in o && parts.push(o));
     const lines = parts.filter((o) => o.layers.test(camera.layers));
     renderer.setRenderTarget(post.main);
     const sketch: Promise<unknown>[] = lines.map((o) => renderer.compileAsync(o, camera, scene));
-    const rest: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
     sketch.push(post.compile(renderer));
+    // The browser is busy with these. In between, one thing at a time, so the page never stands still.
+    await breathe();
+    renderer.setRenderTarget(post.main);
+    const rest: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
     rest.push(floor.water.compile(renderer));
+    await breathe();
+    if (this.architecture.empty) this.architecture.show(this.world.def, this.layout, false);
     await Promise.all(sketch);
     for (const pass of post.passes(renderer)) {
       pass();
@@ -455,6 +463,21 @@ export class Hall {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
     this.arrival = undefined;
     this.tempo = 1;
+  }
+
+  /** Shows the drawing of the hall under this pointer, until `finish`. */
+  draft(e: PointerEvent): boolean {
+    if (this.waiting || this.intro < 4.6) return false;
+    this.point(e);
+    return (this.blueprint.held = true);
+  }
+
+  get drafting(): boolean {
+    return this.blueprint.held;
+  }
+
+  finish(): void {
+    this.blueprint.held = false;
   }
 
   /** Begins the visit close to this service, and backs off when it falls. */
@@ -665,6 +688,7 @@ export class Hall {
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
     this.torch.step(real, dark, this.pointing ? this.pointer : undefined, camera);
+    this.blueprint.step(real, this.pointer, camera);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
       // A link may begin with a high load. Then it already pours when the hall lights up.
@@ -698,6 +722,7 @@ export class Hall {
       this.recalled !== undefined ||
       this.arrival !== undefined ||
       this.press > 0 ||
+      !this.blueprint.shut ||
       this.travel > STEADY
     );
   }
@@ -1038,7 +1063,8 @@ export class Hall {
     const layout = layoutFor(this.width, this.height);
     if (layout !== this.layout) {
       this.layout = layout;
-      this.architecture.show(this.world.def, layout, false);
+      // The first one follows once the page can spare the time. See `build`.
+      if (!this.architecture.empty) this.architecture.show(this.world.def, layout, false);
     }
   }
 

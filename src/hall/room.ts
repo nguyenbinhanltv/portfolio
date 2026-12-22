@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
+import { edgesOf } from "./edges";
 import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
@@ -9,6 +10,8 @@ ${SURFACE}
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
   vec3 concrete = texture2D(tConcrete, q * .25).rgb - .5;
@@ -30,6 +33,8 @@ ${SURFACE}
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
   vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tConcrete, q * .4).g * .6) * lightFrom(bakedAt(vL), vP);
@@ -59,6 +64,8 @@ varying vec2 vF;
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
   vec3 n = normalize(vN);
   vec3 stored = bakedAt(vL);
   vec3 c = vec3(.10, .105, .11) * (lightFrom(stored, vP) + blaze(vP, n) + torch(vP, n) * 1.6);
@@ -110,6 +117,8 @@ varying vec3 vP, vA;
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = vec4(.11, .22, .48, 1.2); return; }
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
   vec3 c = lightFrom(amounts(vA), vP) * (.10 + .22 * pow(abs(n.y), 2.)) + (blaze(vP, n) + torch(vP, n)) * .12;
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
@@ -137,7 +146,8 @@ varying vec3 vP, vA;
 varying vec2 vS;
 varying float vTone;
 void main() {
-  if (length(vP - CENTRE) > uWave) discard;
+  // Nothing grows on paper.
+  if (length(vP - CENTRE) > uWave || drawing(vP) > 0.) discard;
   // Tone on the left half of the sheet, cut-out on the right.
   vec2 uv = vec2(vS.x * .5, vS.y);
   float cut = texture2D(tLeaves, uv + vec2(.5, 0.), -.7).r;
@@ -169,14 +179,17 @@ void main() {
   float a = step(d, uLines) * smoothstep(uWave - 2., uWave + .5, d) * step(uWave, 49.);
   a += smoothstep(uPulse - 3., uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse) * .5;
   float tip = smoothstep(uLines - 1.5, uLines, d);
-  gl_FragColor = vec4(vec3(.22, .36, .72) * (.5 + tip * 2.) * a * exp(-d * .03), a);
+  vec3 c = vec3(.22, .36, .72) * (.5 + tip * 2.) * a * exp(-d * .03);
+  // On paper every edge is inked.
+  float inked = step(0., drawing(vP));
+  gl_FragColor = vec4(c + vec3(.34, .56, .95) * inked * .75, a + inked);
 }`;
 
 const skyFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 varying vec3 vP;
 void main() {
-  if (uWave < 14.) discard;
+  if (uWave < 14. || drawing(vP) > 0.) discard;
   float cloud = fbm(vP.xz * .16 + uT * .01);
   gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
@@ -185,16 +198,8 @@ void main() {
 export const SKETCH = 1;
 
 function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const position: number[] = [];
-  for (const part of parts) {
-    const e = new THREE.EdgesGeometry(part, 24);
-    for (const v of e.getAttribute("position").array) position.push(v);
-    e.dispose();
-  }
-  return new THREE.BufferGeometry().setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(position, 3),
-  );
+  const position = new THREE.Float32BufferAttribute(parts.flatMap(edgesOf), 3);
+  return new THREE.BufferGeometry().setAttribute("position", position);
 }
 
 export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group {

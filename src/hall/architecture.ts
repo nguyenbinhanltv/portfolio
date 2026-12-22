@@ -429,7 +429,9 @@ export class Architecture {
   ) {
     const { random } = this;
     const count = quality.particles;
-    this.seeds = Uint16Array.from({ length: count * 4 }, () => random() * 65535);
+    // A plain loop: `from` takes four times as long, and there are up to half a million of them.
+    this.seeds = new Uint16Array(count * 4);
+    for (let i = 0; i < count * 4; i++) this.seeds[i] = random() * 65535;
     this.from = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     this.to = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     const withAir = { ...uniforms, tAir: { value: air.texture } };
@@ -511,6 +513,11 @@ export class Architecture {
       const [middle, height] = layers[instanceOf(this.seeds[i * 4 + 1]! / 65535, whole)]!;
       from[i * 3 + 1] = y + middle * tall + (to[i * 3 + 1]! - y) * height;
     }
+  }
+
+  /** Whether no system has been shown yet. */
+  get empty(): boolean {
+    return !this.def;
   }
 
   /**

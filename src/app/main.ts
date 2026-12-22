@@ -762,6 +762,8 @@ const wasHeld = holding(
   [labels, canvas],
   (e) => {
     const id = e instanceof KeyboardEvent ? traced : nodeOf(e);
+    // Nothing but the hall itself.
+    if (!id && e instanceof PointerEvent) return () => hall?.draft(e) ?? false;
     if (!id || replay) return undefined;
     return () => {
       if (hall && isStart(id)) {
@@ -778,6 +780,7 @@ const wasHeld = holding(
     };
   },
   () => {
+    if (hall?.drafting) return hall.finish();
     hall?.leave();
     readout();
   },

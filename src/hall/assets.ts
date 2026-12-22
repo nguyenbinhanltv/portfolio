@@ -160,6 +160,8 @@ export async function loadHall(
     Object.entries(manifest.parts).map(([name, spans]) => [name, readPart(data, spans)]),
   ) as HallAssets["parts"];
   const { cool, warm, holo } = manifest.light;
+  // Whoever builds the hall from this has a lot to do. The page may answer first.
+  await new Promise((done) => setTimeout(done));
   return {
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,

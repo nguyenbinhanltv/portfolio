@@ -115,6 +115,45 @@ vec3 torch(vec3 p, vec3 n) {
   float d2 = dot(to, to), d = sqrt(d2), a = max(dot(n, to) / d, 0.) * cone(-to / d) * 4300. / (d2 + 290.);
   return a < .003 ? vec3(0.) : TORCH * a * mix(.05, 1., past(facing(p), facing(to), d2));
 }
+// Metres inside the drawing that a visitor holds open. Below 0 the room is finished. The rim is made of
+// small tiles of its grid, which turn one by one.
+uniform vec4 uPlan;
+float drawing(vec3 p) {
+  if (uPlan.w < .01) return -1.;
+  float d = length(p - uPlan.xyz), rim = uPlan.w * .11;
+  if (d > uPlan.w + rim) return -1.;
+  vec3 tile = floor(vec3(length(p.xz) * 4., p.y * 4., atan(p.x, -p.z) / ${(Math.PI / 100).toFixed(5)}));
+  return uPlan.w - d + (h1(tile.xy + tile.z * 7.) * 2. - 1.) * rim;
+}
+// One family of lines, a pixel wide wherever they are. The fourth number says how often a line is bold.
+float ruled(float x, float bold) {
+  float w = fwidth(x) * .75, near = abs(fract(x + .5) - .5), far = abs(fract(x / bold + .5) - .5) * bold;
+  // Lines closer than a few pixels would only be a grey haze.
+  return (1. - smoothstep(w * .4, w * 1.6, near)) * smoothstep(.5, .12, w) * .35 + (1. - smoothstep(w * .6, w * 2., far));
+}
+// The paper: rings, storeys and spokes, like the hall itself, and the two centre lines of the hand.
+vec4 paper(vec3 p, vec3 n, float inside) {
+  float r = length(p.xz), a = atan(p.x, -p.z);
+  vec3 out_ = vec3(p.x, 0., p.z) / max(r, .01);
+  // Lines only show on surfaces that cross them.
+  float ring = smoothstep(.25, .6, 1. - pow(dot(n, out_), 2.)), storey = smoothstep(.25, .6, 1. - n.y * n.y);
+  float spoke = smoothstep(.25, .6, 1. - pow(dot(n, vec3(-out_.z, 0., out_.x)), 2.)) * smoothstep(.8, 2.4, r);
+  float grid = max(max(ruled(r * 2., 4.) * ring, ruled(p.y * 2., 4.) * storey), ruled(a / ${(Math.PI / 100).toFixed(5)}, 5.) * spoke);
+  float hand = atan(uPlan.x, -uPlan.z), turn = abs(a - hand);
+  turn = min(turn, 6.28319 - turn) * r;
+  float w = max(fwidth(p.x) + fwidth(p.y) + fwidth(p.z), .004) * .7;
+  float level = abs(n.y) > .7 ? abs(r - length(uPlan.xz)) : abs(p.y - uPlan.y);
+  float along = abs(n.y) > .7 ? r : p.y;
+  // A long dash and a dot, as centres are drawn.
+  float dash = step(.12, abs(fract(along * .8) - .5)), dash2 = step(.12, abs(fract(a * r * .8) - .5));
+  float centre = max(smoothstep(w * 1.6, w * .6, turn) * dash, smoothstep(w * 1.6, w * .6, level) * dash2);
+  float facing = abs(dot(n, normalize(cameraPosition - p)));
+  vec3 c = vec3(.006, .016, .042) * (.55 + .75 * facing) + vec3(.05, .12, .30) * grid * .55 + vec3(.55, .80, 1.) * centre * .7;
+  // Freshly turned tiles still glow.
+  c += vec3(.10, .22, .52) * smoothstep(uPlan.w * .10, 0., inside) * .55;
+  // More than 1 tells the lens to keep it sharp.
+  return vec4(c, 1.2);
+}
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
   float a = smoothstep(uWave - 1.6, uWave, d) * step(d, uWave) * step(uWave, 50.);
