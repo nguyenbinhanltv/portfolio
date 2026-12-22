@@ -1,5 +1,5 @@
-/** What the renderer itself puts into every program. */
-const KEPT = ["colorspace_pars_fragment", "tonemapping_pars_fragment"];
+/** What the renderer itself puts into every program. The hall has its own film curve, see post.ts. */
+const KEPT = ["colorspace_pars_fragment"];
 
 /**
  * three.js brings the shaders of all its own materials, 120 KB of text. The hall writes every shader
@@ -38,15 +38,78 @@ export const STAND_INS = {
   WebGLEnvironments: `function WebGLEnvironments() {
 	return { get: () => null, dispose() {} };
 }`,
+  // Clears the picture like the original. Only pictures behind the scene are gone.
+  WebGLBackground: `function WebGLBackground( renderer, environments, state, objects, alpha, premultipliedAlpha ) {
+	const color = new Color( 0 ), rgb = {}, buffers = state.buffers;
+	let a = alpha === true ? 0 : 1;
+	const set = () => {
+		color.getRGB( rgb, getUnlitUniformColorSpace( renderer ) );
+		buffers.color.setClear( rgb.r, rgb.g, rgb.b, a, premultipliedAlpha );
+	};
+	return {
+		getClearColor: () => color, getClearAlpha: () => a,
+		setClearColor( c, b = 1 ) { color.set( c ); a = b; set(); },
+		setClearAlpha( b ) { a = b; set(); },
+		render() {
+			set();
+			if ( ! renderer.autoClear ) return;
+			buffers.depth.setTest( true ); buffers.depth.setMask( true ); buffers.color.setMask( true );
+			renderer.clear( renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil );
+		},
+		addToRenderList() {}, dispose() {}
+	};
+}`,
+  WebGLLights: `function WebGLLights() {
+	const state = { version: 0, numSpotLightShadowsWithMaps: 0, numLightProbes: 0, rectAreaLTC1: null, rectAreaLTC2: null };
+	for ( const list of "ambient probe sun sunShadow sunShadowMap sunShadowMatrix sunShadowCascade directional directionalShadow directionalShadowMap directionalShadowMatrix spot spotLightMap spotShadow spotShadowMap spotLightMatrix rectArea point pointShadow pointShadowMap pointShadowMatrix hemi".split( " " ) ) state[ list ] = [];
+	return { setup() {}, setupView() {}, state };
+}`,
+  WebGLMaterials: `function WebGLMaterials() {
+	return {
+		refreshFogUniforms() {},
+		refreshMaterialUniforms( uniforms, material ) { material.uniformsNeedUpdate = false; }
+	};
+}`,
+  WebGLClipping: `function WebGLClipping() {
+	this.uniform = { value: null, needsUpdate: false };
+	this.numPlanes = this.numIntersection = 0;
+	this.init = () => false;
+	this.beginShadows = this.endShadows = this.setGlobalState = this.setState = () => {};
+}`,
+  WebGLMorphtargets: `function WebGLMorphtargets() {
+	return { update() {} };
+}`,
+  WebGLUniformsGroups: `function WebGLUniformsGroups() {
+	return { bind() {}, update() {}, dispose() {} };
+}`,
+  // Only made for a renderer that asks for an outputBufferType.
+  WebGLOutput: `function WebGLOutput() {}`,
+  getDFGLUT: `function getDFGLUT() { return null; }`,
 };
 
-/** Glasses for virtual reality, shadow maps and light from pictures of the surroundings. */
+/** Tables that only the parts above and the built-in materials read. */
+const TABLES = [
+  [/^const UniformsLib = \{[^]*?^\};$/m, "const UniformsLib = {};"],
+  [/^const ShaderLib = \{[^]*?^\};$/m, "const ShaderLib = {};"],
+  [/^ShaderLib\.physical = \{[^]*?^\};$/m, ""],
+  [/^const DATA = new Uint16Array\( \[[^]*?^\] \);$/m, ""],
+];
+
+/**
+ * Glasses for virtual reality, shadow maps, lamps, fog, pictures of the surroundings, cuts through shapes
+ * and shapes that turn into others: the hall does all of it in its own shaders, or not at all.
+ */
 export function withoutUnusedParts(code) {
   for (const [name, standIn] of Object.entries(STAND_INS)) {
     const whole = new RegExp(`^(?:class|function) ${name}\\b[^]*?^}$`, "m");
     if (!whole.test(code))
       throw new Error(`${name} is not in three.js any more. Look at scripts/bare-three.mjs.`);
     code = code.replace(whole, () => standIn);
+  }
+  for (const [table, short] of TABLES) {
+    if (!table.test(code))
+      throw new Error(`${table} is not in three.js any more. Look at scripts/bare-three.mjs.`);
+    code = code.replace(table, () => short);
   }
   return code;
 }

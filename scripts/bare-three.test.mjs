@@ -27,32 +27,50 @@ it("is safe, because the hall brings all of its shaders", () => {
 
 it("leaves out the parts nobody uses, and nothing around them", () => {
   const bare = withoutUnusedParts(three);
-  expect(three.length - bare.length).toBeGreaterThan(35_000);
+  expect(three.length - bare.length).toBeGreaterThan(110_000);
   for (const next of ["class WebGLRenderer", "function WebGLState(", "class PMREMGenerator"])
     expect(bare).toContain(next);
   expect(() => withoutUnusedParts("export {}")).toThrow(/bare-three/);
 });
 
 it("puts something in their place that answers all that the rest of three.js asks", () => {
-  // Not only the renderer asks: the background does as well.
-  let rest = withoutUnusedParts(three);
+  let rest = withoutUnusedParts(three).replace(/\/\*[^]*?\*\//g, "");
   for (const standIn of Object.values(STAND_INS)) rest = rest.replace(standIn, "");
   const asked = (part) =>
     new Set([...rest.matchAll(new RegExp(`\\b${part}\\.(\\w+)`, "g"))].map((m) => m[1]));
   // From EventDispatcher.
   const inherited = ["addEventListener", "removeEventListener"];
-  expect(asked("xr")).toContain("getEnvironmentBlendMode");
+  expect(asked("xr")).toContain("isPresenting");
   for (const name of asked("xr"))
     if (!inherited.includes(name)) expect(STAND_INS.WebXRManager).toContain(name);
   for (const name of asked("shadowMap")) expect(STAND_INS.WebGLShadowMap).toContain(name);
-  for (const name of asked("environments")) expect(STAND_INS.WebGLEnvironments).toContain(name);
+  for (const [part, standIn] of Object.entries({
+    environments: STAND_INS.WebGLEnvironments,
+    background: STAND_INS.WebGLBackground,
+    clipping: STAND_INS.WebGLClipping,
+    materials: STAND_INS.WebGLMaterials,
+    morphtargets: STAND_INS.WebGLMorphtargets,
+    uniformsGroups: STAND_INS.WebGLUniformsGroups,
+  })) {
+    // The renderer also keeps sets of materials, and asks those as sets.
+    const names = [...asked(part)].filter((n) => !["add", "delete", "forEach", "size"].includes(n));
+    expect(names.length, part).toBeGreaterThan(0);
+    for (const name of names) expect(standIn, `${part}.${name}`).toContain(name);
+  }
+  const lists = [
+    ...rest.matchAll(/\blights\.state\.(\w+)/g),
+    ...rest.matchAll(/\blights\.(\w+)\.length/g),
+  ];
+  expect(lists.length).toBeGreaterThan(30);
+  for (const [, name] of lists)
+    if (name !== "state") expect(STAND_INS.WebGLLights, name).toMatch(new RegExp(`\\b${name}\\b`));
 });
 
 it("is safe, because the hall uses none of them", () => {
   for (const file of globSync("src/hall/**/*.ts")) {
     const code = readFileSync(file, "utf8");
     expect(code, file).not.toMatch(
-      /\.xr\b|castShadow|receiveShadow|shadowMap|envMap|\.environment\b/,
+      /\.xr\b|castShadow|receiveShadow|shadowMap|envMap|\.environment\b|\w\.background\b|\.fog\b|toneMapping|clippingPlanes|morphAttributes|uniformsGroups|outputBufferType|setEffects|CubeRenderTarget|PMREM|THREE\.\w*Light\b/,
     );
   }
 });

@@ -120,7 +120,7 @@ vec3 torch(vec3 p, vec3 n) {
 uniform vec4 uPlan;
 float drawing(vec3 p) {
   if (uPlan.w < .01) return -1.;
-  float d = length(p - uPlan.xyz), rim = uPlan.w * .11;
+  float d = length(p - uPlan.xyz), rim = min(uPlan.w * .11, .7);
   if (d > uPlan.w + rim) return -1.;
   vec3 tile = floor(vec3(length(p.xz) * 4., p.y * 4., atan(p.x, -p.z) / ${(Math.PI / 100).toFixed(5)}));
   return uPlan.w - d + (h1(tile.xy + tile.z * 7.) * 2. - 1.) * rim;
@@ -150,7 +150,7 @@ vec4 paper(vec3 p, vec3 n, float inside) {
   float facing = abs(dot(n, normalize(cameraPosition - p)));
   vec3 c = vec3(.006, .016, .042) * (.55 + .75 * facing) + vec3(.05, .12, .30) * grid * .55 + vec3(.55, .80, 1.) * centre * .7;
   // Freshly turned tiles still glow.
-  c += vec3(.10, .22, .52) * smoothstep(uPlan.w * .10, 0., inside) * .55;
+  c += vec3(.10, .22, .52) * smoothstep(min(uPlan.w * .10, .6), 0., inside) * .55;
   // More than 1 tells the lens to keep it sharp.
   return vec4(c, 1.2);
 }
