@@ -22,6 +22,8 @@ export function createUniforms() {
     uGlow: { value: new THREE.Vector3(0.75, 0.88, 1) },
     uLightScale: { value: new THREE.Vector3(1, 1, 1) },
     uBeamSteps: { value: 10 },
+    /** How restless the water in the basin is, 0 to 1. The light it throws on the walls follows. */
+    uStir: { value: 0 },
     uN: { value: list(MAX_NODES, () => new THREE.Vector4()) },
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** Height of each shape in metres, for the level inside it. Zero for shapes without one. */

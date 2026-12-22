@@ -3,7 +3,7 @@ export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
 
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir;
 uniform vec3 uGlow, uCool, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 
@@ -145,7 +145,8 @@ vec3 caustics(vec3 p, vec3 n) {
   // Two drifting noises are equal along closed, wandering lines: the net seen under moving water.
   float a = abs(ns(q + uT * vec2(.16, .22)) - ns(q * 1.07 + 7.3 - uT * vec2(.19, .12)));
   float net = pow(1. - a, 14.) + .5 * pow(1. - a, 4.);
-  return (uGlow * uHolo + uCool * .25) * net * reach;
+  // Waves gather the light into brighter lines.
+  return (uGlow * uHolo + uCool * .25) * net * reach * (1. + uStir * 1.5);
 }
 vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
   stored.x *= tilt(n, bumped, OCULUS - vP);
