@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { FAILOVER_SECONDS, OUTAGE_SECONDS } from "../sim/engine";
+import { FAILOVER_SECONDS, MOST_LAG, OUTAGE_SECONDS, TRANSIT } from "../sim/engine";
 import { HEIGHT, nodeScale, placeNode, type Layout } from "./shapes";
-import { berthOf, standing } from "./standby";
+import { berthOf, missingAt, standing } from "./standby";
 
 describe("where a standby stands", () => {
   const stores = systems.flatMap((def) =>
@@ -35,5 +35,15 @@ describe("where a standby stands", () => {
   it("falls on what is left of the first copy", () => {
     expect(standing({ standby: -1, down: OUTAGE_SECONDS })).toEqual({ beside: 1, lying: 1 });
     expect(standing({ standby: -1, down: 5 })).toEqual({ beside: 0, lying: 1 });
+  });
+});
+
+describe("what a standby does not have", () => {
+  it("is nothing while it keeps up, and more the further it is behind", () => {
+    expect(missingAt(TRANSIT)).toBe(0);
+    expect(missingAt(0)).toBe(0);
+    expect(missingAt(1)).toBeLessThan(missingAt(2));
+    // Something is always left of the shape.
+    expect(missingAt(MOST_LAG)).toBeLessThan(0.7);
   });
 });

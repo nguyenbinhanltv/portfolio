@@ -23,6 +23,7 @@ const FIELDS = [
   "open",
   "again",
   "standby",
+  "lag",
   "instances",
   "hotFor",
   "coldFor",
@@ -32,7 +33,7 @@ const FIELDS = [
   "breaker",
 ] as const satisfies readonly (keyof NodeState)[];
 /** The first ones change smoothly from row to row. */
-const FLOWING = 7;
+const FLOWING = 8;
 const REST = 8;
 
 const widthOf = ({ def }: World) => def.nodes.length * FIELDS.length + def.links.length * 2 + REST;

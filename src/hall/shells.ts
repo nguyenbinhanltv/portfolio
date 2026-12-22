@@ -67,10 +67,11 @@ ${STACK}
 attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch, aBody;
 uniform vec3 uC[${MAX_NODES}];
+uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
 uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId;
+varying float vLevel, vShow, vOpen, vId, vKept;
 ${OWN}
 void main() {
   int k = int(aOwner + .5);
@@ -93,6 +94,8 @@ void main() {
   // The number of instances is only needed above, so the light travels in its place.
   vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
   vLevel = aLevel;
+  // A standby that took over too early lacks what was written last.
+  vKept = 1. - uAside[k].w * uCopy[k].w;
   // Only around a finished shape: not while dots fly in, change system or fall.
   vShow = there * smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y)) * smoothstep(.2, 0., uAway);
   gl_Position = there > 0. ? projectionMatrix * viewMatrix * vec4(vP, 1.) : vec4(2., 2., 2., 1.);
@@ -105,7 +108,7 @@ ${INSIDE}
 uniform float uPx;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId;
+varying float vLevel, vShow, vOpen, vId, vKept;
 
 // What a mirror at p sees overhead: the oculus and the two rings of the lamp rig.
 vec3 overhead(vec3 p, vec3 r) {
@@ -143,9 +146,11 @@ void main() {
   float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
   c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * line * step(.01, full)) * mix(.4, 1., front);
 
-  c *= mix(.14, 1., vState.w);
+  // Above what it has there is only empty glass.
+  float empty = vKept < .98 ? smoothstep(-.03, .03, vLevel - vKept) : 0.;
+  c *= mix(.14, 1., vState.w) * (1. - .82 * empty);
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
-  float solid = mix(.25, .5, front);
+  float solid = mix(.25, .5, front) * (1. - .7 * empty);
   if (vOpen > .01 && front > .5) {
     vec3 sight = vAt - vEye;
     float away = length(sight);

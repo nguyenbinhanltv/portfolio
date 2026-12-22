@@ -1,5 +1,5 @@
 import type { SystemDef } from "../content/types";
-import { FAILOVER_SECONDS, OUTAGE_SECONDS, type NodeState } from "../sim/engine";
+import { FAILOVER_SECONDS, OUTAGE_SECONDS, TRANSIT, type NodeState } from "../sim/engine";
 import { HEIGHT, nodeScale, placeNode, type Layout } from "./shapes";
 
 /** Seconds in which the standby makes room, once the first copy is repaired. */
@@ -15,6 +15,11 @@ const ABOVE = [0, 0.25, -0.25, 0.5];
 const HALF = 0.62;
 const TOP = 0.55;
 const BOTTOM = 1.05;
+
+/** The largest part of a shape that may be missing, so that it can still be recognised. */
+const MOST_MISSING = 0.6;
+/** Seconds of lag that take about two thirds of that away. */
+const FAR_BEHIND = 1.5;
 
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
@@ -40,6 +45,10 @@ export function standing({ down, standby }: Pick<NodeState, "down" | "standby">)
     lying: Math.min(left, fallen),
   };
 }
+
+/** The share of the shape that a standby does not have, when it is this many seconds behind. */
+export const missingAt = (lag: number): number =>
+  MOST_MISSING * (1 - Math.exp(-Math.max(0, lag - TRANSIT) / FAR_BEHIND));
 
 /** A place beside a store, along x and y, that covers no other shape and stays in the picture. */
 export function berthOf(def: SystemDef, id: string, layout: Layout): { x: number; y: number } {

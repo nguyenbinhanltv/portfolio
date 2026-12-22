@@ -53,6 +53,11 @@ export function createUniforms() {
      * first still lies on the floor, and how far it has moved into its place.
      */
     uAside: { value: list(MAX_NODES, () => new THREE.Vector4()) },
+    /**
+     * The copy that a standby has made so far: where it hangs beside the store along x and y, how much
+     * of it can be seen, and the share that is still missing.
+     */
+    uCopy: { value: list(MAX_NODES, () => new THREE.Vector4()) },
     /** 1 for a queue that is left out: it hangs as a bare cable between these two places. */
     uCable: { value: list(MAX_NODES, () => 0) },
     uBefore: { value: list(MAX_NODES, () => new THREE.Vector3()) },

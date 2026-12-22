@@ -29,6 +29,8 @@ export interface NodeState {
   overrun: number;
   /** Seconds until the first copy is repaired, while a standby works for it. Below 0 both are down. */
   standby: number;
+  /** Seconds of writes that the standby of a store does not have yet. */
+  lag: number;
 }
 
 export interface World {
@@ -67,6 +69,13 @@ export const STEP = 1 / 60;
 export const OUTAGE_SECONDS = 9;
 /** A standby has a copy of everything, and only has to take over. */
 export const FAILOVER_SECONDS = 1.6;
+/** The standby writes with one hand: this share of what the first copy can take. Above it, it falls behind. */
+const COPY = 0.5;
+/** Seconds that a write is on its way to the standby, on a good day and at the very worst. */
+export const TRANSIT = 0.05;
+export const MOST_LAG = 4;
+/** Seconds of writes it makes up for in one second, at best. */
+const CATCH_UP = 3;
 const WAKE_GAP = 0.3;
 /** Above this wait a node counts as overloaded. */
 export const OVERLOAD_WAIT = 0.25;
@@ -176,6 +185,7 @@ const freshNode = (n: SystemNode): NodeState => ({
   again: 0,
   overrun: 0,
   standby: 0,
+  lag: n.kind === "store" ? TRANSIT : 0,
 });
 
 export function createWorld(def: SystemDef): World {
@@ -294,6 +304,16 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
   if (s.again <= 0.1) reader.overrun = 0;
 }
 
+/**
+ * How far the standby is behind. It stands still while nothing is written, and what is missing when the
+ * standby takes over stays missing until the first copy is back.
+ */
+function copy(s: NodeState, most: number, dt: number): void {
+  if (s.down > 0 || s.standby !== 0) return;
+  const pace = s.throughput > 0 ? 1 - (COPY * most) / s.throughput : -CATCH_UP;
+  s.lag = Math.min(MOST_LAG, Math.max(TRANSIT, s.lag + Math.max(pace, -CATCH_UP) * dt));
+}
+
 /** Takes everything down for good, until `wake`. */
 export function shutDown(world: World): void {
   for (const n of world.def.nodes)
@@ -336,10 +356,17 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
       if (s.down <= 0) {
         s.down = 0;
         s.instances = n.min;
-        if (s.standby < 0) s.standby = 0;
+        if (s.standby < 0) {
+          s.standby = 0;
+          s.lag = TRANSIT;
+        }
       }
     }
-    if (s.standby > 0) s.standby = Math.max(0, s.standby - dt);
+    if (s.standby > 0) {
+      s.standby = Math.max(0, s.standby - dt);
+      // The two copies are compared, and nothing is missing any more.
+      if (s.standby === 0) s.lag = TRANSIT;
+    }
 
     // A queue keeps its jobs while whoever reads it is down or behind.
     const isQueue = n.kind === "queue";
@@ -366,6 +393,7 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     if (s.queued < 1e-9) s.queued = 0;
 
     s.throughput = done / dt;
+    if (n.kind === "store") copy(s, most, dt);
     if (lost) s.wait = TIMEOUT;
     else if (isQueue) s.wait = s.queued / n.capacity;
     else if (capacity) s.wait = s.queued / capacity;
