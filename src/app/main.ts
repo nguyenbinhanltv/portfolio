@@ -467,6 +467,7 @@ async function openHall(): Promise<void> {
       ahead: systems.filter((d) => sections.some((s) => s.dataset.system === d.slug)),
       view: viewNow(),
       hour: () => (Number.isNaN(asked) ? hourOf(new Date()) : asked),
+      load: () => controls.load,
       onFrame: tick,
       onLabels(points, visible) {
         points.forEach(({ x, y }, i) => {

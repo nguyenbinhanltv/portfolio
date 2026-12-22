@@ -11,7 +11,7 @@ export const profile = {
 export const experience: [name: string, when: string, text: string][] = [
   [
     "MetaGRIT",
-    "Since August 2024",
+    "Since March 2023",
     "Technical manager and tech lead. Architecture and delivery for Japanese enterprise clients, on platforms with 100,000+ users and 1,500+ stores. Teams of up to 9 engineers.",
   ],
   [

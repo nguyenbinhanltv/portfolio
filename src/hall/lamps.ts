@@ -38,6 +38,9 @@ interface Point {
 export function behind(shape: Point, eye: Point): number {
   const [dx, dz] = [shape.x - eye.x, shape.z - eye.z];
   const a = dx * dx + dz * dz;
+  // The camera starts in the middle of the hall, where a shape may stand. Then there is no direction,
+  // and a lamp that is once told NaN keeps it: the whole hall stays black.
+  if (a < 1e-6) return 0;
   const b = eye.x * dx + eye.z * dz;
   const c = eye.x * eye.x + eye.z * eye.z - WALL * WALL;
   const t = (Math.sqrt(Math.max(0, b * b - a * c)) - b) / a;

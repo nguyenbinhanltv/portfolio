@@ -5,7 +5,7 @@ export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
 
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain;
 uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
@@ -101,10 +101,10 @@ vec3 airLight(vec3 eye, vec3 r, float l) {
   vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
   float along = dot(m, r), away = max(length(m - r * along), .5);
   c += uGlow * uHolo * (atan((l - along) / away) + atan(along / away)) / away * .017;
-  // Mist over the water, drifting.
+  // Mist over the water, drifting. Rain beats more of it out of the basin.
   vec3 p = eye + r * l;
   float mist = exp(-max(p.y, 0.) * 1.1) * smoothstep(9., 3., length(p.xz)) * fbm(p.xz * .5 + vec2(uT * .05, uT * .03));
-  return c + (uCool * .012 + uGlow * uHolo * .010) * mist;
+  return c + (uCool * .012 + uGlow * uHolo * .010) * mist * (1. + 1.6 * uRain);
 }`;
 
 /** For meshes with a lightmap. */

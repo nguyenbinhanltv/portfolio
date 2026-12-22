@@ -4,6 +4,8 @@ export interface Quality {
   particles: number;
   packets: number;
   dust: number;
+  /** Drops in the air at the highest load. */
+  rain: number;
   reflectionScale: number;
   /** Redraw the floor reflection every n frames. */
   reflectionEvery: number;
@@ -22,6 +24,7 @@ const TIERS: Record<Tier, Quality> = {
     particles: 110_000,
     packets: 5200,
     dust: 2600,
+    rain: 1400,
     reflectionScale: 0.34,
     reflectionEvery: 1,
     msaa: 4,
@@ -33,6 +36,7 @@ const TIERS: Record<Tier, Quality> = {
     particles: 36_000,
     packets: 2600,
     dust: 900,
+    rain: 420,
     reflectionScale: 0.3,
     reflectionEvery: 3,
     msaa: 0,
@@ -44,6 +48,7 @@ const TIERS: Record<Tier, Quality> = {
     particles: 18_000,
     packets: 1600,
     dust: 300,
+    rain: 0,
     reflectionScale: 0.25,
     reflectionEvery: 6,
     msaa: 0,

@@ -23,6 +23,12 @@ const FAST = 5;
 /** Metres of water that a fast hand, or a drop of strength 1, pushes away. */
 const PUSH = 0.016;
 const SPLASH = 0.07;
+/** Rain: metres of water that one of its drops pushes away, and how many fall in a second at most. */
+const PATTER = 0.011;
+const PATTER_RATE = 130;
+/** In one step at most one drop falls into each field of this size, in metres. */
+const FIELD = 0.9;
+const FIELDS = (Math.PI * BASIN ** 2) / FIELD ** 2;
 /** Seconds between drips from the oculus, at least and at most. */
 const DRIPS = [5, 9] as const;
 
@@ -40,6 +46,7 @@ uniform sampler2D tWater;
 uniform vec4 uHand; // from x, z, to x, z
 uniform vec3 uDrop; // x, z, metres
 uniform float uPush;
+uniform vec3 uShower; // chance of a drop in each field, two random numbers
 const float SIZE = ${SIZE.toFixed(3)}, E = 1. / ${CELLS}.;
 // Outside the basin there is stone: the neighbour answers with our own height, and the wave returns.
 float at(vec2 p, vec2 way, float here) {
@@ -47,6 +54,7 @@ float at(vec2 p, vec2 way, float here) {
 }
 // A dent with a raised ring around it, so that no water is made or lost.
 float dent(float d, float r) { d = d * d / (r * r); return (1. - d) * exp(-d); }
+float luck(vec2 p) { return fract(sin(dot(p + uShower.yz, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 p = (vU - .5) * SIZE, s = texture2D(tWater, vU).rg;
   float around = at(p, vec2(E, 0.), s.r) + at(p, vec2(-E, 0.), s.r) + at(p, vec2(0., E), s.r) + at(p, vec2(0., -E), s.r);
@@ -57,6 +65,12 @@ void main() {
   float along = clamp(dot(a, b) / max(dot(b, b), 1e-6), 0., 1.);
   h -= uPush * dent(length(a - b * along), ${HAND.toFixed(3)});
   h -= uDrop.z * dent(length(p - uDrop.xy), ${DROP.toFixed(3)});
+  vec2 field = floor(p / ${FIELD.toFixed(2)});
+  if (luck(field) < uShower.x) {
+    // Kept off the edges, so that no ring is cut where the next field begins.
+    vec2 hit = (field + .25 + .5 * vec2(luck(field + 31.), luck(field + 57.))) * ${FIELD.toFixed(2)};
+    h -= ${PATTER.toFixed(4)} * dent(length(p - hit), .09);
+  }
   gl_FragColor = vec4(h, v, 0., 1.);
 }`;
 
@@ -95,6 +109,8 @@ export class Water {
   readonly surface: { value: THREE.Texture };
   /** How restless the water is, 0 to 1. */
   unrest = 0;
+  /** How hard it rains into the basin, 0 to 1. */
+  rain = 0;
 
   private readonly targets = [0, 1].map(
     () =>
@@ -111,6 +127,7 @@ export class Water {
     uHand: { value: new THREE.Vector4() },
     uDrop: { value: new THREE.Vector3() },
     uPush: { value: 0 },
+    uShower: { value: new THREE.Vector3() },
   };
   private readonly drops: Drop[] = [];
   private hand: { x: number; z: number } | undefined;
@@ -152,7 +169,7 @@ export class Water {
 
   step(renderer: THREE.WebGLRenderer, now: number, dt: number): void {
     this.owed = Math.min(this.owed + dt / STEP, MOST_STEPS);
-    this.unrest *= Math.exp(-dt * 0.9);
+    this.unrest = Math.max(this.unrest * Math.exp(-dt * 0.9), this.rain * 0.6);
     if (now > this.nextDrip) {
       const [soon, late] = DRIPS;
       if (this.nextDrip) {
@@ -181,6 +198,9 @@ export class Water {
     const [drop] = due < 0 ? [] : this.drops.splice(due, 1);
     u.uDrop.value.set(drop?.x ?? 0, drop?.z ?? 0, SPLASH * (drop?.strength ?? 0));
     if (drop) this.unrest += (1 - this.unrest) * Math.min(1, drop.strength * 0.4);
+
+    const chance = (this.rain * PATTER_RATE * STEP) / FIELDS;
+    u.uShower.value.set(chance, this.random() * 50, this.random() * 50);
 
     u.tWater.value = targets[0].texture;
     renderer.setRenderTarget(targets[1]);

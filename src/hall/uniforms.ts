@@ -26,6 +26,8 @@ export function createUniforms() {
     uBeamSteps: { value: 10 },
     /** How restless the water in the basin is, 0 to 1. The light it throws on the walls follows. */
     uStir: { value: 0 },
+    /** How hard it rains through the oculus, 0 to 1. */
+    uRain: { value: 0 },
     uN: { value: list(MAX_NODES, () => new THREE.Vector4()) },
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** On the way back from an outage: 0 lies on the water, 1 hangs in its place. */

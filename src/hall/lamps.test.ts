@@ -16,6 +16,16 @@ describe("lamps", () => {
     expect(behind({ x: 0, z: 0 }, { x: 0, z: 22 })).toBeCloseTo(0);
   });
 
+  it("stays lit when the camera starts on top of a shape", () => {
+    const light = Array.from({ length: LAMPS }, () => new Vector2(1, 0));
+    const lamps = new Lamps(light, false);
+    const step = (eye: { x: number; z: number }) =>
+      lamps.step(FRAME, eye, [{ x: 0, z: 0 }], [new Vector4(0.32, 0, 0, 1)], [false]);
+    step({ x: 0, z: 0 });
+    for (let i = 0; i < 60; i++) step(EYE);
+    for (const l of light) expect(Number.isFinite(l.x) && l.x > 0.8 && l.y < 0.1).toBe(true);
+  });
+
   const hall = (calm = false) => {
     const light = Array.from({ length: LAMPS }, () => new Vector2(1, 0));
     const lamps = new Lamps(light, calm);
