@@ -13,6 +13,8 @@ export interface Scene {
   bypass: string[];
   /** Names of the queues with a direct call and a circuit breaker in their place. */
   breaker: string[];
+  /** The same, with a store to fall back on. */
+  fallback: string[];
   /** Names of the services that were taken down. */
   down: string[];
   /** Names of the stores that were taken down, and whose standby took over. */
@@ -30,6 +32,7 @@ export const STANDARD: Scene = {
   limit: false,
   bypass: [],
   breaker: [],
+  fallback: [],
   down: [],
   standby: [],
 };
@@ -45,8 +48,8 @@ const listOf = (text: string | null) => text?.split(",").filter(Boolean) ?? [];
 export function readScene(hash: string): Scene | undefined {
   const said = new URLSearchParams(hash.replace(/^#/, ""));
   if (
-    !["load", "autoscale", "limit", "bypass", "breaker", "down", "standby"].some((key) =>
-      said.has(key),
+    !["load", "autoscale", "limit", "bypass", "breaker", "fallback", "down", "standby"].some(
+      (key) => said.has(key),
     )
   )
     return undefined;
@@ -58,6 +61,7 @@ export function readScene(hash: string): Scene | undefined {
     limit: said.get("limit") === "on",
     bypass: listOf(said.get("bypass")),
     breaker: listOf(said.get("breaker")),
+    fallback: listOf(said.get("fallback")),
     down: listOf(said.get("down")),
     standby: listOf(said.get("standby")),
   };
@@ -65,13 +69,14 @@ export function readScene(hash: string): Scene | undefined {
 
 /** The reverse. Empty when everything is as it was. */
 export function writeScene(scene: Scene): string {
-  const { section, load, autoscale, limit, bypass, breaker, down, standby } = scene;
+  const { section, load, autoscale, limit, bypass, breaker, fallback, down, standby } = scene;
   const parts = [
     load !== STANDARD.load && `load=${load}`,
     !autoscale && "autoscale=off",
     limit && "limit=on",
     bypass.length > 0 && `bypass=${bypass.join(",")}`,
     breaker.length > 0 && `breaker=${breaker.join(",")}`,
+    fallback.length > 0 && `fallback=${fallback.join(",")}`,
     down.length > 0 && `down=${down.join(",")}`,
     standby.length > 0 && `standby=${standby.join(",")}`,
   ].filter(Boolean);

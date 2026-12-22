@@ -24,6 +24,8 @@ const FIELDS = [
   "again",
   "standby",
   "lag",
+  "served",
+  "age",
   "instances",
   "lost",
   "hotFor",
@@ -32,9 +34,10 @@ const FIELDS = [
   "overrun",
   "bypassed",
   "breaker",
+  "fallback",
 ] as const satisfies readonly (keyof NodeState)[];
 /** The first ones change smoothly from row to row. */
-const FLOWING = 8;
+const FLOWING = 10;
 const REST = 8;
 
 const widthOf = ({ def }: World) => def.nodes.length * FIELDS.length + def.links.length * 2 + REST;
@@ -64,7 +67,7 @@ function read(row: Row, a: number, b: number, t: number, world: World): Settings
   for (const { id } of world.def.nodes) {
     const node = world.nodes[id]!;
     FIELDS.forEach((field, i) => {
-      if (field === "bypassed" || field === "breaker") {
+      if (field === "bypassed" || field === "breaker" || field === "fallback") {
         const on = take() > 0;
         rewired ||= field === "bypassed" && on !== node.bypassed;
         node[field] = on;

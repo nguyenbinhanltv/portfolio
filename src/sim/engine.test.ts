@@ -3,6 +3,7 @@ import { findSystem, systems } from "../content/systems";
 import {
   createWorld,
   failOver,
+  fallbackOf,
   FAILOVER_SECONDS,
   HANDOVER,
   hasStandby,
@@ -299,6 +300,60 @@ describe("callers that try again", () => {
   });
 });
 
+describe("a fallback behind the breaker", () => {
+  const ready = (slug = "warranty", queue = "bull") => {
+    const w = createWorld(findSystem(slug));
+    for (let i = 0; i < 3; i++) nextConnection(w, queue);
+    run(w, 2, 4);
+    return w;
+  };
+
+  it.each([
+    ["warranty", "bull", "work"],
+    ["pinbus", "rab", "ej"],
+    ["vitachain", "sns", "idx"],
+  ])("%s: answers everyone while the service is down", (slug, queue, reader) => {
+    const w = ready(slug, queue);
+    toggleOutage(w, reader);
+    for (let i = 0; i < 6 * 60; i++) {
+      step(w, { load: 2, autoscale: true });
+      // Not a single moment without an answer.
+      if (w.nodes[reader]!.down > 0) expect(w.nodes[queue]!.served).toBeGreaterThan(0);
+    }
+    expect(w.nodes[reader]!.down).toBeGreaterThan(0);
+    expect(w.success).toBeGreaterThan(0.99);
+    expect(w.latency).toBeLessThan(0.2);
+  });
+
+  it("gives answers that grow old, until the service is back", () => {
+    const w = ready();
+    expect(w.nodes.bull!.age).toBe(0);
+    toggleOutage(w, "work");
+    run(w, 2, 6);
+    expect(w.nodes.bull!.age).toBeCloseTo(6, 1);
+    run(w, 2, 8);
+    expect(w.nodes.bull!.age).toBe(0);
+    expect(w.nodes.bull!.served).toBe(0);
+  });
+
+  it("makes the store work for it", () => {
+    const w = ready();
+    const before = w.nodes.pg!.throughput;
+    toggleOutage(w, "work");
+    run(w, 2, 6);
+    expect(w.nodes.pg!.throughput).toBeGreaterThan(before);
+  });
+
+  it("is of no use once the store is down as well", () => {
+    const w = ready();
+    toggleOutage(w, "work");
+    toggleOutage(w, "pg");
+    run(w, 2, 6);
+    expect(w.nodes.bull!.served).toBe(0);
+    expect(w.success).toBeLessThan(0.7);
+  });
+});
+
 describe("a circuit breaker on the direct call", () => {
   const guarded = (slug = "warranty", queue = "bull") => {
     const w = createWorld(findSystem(slug));
@@ -308,19 +363,22 @@ describe("a circuit breaker on the direct call", () => {
     return w;
   };
 
-  it("comes after the queue and the bare call, and then the queue is back", () => {
-    const w = createWorld(findSystem("warranty"));
-    const seen = Array.from({ length: 4 }, () => {
-      const { bypassed, breaker } = w.nodes.bull!;
-      nextConnection(w, "bull");
-      return [bypassed, breaker];
+  const connections = (slug: string, queue: string) => {
+    const w = createWorld(findSystem(slug));
+    return Array.from({ length: 5 }, () => {
+      const { bypassed, breaker, fallback } = w.nodes[queue]!;
+      nextConnection(w, queue);
+      return +bypassed + +breaker + +fallback;
     });
-    expect(seen).toEqual([
-      [false, false],
-      [true, false],
-      [true, true],
-      [false, false],
-    ]);
+  };
+
+  it("comes after the queue and the bare call, then a store helps out, then the queue is back", () => {
+    expect(connections("warranty", "bull")).toEqual([0, 1, 2, 3, 0]);
+  });
+
+  it("has nothing to fall back on where the caller keeps no data", () => {
+    expect(fallbackOf(findSystem("pinbus"), "mqtt")).toBeUndefined();
+    expect(connections("pinbus", "mqtt")).toEqual([0, 1, 2, 0, 1]);
   });
 
   it("costs nothing on a good day", () => {

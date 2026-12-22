@@ -146,4 +146,17 @@ describe("a ride along a request", () => {
     expect(ride.failed).toBeLessThan(0.3);
     expect(ride.takes("bull", "work")).toBe(false);
   });
+
+  it("gets the last answer from a store, once there is one to fall back on", () => {
+    const { world, ride, run } = setOff("warranty", "portal", ["bull"]);
+    nextConnection(world, "bull");
+    nextConnection(world, "bull");
+    toggleOutage(world, "work");
+    advance(world, { load: 2, autoscale: true }, 1);
+    advance(world, { load: 2, autoscale: true }, 0.5);
+    run(8);
+    expect(ride.route).toEqual(["portal", "api", "pg"]);
+    expect(ride.failed).toBeUndefined();
+    expect(ride.answered).toBeLessThan(0.5);
+  });
 });

@@ -12,6 +12,7 @@ describe("a scene in an address", () => {
         limit: true,
         bypass: ["mqtt"],
         breaker: ["rabbitmq"],
+        fallback: ["sns-events"],
         down: ["core"],
         standby: ["redis"],
       },

@@ -19,6 +19,11 @@ export interface NodeState {
   bypassed: boolean;
   /** Whether a circuit breaker guards the direct call that took the place of the queue. */
   breaker: boolean;
+  /** Whether the caller falls back on a store, while the breaker keeps it from the service. */
+  fallback: boolean;
+  /** Answers per second that come from there, and how many seconds old they are. */
+  served: number;
+  age: number;
   /** Seconds until the breaker lets a call through again. 0 means it is closed. */
   open: number;
   /** Seconds the direct calls have been failing. */
@@ -186,6 +191,9 @@ const freshNode = (n: SystemNode): NodeState => ({
   coldFor: 0,
   bypassed: false,
   breaker: false,
+  fallback: false,
+  served: 0,
+  age: 0,
   open: 0,
   failing: 0,
   again: 0,
@@ -266,18 +274,29 @@ export function toggleBypass(world: World, id: string): void {
   const queue = world.nodes[id];
   if (!queue) return;
   queue.bypassed = !queue.bypassed;
-  queue.breaker = false;
-  queue.queued = queue.open = queue.failing = queue.again = 0;
+  queue.breaker = queue.fallback = false;
+  queue.queued = queue.open = queue.failing = queue.again = queue.served = queue.age = 0;
   recouple(world);
 }
 
 /**
- * The three ways to connect two services, one after another: with a queue, with a direct call, and with
- * a direct call behind a circuit breaker.
+ * The store that still has the last answers of the service behind this queue, if whoever calls it
+ * writes to one. A battery cabinet, for example, does not.
+ */
+export function fallbackOf({ nodes, links }: SystemDef, queue: string): string | undefined {
+  const caller = links.find((l) => l.to === queue)?.from;
+  const isStore = (id: string) => nodes.some((n) => n.id === id && n.kind === "store");
+  return links.find((l) => l.from === caller && isStore(l.to))?.to;
+}
+
+/**
+ * The ways to connect two services, one after another: with a queue, with a direct call, with a direct
+ * call behind a circuit breaker, and with the last answers from a store on top of that.
  */
 export function nextConnection(world: World, id: string): void {
   const queue = world.nodes[id];
   if (queue?.bypassed && !queue.breaker) queue.breaker = true;
+  else if (queue?.breaker && !queue.fallback && fallbackOf(world.def, id)) queue.fallback = true;
   else toggleBypass(world, id);
 }
 
@@ -371,9 +390,24 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
   world.share = limit ? admitted(world, load) : undefined;
   const share = world.share ?? 1;
   const arriving: Record<string, number> = {};
-  for (const n of def.nodes) arriving[n.id] = (def.entry[n.id] ?? 0) * load;
+  for (const n of def.nodes) {
+    arriving[n.id] = (def.entry[n.id] ?? 0) * load;
+    nodes[n.id]!.served = 0;
+  }
 
   let dropped = 0;
+  /** Work that cannot get past this queue. It is lost, unless a store answers in place of the service. */
+  const refuse = (queue: string, rate: number) => {
+    const s = nodes[queue]!;
+    const store = s.fallback ? fallbackOf(def, queue)! : undefined;
+    if (store === undefined || nodes[store]!.down > 0) {
+      dropped += rate * dt;
+      return;
+    }
+    s.served += rate;
+    // The store works for it. What comes after a timeout may miss its turn in this step.
+    arriving[store]! += rate;
+  };
   let latency = 0;
   let waiting = 0;
   let instances = 0;
@@ -407,6 +441,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     // Nobody keeps the work of a caller who has no queue: while the service is down, it is lost.
     const gone = s.bypassed && out.some(({ link }) => nodes[link.to]!.down > 0);
     if (s.breaker) guard(s, gone, dt);
+    // The last good answer is from the moment before the calls began to fail.
+    s.age = s.fallback && (gone || s.open > 0) ? s.age + dt : 0;
     // Behind an open breaker nobody waits for the timeout.
     const lost = gone && s.open === 0;
     const most = s.bypassed ? Infinity : s.instances * n.capacity;
@@ -456,8 +492,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
       if (s.bypassed) retry(s, nodes[link.to]!, reader.capacity, dt);
       // Every try is traffic.
       world.flow[index] = refused ? 0 : flow + (again + s.again) / TRY_EVERY;
-      if (refused) dropped += flow * dt;
-      else if (lost && nodes[link.to]!.down > 0) dropped += flow * dt;
+      if (refused) refuse(link.to, flow);
+      else if (gone && nodes[link.to]!.down > 0) refuse(n.id, flow);
       else arriving[link.to]! += flow;
     }
 
