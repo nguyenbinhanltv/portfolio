@@ -96,7 +96,7 @@ describe("lamps", () => {
       run(1);
       expect(lamps.powered).toBe(0);
       for (const l of light) expect(l.x).toBeLessThan(0.05);
-      run(1.7);
+      run(2.8);
       expect(light[1]!.x).toBeGreaterThan(0.8);
       expect(light[12]!.x).toBeLessThan(0.05);
       expect(lamps.powered).toBeGreaterThan(3);

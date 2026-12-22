@@ -55,6 +55,12 @@ void main() {
   // Flakes turn, and flash when they face the light. More of them do in moving air.
   float flash = pow(.5 + .5 * sin(uT * (.5 + 1.6 * own) + s * 200.), 5.) + min(length(push) * 4., 1.6);
   vec3 light = uCool * .06 + uBeam * moonAt(p) * (.45 + 2.2 * flash) + uGlow * uHolo * .25 * flash * step(1.5, aKind.x) + red;
+  // In the beam of the torch every flake shows, the near ones most.
+  if (uTorch.w > .004) {
+    vec3 to = uTorchAt - p;
+    float d2 = dot(to, to);
+    light += TORCH * cone(-to / sqrt(d2)) * (.35 + 1.8 * flash) * 60. / (d2 + 30.);
+  }
   vC = vec4(light, there * smoothstep(8., 40., uWave) * smoothstep(1., 4., -mv.z));
 }`;
 

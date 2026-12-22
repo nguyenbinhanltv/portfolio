@@ -23,7 +23,7 @@ const NEAR = 20;
 
 /** A power cut: the lamps flare up with the lightning, die, and come back one after another. Seconds. */
 const SURGE = 0.12;
-const BLACKOUT = 1.9;
+const BLACKOUT = 3;
 const NEXT = 0.17;
 /** While it warms up, a lamp glows orange, and it dips once before it holds. */
 const WARMUP = 0.9;
@@ -83,6 +83,13 @@ export class Lamps {
   get powered(): number {
     if (this.dark < SURGE) return LAMPS;
     return Math.min(LAMPS, Math.max(0, (this.dark - BLACKOUT) / NEXT));
+  }
+
+  /** How much of the usual light is missing, 0 to 1. */
+  get darkness(): number {
+    let sum = 0;
+    for (const { x } of this.light) sum += x;
+    return Math.max(0, 1 - sum / LAMPS / IDLE);
   }
 
   /** `shapes` and `nodes` as the shaders see them. Of a node, x says how busy it is, z how overloaded. */

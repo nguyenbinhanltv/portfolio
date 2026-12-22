@@ -75,7 +75,7 @@ export class Blaze {
     const flicker = 1 + FLICKER * Math.sin(t * 9.1) * Math.sin(t * 5.3);
     uBlaze.value.set(x + sway(6.7, 10.9), y + sway(8.3, 4.1), z - BEHIND + sway(5.9, 9.7), 0);
     uBlaze.value.w = this.power * flicker;
-    if (this.power > 0) this.arrange(world, layout);
+    if (this.power > 0 || this.uniforms.uTorch.value.w > 0) this.arrange(world, layout);
   }
 
   /** Where the shapes stand now. One that lies on the floor, or is left out, is in nobody's way. */

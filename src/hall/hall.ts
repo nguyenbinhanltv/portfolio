@@ -38,6 +38,7 @@ import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type Vi
 import { Spark } from "./spark";
 import { standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
+import { Torch } from "./torch";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -120,10 +121,13 @@ function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
 }
 
+/** Metres. Nothing comes this close to the camera, and depth is stored in few steps. See post.ts. */
+const NEAREST = 0.4;
+
 export class Hall {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(46, 1, 0.1, 90);
+  private readonly camera = new THREE.PerspectiveCamera(46, 1, NEAREST, 90);
   private readonly uniforms = createUniforms();
   private readonly air = new Air();
   private readonly floor: Floor;
@@ -137,6 +141,7 @@ export class Hall {
   private readonly crowd: Crowd;
   private readonly gates: Gates;
   private readonly blaze: Blaze;
+  private readonly torch: Torch;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -174,6 +179,8 @@ export class Hall {
   private readonly target = new THREE.Vector3();
   private readonly mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   private readonly pointer = new THREE.Vector2();
+  /** Whether somebody points somewhere. */
+  private pointing = false;
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -257,6 +264,7 @@ export class Hall {
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
     this.blaze = new Blaze(this.uniforms, reducedMotion);
+    this.torch = new Torch(this.uniforms, reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -562,6 +570,11 @@ export class Hall {
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     // The camera is not part of what happened.
     this.moveCamera(real);
+    // Not before the hall stands. On its way there it is dark for other reasons.
+    const { def, nodes } = this.world;
+    const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
+    const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
+    this.torch.step(real, dark, this.pointing ? this.pointer : undefined, camera);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
       // A link may begin with a high load. Then it already pours when the hall lights up.
@@ -896,6 +909,7 @@ export class Hall {
     this.mouse.x = (e.clientX / this.width) * 2 - 1;
     this.mouse.y = 1 - (e.clientY / this.height) * 2;
     this.pointer.set(this.mouse.x, this.mouse.y);
+    this.pointing = true;
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.raycaster.ray.intersectPlane(this.plane, this.scratch);
     if (hit) this.air.point(hit.x, hit.y);
@@ -904,6 +918,7 @@ export class Hall {
   }
 
   private rest(): void {
+    this.pointing = false;
     this.air.release();
     this.floor.water.touch();
     this.mouse.x = this.mouse.y = 0;
