@@ -91,6 +91,10 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
       <canvas id="hall" aria-hidden="true"></canvas>
       <div id="labels" role="group" aria-label="Services you can take down"></div>
       <div id="dock" class="dock" role="group" aria-label="System controls" hidden>
+        <i id="timeline" hidden></i>
+        <button id="replay" type="button" hidden>
+          Replay
+        </button>
         <label>
           Load{" "}
           <input

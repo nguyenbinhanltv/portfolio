@@ -58,17 +58,19 @@ vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGl
 /** Needs HALL. */
 const SHADE = /* glsl */ `
 uniform vec3 uMid[${MAX_NODES}], uBulk[${MAX_NODES}];
+uniform int uStand;
+// Into the view in which the shapes stand straight. uMid is stored like this.
+vec3 facing(vec3 v) { return vec3(v.x * ${COS} - v.z * ${SIN}, v.y, v.x * ${SIN} + v.z * ${COS}); }
 // How much of the hot light gets past the shapes to this point. The second vector leads to the light.
+// Both are turned with facing().
 float past(vec3 p, vec3 to, float d2) {
-  float a = 1.;
+  float a = 1., per = 1. / d2;
   for (int k = 0; k < ${MAX_NODES}; k++) {
-    if (uBulk[k].y < .05) continue;
-    // Where the ray to the light passes the shape, and how far off, as the shape is turned.
+    if (k >= uStand) break;
+    // Where the ray to the light passes the shape, and how far off.
     vec3 off = uMid[k] - p;
-    float t = clamp(dot(off, to) / d2, 0., .98);
-    off -= to * t;
-    off.xz = vec2(off.x * ${COS} - off.z * ${SIN}, off.x * ${SIN} + off.z * ${COS});
-    vec3 q = off / uBulk[k];
+    float t = clamp(dot(off, to) * per, 0., .98);
+    vec3 q = (off - to * t) * uBulk[k];
     q *= q;
     // The further behind the shape, the softer the edge.
     float soft = .05 + .42 * t;
@@ -94,7 +96,7 @@ vec3 blaze(vec3 p, vec3 n) {
   if (uBlaze.w < .004) return vec3(0.);
   vec3 to = uBlaze.xyz - p;
   float d2 = dot(to, to), a = max(dot(n, to) / sqrt(d2), 0.) * uBlaze.w * 74. / (d2 + 26.);
-  return a < .003 ? vec3(0.) : uBlazeTint * a * mix(.12, 1., past(p, to, d2));
+  return a < .003 ? vec3(0.) : uBlazeTint * a * mix(.12, 1., past(facing(p), facing(to), d2));
 }
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
@@ -144,8 +146,9 @@ vec3 blazing(vec3 eye, vec3 r, float l) {
     float step_ = 1. / uBeamSteps;
     float x = step_ * fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135)) + floor(uT * 24.)) * 43758.5);
     seen = 0.;
+    vec3 here = facing(eye + r * at), along = facing(r) * off, light = facing(uBlaze.xyz);
     for (float i = 0.; i < uBeamSteps; i++, x += step_) {
-      vec3 p = eye + r * (at + off * tan(mix(from, to, x))), way = uBlaze.xyz - p;
+      vec3 p = here + along * tan(mix(from, to, x)), way = light - p;
       seen += past(p, way, max(dot(way, way), .01)) * step_;
     }
   }

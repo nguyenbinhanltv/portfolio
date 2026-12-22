@@ -242,6 +242,31 @@ nav [aria-current] {
   padding: 6px 0 0;
   border-top: 1px solid var(--line);
 }
+/* While an outage plays again, the line above the controls shows how far it is. */
+#timeline {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ink) var(--from), var(--down) 0 var(--to), var(--ink) 0);
+}
+#replay {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  min-height: 44px;
+  padding: 0 0 0 24px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#replay:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
 .dock label {
   display: flex;
   align-items: center;

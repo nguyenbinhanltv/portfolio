@@ -73,11 +73,12 @@ describe("the light of trouble", () => {
     sparks.power = 1;
     const i = world.def.nodes.findIndex((n) => n.id === "work");
     run(0.1);
-    expect(uniforms.uBulk.value[i]!.y).toBeGreaterThan(0.4);
+    const all = uniforms.uStand.value;
+    expect(all).toBe(world.def.nodes.length);
     world.nodes.work!.down = 5;
     uniforms.uN.value[i]!.y = 1;
     run(0.1);
-    expect(uniforms.uBulk.value[i]!.y).toBe(0);
+    expect(uniforms.uStand.value).toBe(all - 1);
     world.nodes.work!.down = 0;
   });
 });

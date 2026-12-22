@@ -215,6 +215,34 @@ export function leanTo(pose: Pose, middle: { x: number; y: number }): Pose {
   };
 }
 
+/** Seconds in which the camera walks from the far side toward the middle, while an outage plays again. */
+const WALK = 13;
+
+/**
+ * Shows an outage again from the other side: low over the water and close to where the first service
+ * falls. On small screens only the side changes, or the system would leave the picture.
+ */
+export function lookBack(
+  pose: Pose,
+  middle: { x: number },
+  side: number,
+  seconds: number,
+  layout: Layout,
+): Pose {
+  const t = Math.min(1, seconds / WALK);
+  const way = t * t * (3 - 2 * t);
+  if (layout !== "wide") return { ...pose, turn: side * mix(13, 5, way), back: pose.back * 0.97 };
+  return {
+    ...pose,
+    // The wall ends at 35 degrees, and the pointer adds four.
+    turn: side * mix(29, 13, way),
+    height: mix(0.9, 1.7, way),
+    look: 2.9,
+    back: pose.back * mix(0.74, 0.84, way),
+    pan: middle.x * 0.5,
+  };
+}
+
 /**
  * Follows a pose like a camera with weight: it starts gently, and settles without swinging past.
  * This is the exact solution of a critically damped spring, so it moves the same at any frame rate.
