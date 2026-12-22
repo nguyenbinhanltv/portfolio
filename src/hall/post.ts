@@ -211,7 +211,9 @@ export class Post {
     this.main = target({
       depthBuffer: true,
       samples: quality.msaa,
-      depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
+      // Two bytes a sample are enough in a hall 30 m wide, as long as the camera leaves out what is
+      // right in front of it. Four bytes would cost 27 MB more on a large screen.
+      depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedShortType),
     });
     this.air = material(
       {

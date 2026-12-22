@@ -9,8 +9,8 @@ const [COS, SIN] = [Math.cos(NODE_TURN).toFixed(4), Math.sin(NODE_TURN).toFixed(
 
 export const HALL = /* glsl */ `
 uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash, uMains;
-uniform vec4 uStrike, uBlaze;
-uniform vec3 uBlazeTint;
+uniform vec4 uStrike, uBlaze, uTorch;
+uniform vec3 uBlazeTint, uTorchAt;
 uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
@@ -57,7 +57,13 @@ vec3 lampLight(vec3 p) {
 }
 // The bake holds the beam and the light of the sky in one number. Only the beam gets this bright.
 vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }
-vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z; }`;
+vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z; }
+// What the torch sends toward a point: a bright middle, a cone around it, and a little beside that.
+const vec3 TORCH = vec3(1., .93, .80);
+float cone(vec3 way) {
+  float c = dot(way, uTorch.xyz);
+  return uTorch.w * (.56 * smoothstep(.9915, .9985, c) + .40 * smoothstep(.9745, .9815, c) + .04 * smoothstep(.76, .975, c));
+}`;
 
 /** Needs HALL. */
 const SHADE = /* glsl */ `
@@ -101,6 +107,13 @@ vec3 blaze(vec3 p, vec3 n) {
   vec3 to = uBlaze.xyz - p;
   float d2 = dot(to, to), a = max(dot(n, to) / sqrt(d2), 0.) * uBlaze.w * 74. / (d2 + 26.);
   return a < .003 ? vec3(0.) : uBlazeTint * a * mix(.12, 1., past(facing(p), facing(to), d2));
+}
+// The torch is held beside the eye, so what stands in its light throws a shadow that can be seen.
+vec3 torch(vec3 p, vec3 n) {
+  if (uTorch.w < .004) return vec3(0.);
+  vec3 to = uTorchAt - p;
+  float d2 = dot(to, to), d = sqrt(d2), a = max(dot(n, to) / d, 0.) * cone(-to / d) * 4300. / (d2 + 290.);
+  return a < .003 ? vec3(0.) : TORCH * a * mix(.05, 1., past(facing(p), facing(to), d2));
 }
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
@@ -159,12 +172,26 @@ vec3 blazing(vec3 eye, vec3 r, float l) {
   // It fades more slowly than real light, so that the shafts reach the walls.
   return uBlazeTint * uBlaze.w * (to - from) * pow(off, -.55) * seen * seen * (.076 + .028 * uRain);
 }
+// The cone of the torch in the damp air, with the shadows of the shapes in it.
+vec3 torchlight(vec3 eye, vec3 r, float l) {
+  if (uTorch.w < .004) return vec3(0.);
+  float steps = max(uBeamSteps, 5.), sum = 0.;
+  float x = fract(sin(dot(gl_FragCoord.xy, vec2(21.317, 47.853)) + floor(uT * 24.)) * 43758.5);
+  for (float i = 0.; i < steps; i++) {
+    // More steps close to the hand, where the cone is narrow and bright.
+    float t = (i + x) / steps, far = l * t * t;
+    vec3 p = eye + r * far, to = uTorchAt - p;
+    float d2 = max(dot(to, to), .01), light = cone(-to / sqrt(d2));
+    if (light > .01) sum += light * past(facing(p), facing(to), d2) * 2. * t / (d2 + 9.);
+  }
+  return TORCH * sum * l / steps * .42;
+}
 vec3 airLight(vec3 eye, vec3 r, float l) {
   vec3 c = uBeam * beam(eye, r, l) * .018;
   vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
   float along = dot(m, r), away = max(length(m - r * along), .5);
   c += uGlow * uHolo * (atan((l - along) / away) + atan(along / away)) / away * .017;
-  c += blazing(eye, r, l);
+  c += blazing(eye, r, l) + torchlight(eye, r, l);
   // Mist over the water, drifting. Rain beats more of it out of the basin.
   vec3 p = eye + r * l;
   float mist = exp(-max(p.y, 0.) * 1.1) * smoothstep(9., 3., length(p.xz)) * fbm(p.xz * .5 + vec2(uT * .05, uT * .03));

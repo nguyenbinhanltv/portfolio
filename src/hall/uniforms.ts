@@ -34,6 +34,9 @@ export function createUniforms() {
     /** A hot light in the middle of trouble: where, how strong, and its colour. */
     uBlaze: { value: new THREE.Vector4() },
     uBlazeTint: { value: new THREE.Vector3(1, 0.58, 0.24) },
+    /** The torch of the visitor in a dark hall: which way it points, how bright it is, and where it is. */
+    uTorch: { value: new THREE.Vector4(0, 0, -1, 0) },
+    uTorchAt: { value: new THREE.Vector3() },
     /**
      * What stands in its way, first come first: the middle of each shape, turned so that they stand
      * straight, and 1 / half its size. Then how many there are.

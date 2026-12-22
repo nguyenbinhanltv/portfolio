@@ -44,7 +44,7 @@ void main() {
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
   // The bottom of the basin is flat, so the baked light is right as it is.
   vec3 lit = water > .5 ? lightFrom(bakedAt(vL), vP) + struck(vP, up) : relit(bakedAt(vL), up, bumped);
-  vec3 c = albedo * (lit + blaze(vP, bumped)) + seen * k;
+  vec3 c = albedo * (lit + blaze(vP, bumped) + torch(vP, bumped)) + seen * k;
   // A slope that turns the mirrored view upward catches the light overhead: the moon in the oculus,
   // and the ring below it in the colour of the system. Calm water turns nothing, so it stays dark.
   float upward = max(reflect(-v, leaning).y - v.y, 0.);
@@ -54,6 +54,13 @@ void main() {
     vec3 to = normalize(uBlaze.xyz - vP);
     vec3 crest = normalize(vec3(-slope.x * 1.6 - n.x * 5., 1., -slope.y * 1.6 - n.y * 5.));
     c += uBlazeTint * uBlaze.w * wet * pow(max(dot(reflect(-v, crest), to), 0.), 90.) * 1.6;
+  }
+  // So do those that lean toward the torch.
+  if (uTorch.w > .004 && wet > .1) {
+    vec3 to = uTorchAt - vP;
+    float far = length(to);
+    vec3 crest = normalize(vec3(-slope.x * 1.8 - n.x * 9., 1., -slope.y * 1.8 - n.y * 9.));
+    c += TORCH * cone(-to / far) * wet * pow(max(dot(reflect(-v, crest), to / far), 0.), 24.) * 1.2;
   }
   c += band(d) * vec3(.18, .30, .60);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);

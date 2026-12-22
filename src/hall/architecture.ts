@@ -266,6 +266,10 @@ void main() {
     float far = dot(hot, hot);
     col += uBlazeTint * uBlaze.w * (max(dot(n, hot / sqrt(far)), 0.) * 2.4 + rim) / (1. + far * .8);
   }
+  if (uTorch.w > .004) {
+    vec3 hot = normalize(uTorchAt - p);
+    col += TORCH * cone(-hot) * (skin * .5 + .5) * (max(dot(n, hot), 0.) * 1.5 + rim);
+  }
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // Faint on the water, full once it has left it.
