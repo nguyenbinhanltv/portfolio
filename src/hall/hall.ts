@@ -11,7 +11,18 @@ import {
 } from "../sim/engine";
 import type { Incident } from "../sim/tape";
 import { Air } from "./air";
-import { arriveAt, arrived, NAMES_WAIT, SPACE } from "./arrival";
+import {
+  arriveAt,
+  arrived,
+  follow,
+  type Next,
+  settled,
+  SPACE,
+  SPACE_NEXT,
+  subjectOf,
+  swingTo,
+  troubled,
+} from "./arrival";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
 import { Blaze } from "./blaze";
@@ -209,7 +220,7 @@ export class Hall {
   /** That outage, the moment of it, and whether a hand holds it there. */
   private story: { incident: Incident; at: number; held: boolean } | undefined;
   /** The service that the address of the visit is about, and the seconds since it fell. */
-  private arrival: { id: string; seconds: number } | undefined;
+  private arrival: { id: string; seconds: number; next?: Next } | undefined;
   /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
   tempo = 1;
   /** Seconds since that began, and the side the camera takes. */
@@ -591,7 +602,8 @@ export class Hall {
 
   /** The service that fills the picture at the start of a visit, until the camera backs off. */
   get subject(): string | undefined {
-    return this.arrival && this.arrival.seconds < NAMES_WAIT ? this.arrival.id : undefined;
+    const { arrival } = this;
+    return arrival && subjectOf(arrival.id, arrival.seconds, arrival.next);
   }
 
   /** Looks at the system from the other side, while this outage plays again. */
@@ -1125,8 +1137,11 @@ export class Hall {
       const { seconds, side } = this.returning;
       return lookBack(pose, this.place(this.recalled), side, seconds, this.layout);
     }
-    if (this.arrival)
-      return arriveAt(this.closeTo(this.arrival.id, SPACE), pose, this.arrival.seconds);
+    if (this.arrival) {
+      const { id, seconds, next } = this.arrival;
+      const first = arriveAt(this.closeTo(id, SPACE), pose, seconds);
+      return next ? swingTo(first, this.closeTo(next.id, SPACE_NEXT), pose, next) : first;
+    }
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
     this.world.def.nodes.forEach((n, i) => {
@@ -1152,7 +1167,13 @@ export class Hall {
     const { arrival } = this;
     if (arrival && (arrival.seconds > 0 || this.world.nodes[arrival.id]!.down > 0)) {
       arrival.seconds += dt;
-      if (arrived(arrival.seconds)) this.arrival = undefined;
+      const id = arrival.next ? undefined : troubled(this.world, arrival.id);
+      if (id) arrival.next = { id, seconds: 0, over: 0 };
+      if (arrival.next) follow(arrival.next, this.world, dt);
+      // It keeps an eye on the rest for as long as the first one is down.
+      const down = this.world.nodes[arrival.id]!.down > 0;
+      if (arrival.next ? settled(arrival.next) : arrived(arrival.seconds) && !down)
+        this.arrival = undefined;
     }
     const goal = this.goal();
     orbit.step(dt, goal);
