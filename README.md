@@ -1,6 +1,6 @@
 # Portfolio
 
-An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down, or put a direct call or a circuit breaker in place of a queue, and watch what happens. Press and hold a service to look inside. High load brings rain through the roof. The light follows the visitor's clock: moon at night, sun by day. Add `?hour=18` to an address to see another time.
+An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down, or put a direct call or a circuit breaker in place of a queue, and watch what happens. Press and hold a service to look inside. High load brings rain through the roof, and lightning into a service that fails in it. The light follows the visitor's clock: moon at night, sun by day. Add `?hour=18` to an address to see another time.
 
 ## Run it
 

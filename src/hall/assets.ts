@@ -15,6 +15,8 @@ export interface HallAssets {
   lightScale: THREE.Vector3;
   parts: Record<PartName, THREE.BufferGeometry>;
   textures: Record<"tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves", { value: THREE.Texture }>;
+  /** Unpacks the images again, for a GPU that has lost them. */
+  revive: () => Promise<void>;
 }
 
 const UNITS_PER_METRE = 512;
@@ -76,14 +78,23 @@ async function get(url: string, retry = true): Promise<Blob> {
   }
 }
 
-async function readTexture(url: string, tiles: boolean, grey: boolean): Promise<THREE.Texture> {
-  const blob = await get(url);
-  const image = await createImageBitmap(blob, {
+/**
+ * Unpacked, an image takes up to 16 MB. Once the GPU has its copy, only the file is kept, which is a
+ * hundredth of that.
+ */
+async function unpack(texture: THREE.Texture, file: Blob): Promise<void> {
+  const image = await createImageBitmap(file, {
     imageOrientation: "flipY",
     colorSpaceConversion: "none",
     premultiplyAlpha: "none",
   });
-  const texture = new THREE.Texture(image);
+  texture.image = image;
+  texture.onUpdate = () => image.close();
+  texture.needsUpdate = true;
+}
+
+async function readTexture(file: Blob, tiles: boolean, grey: boolean): Promise<THREE.Texture> {
+  const texture = new THREE.Texture();
   texture.flipY = false;
   // One byte a texel instead of four.
   if (grey) texture.format = THREE.RedFormat;
@@ -92,15 +103,19 @@ async function readTexture(url: string, tiles: boolean, grey: boolean): Promise<
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.anisotropy = tiles ? 8 : 4;
   texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
+  await unpack(texture, file);
   return texture;
 }
 
 /** `urlOf` says where each file is. The page asks for the same addresses ahead of time. */
 export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallAssets> {
-  const image = async (file: HallFile, tiles = false, grey = true) => ({
-    value: await readTexture(urlOf(file), tiles, grey),
-  });
+  const files = new Map<THREE.Texture, Blob>();
+  const image = async (name: HallFile, tiles = false, grey = true) => {
+    const file = await get(urlOf(name));
+    const value = await readTexture(file, tiles, grey);
+    files.set(value, file);
+    return { value };
+  };
   const [manifest, data, tCool, tWarm, tHolo, tConcrete, tLeaves] = await Promise.all([
     get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
     get(urlOf("data")).then((b) => b.arrayBuffer()),
@@ -118,5 +133,8 @@ export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallA
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,
     textures: { tCool, tWarm, tHolo, tConcrete, tLeaves },
+    revive: async () => {
+      await Promise.all([...files].map(([texture, file]) => unpack(texture, file)));
+    },
   };
 }

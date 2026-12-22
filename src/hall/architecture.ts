@@ -248,6 +248,8 @@ void main() {
   col *= 1. - .45 * away * (1. - stands);
   // Somebody looks through them: a fine dust on the glass is enough.
   col *= 1. - .55 * uOpen[k];
+  // Lightning shows every edge, and turns the shape it hits white.
+  col += vec3(.72, .85, 1.) * uFlash * (key * .7 + rim * 1.8 + 3. * aSeed.w * smoothstep(1.2, .2, distance(c, uStrike.xyz)));
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // Faint on the water, full once it has left it.
