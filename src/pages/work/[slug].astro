@@ -56,10 +56,12 @@ const { system, next } = Astro.props;
     </section>
   )}
 
-  <section class="solid" id="next">
-    <div class="wrap">
+  <!-- The next system already stands here, framed as on its own page, so the click only swaps words. -->
+  <section class="live slide next" id="next" data-system={next.slug}>
+    <div>
+      <p class="tag">Next</p>
       <h2>
-        <a href={`${import.meta.env.BASE_URL}work/${next.slug}/`}>Next: {next.title}</a>
+        <a href={`${import.meta.env.BASE_URL}work/${next.slug}/`}>{next.title}</a>
       </h2>
     </div>
   </section>
