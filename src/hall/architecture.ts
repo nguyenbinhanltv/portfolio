@@ -33,7 +33,7 @@ attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute float aOwner;
 attribute vec4 aSeed;
-uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
+uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}], uBreak[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
@@ -42,6 +42,8 @@ uniform vec2 uMotion, uEmber, uKnob;
 varying vec4 vC;
 ${FORM_GLSL}
 ${TOWER_GLSL}
+// The same arc that the traffic takes.
+vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
 void main() {
   int k = int(aOwner + .5);
   vec4 s = uN[k];
@@ -77,21 +79,28 @@ void main() {
   }
   // A queue that is left out: its rings are pulled into one hard line between the services on both
   // sides. One ring stays around it as a collar, in the place where the queue was.
-  float cable = 0.;
-  vec3 side = vec3(0.);
+  float cable = 0., contact = 0., behind = 0., jump = 0.;
+  vec3 side = vec3(0.), breaker = uBreak[k];
   if (uCable[k] > 0.) {
     vec3 axis = vec3(${Math.cos(NODE_TURN).toFixed(4)}, 0., ${(-Math.sin(NODE_TURN)).toFixed(4)});
     float q = dot(l, axis) / (uTall[k] * 2.78) + .5, u = clamp(q * .72 + aSeed.y * .28, 0., 1.);
     cable = smoothstep(0., 1., clamp(uCable[k] * 1.7 - abs(u - .5) * 1.4, 0., 1.));
     side = normalize(l - axis * dot(l, axis) + 1e-3);
-    vec3 line = side * uTall[k] * .27;
-    if (aSeed.w > .16) {
-      // The same two arcs that the traffic takes.
-      float t = fract(u * 1.9999), arc = sin(t * 3.1416);
-      line = (u < .5 ? mix(uBefore[k], c, t) : mix(c, uAfter[k], t)) - c;
-      line += vec3(0., arc * .22, arc * .5) + side * .022;
+    contact = step(aSeed.w, .16);
+    behind = contact > 0. ? step(.5, aSeed.y) : step(.5, u);
+    // A breaker makes two plates of the collar, one on each end. Open, they stand apart.
+    vec2 gap = (.045 * breaker.x + .30 * breaker.y) / max(vec2(distance(uBefore[k], c), distance(c, uAfter[k])), .5);
+    float t = contact > 0. ? 1. - behind : fract(u * 1.9999);
+    vec3 line = behind < .5 ? arc(uBefore[k], c, t * (1. - gap.x)) : arc(c, uAfter[k], mix(gap.y, 1., t));
+    line += side * mix(.022, uTall[k] * mix(.27, .22 * mix(1., sqrt(aSeed.x), .8), breaker.x), contact);
+    if (breaker.z > .01 && aSeed.w > .16 && aSeed.w < .19) {
+      // The spark from plate to plate, on a new crooked way many times a second.
+      jump = breaker.z;
+      vec2 kink = vec2(floor(aSeed.x * 7.), floor(uT * 22.));
+      line = mix(arc(uBefore[k], c, 1. - gap.x), arc(c, uAfter[k], gap.y), aSeed.x);
+      line += (vec3(h1(kink), h1(kink + 3.7), h1(kink + 8.1)) - .5) * .16 * sin(aSeed.x * 3.1416);
     }
-    l = mix(l, line, cable);
+    l = mix(l, line - c, cable);
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
@@ -230,6 +239,10 @@ void main() {
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
   // So many dots in one drop would burn out.
   col *= 1. - .62 * drop;
+  // Beyond an open breaker the cable carries nothing. Its plates glow, and the spark is blue.
+  col *= 1. - .8 * cable * breaker.y * behind;
+  col = mix(col, vec3(1., .30, .06) * (.3 + aSeed.x), .85 * cable * contact * breaker.y);
+  col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
@@ -465,6 +478,7 @@ export class Architecture {
       this.uniforms.uRise.value[i] = 1;
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
       this.uniforms.uCable.value[i] = 0;
+      this.uniforms.uBreak.value[i]!.set(0, 0, 0);
       if (n.kind !== "queue") return;
       this.uniforms.uBefore.value[i]!.copy(centre.get(def.links.find((l) => l.to === n.id)!.from)!);
       this.uniforms.uAfter.value[i]!.copy(centre.get(def.links.find((l) => l.from === n.id)!.to)!);

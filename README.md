@@ -1,6 +1,6 @@
 # Portfolio
 
-An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down or bypass a queue, and watch what happens. Press and hold a service to look inside. High load brings rain through the roof. The light follows the visitor's clock: moon at night, sun by day. Add `?hour=18` to an address to see another time.
+An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down, or put a direct call or a circuit breaker in place of a queue, and watch what happens. Press and hold a service to look inside. High load brings rain through the roof. The light follows the visitor's clock: moon at night, sun by day. Add `?hour=18` to an address to see another time.
 
 ## Run it
 
@@ -77,6 +77,7 @@ https://alandev.io.vn/work/vitachain/#bypass=sns-events&down=chain-indexer
 | `load=6`                  | 1 to 10                                                                    |
 | `autoscale=off`           | On if not named                                                            |
 | `bypass=job-queue`        | Queues to leave out                                                        |
+| `breaker=job-queue`       | The same, with a circuit breaker on the direct call                        |
 | `down=workers,claims-api` | Services that fail once the hall has opened, and come back after 9 seconds |
 
 Services go by the names on their labels, in lower case with hyphens. `?hour=18` before the `#` sets the time of day.

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
-import { isOverloaded, type World } from "../sim/engine";
+import { isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
@@ -66,6 +66,8 @@ const STEADY = 0.01;
 const SKY_FRAMES = 600;
 /** Seconds a queue needs to become a cable, and back. */
 const UNROLL = 1.1;
+/** Seconds of spark before and after a breaker tries a call. */
+const SPARK_SECONDS = 0.22;
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** In units of ten jobs. */
@@ -551,14 +553,15 @@ export class Hall {
           ? 1 - Math.exp(-s.queued / QUEUE_FILL)
           : Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
       const overload = s.bypassed
-        ? // Trouble behind a bare cable comes straight back along it.
-          Number(this.strained(n.id))
+        ? // Trouble behind a bare cable comes straight back along it, unless a breaker is open.
+          Number(s.open === 0 && this.strained(n.id))
         : isOverloaded(s)
           ? Math.min(1, 0.4 + s.wait)
           : 0;
       const cable = uniforms.uCable.value;
       const way = this.options.reducedMotion ? 1 : dt / UNROLL;
       cable[i]! += THREE.MathUtils.clamp(Number(s.bypassed) - cable[i]!, -way, way);
+      if (n.kind === "queue") this.switchBreaker(uniforms.uBreak.value[i]!, s, dt);
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
       const rise = uniforms.uRise.value;
@@ -590,7 +593,8 @@ export class Hall {
           : riding.link?.[0] === from && riding.link[1] === to
         : from === (inside ?? traced) || to === (inside ?? traced);
       // Nothing hangs between two nodes that both lie on the floor.
-      const gone = world.nodes[from]!.down > 0 && world.nodes[to]!.down > 0;
+      const [a, b] = [world.nodes[from]!, world.nodes[to]!];
+      const gone = (a.down > 0 && b.down > 0) || a.open > 0 || b.open > 0;
       const goal = gone
         ? 0
         : inside || traced || riding
@@ -602,6 +606,17 @@ export class Hall {
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
+  }
+
+  /** Moves the plates of a breaker. `b`: how far it is fitted, how far open, and the spark. */
+  private switchBreaker(b: THREE.Vector3, s: NodeState, dt: number): void {
+    const open = s.open > 0;
+    const still = this.options.reducedMotion;
+    b.x += (Number(s.breaker) - b.x) * (still ? 1 : toward(dt, 6));
+    b.y += (Number(open) - b.y) * (still ? 1 : toward(dt, open ? 16 : 7));
+    // It jumps when the plates part, and at every call that tries to get through.
+    const last = s.open < SPARK_SECONDS || s.open > RETRY - SPARK_SECONDS;
+    b.z += (Number(open && last && !still) - b.z) * toward(dt, 14);
   }
 
   /** Whether a service that reads from this queue is down or behind. */

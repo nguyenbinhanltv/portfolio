@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { findSystem, systems } from "../content/systems";
-import { advance, createWorld, TIMEOUT, toggleBypass, toggleOutage } from "../sim/engine";
+import {
+  advance,
+  createWorld,
+  TIMEOUT,
+  toggleBypass,
+  toggleOutage,
+  nextConnection,
+} from "../sim/engine";
 import { Ride, rideAlong, routeFrom } from "./ride";
 import { placeNode, type Layout } from "./shapes";
 
@@ -126,5 +133,17 @@ describe("a ride along a request", () => {
           expect(Math.cos((turn * Math.PI) / 180) * back).toBeGreaterThan(3);
           expect(height).toBeGreaterThan(0.8);
         }
+  });
+
+  it("hears at once from an open breaker that nobody is there", () => {
+    const { world, ride, run } = setOff("warranty", "portal", ["bull"]);
+    nextConnection(world, "bull");
+    toggleOutage(world, "work");
+    // Long enough for the breaker to open, before the request gets to the API.
+    advance(world, { load: 2, autoscale: true }, 1);
+    advance(world, { load: 2, autoscale: true }, 0.5);
+    run(4);
+    expect(ride.failed).toBeLessThan(0.3);
+    expect(ride.takes("bull", "work")).toBe(false);
   });
 });

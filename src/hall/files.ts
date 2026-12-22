@@ -5,8 +5,7 @@ export const HALL_FILES = {
   tCool: "light-cool.webp",
   tWarm: "light-warm.webp",
   tHolo: "light-holo.webp",
-  tTone: "concrete-tone.webp",
-  tRelief: "concrete-relief.webp",
+  tConcrete: "concrete.webp",
   tLeaves: "leaves.webp",
 } as const;
 

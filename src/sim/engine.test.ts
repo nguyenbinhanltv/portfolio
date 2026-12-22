@@ -3,12 +3,15 @@ import { findSystem, systems } from "../content/systems";
 import {
   createWorld,
   isOverloaded,
+  nextConnection,
   OUTAGE_SECONDS,
+  RETRY,
   shutDown,
   step,
   TIMEOUT,
   toggleBypass,
   toggleOutage,
+  TRIP,
   wake,
   type World,
 } from "./engine";
@@ -227,5 +230,75 @@ describe("a queue that is left out", () => {
     const waits = w.def.nodes.filter((_, i) => w.sync[i]).map((n) => n.id);
     expect(waits).toContain("core");
     expect(waits).not.toContain("ej");
+  });
+});
+
+describe("a circuit breaker on the direct call", () => {
+  const guarded = (slug = "warranty", queue = "bull") => {
+    const w = createWorld(findSystem(slug));
+    nextConnection(w, queue);
+    nextConnection(w, queue);
+    run(w, 2, 4);
+    return w;
+  };
+
+  it("comes after the queue and the bare call, and then the queue is back", () => {
+    const w = createWorld(findSystem("warranty"));
+    const seen = Array.from({ length: 4 }, () => {
+      const { bypassed, breaker } = w.nodes.bull!;
+      nextConnection(w, "bull");
+      return [bypassed, breaker];
+    });
+    expect(seen).toEqual([
+      [false, false],
+      [true, false],
+      [true, true],
+      [false, false],
+    ]);
+  });
+
+  it("costs nothing on a good day", () => {
+    const w = guarded();
+    expect(w.nodes.bull!.open).toBe(0);
+    expect(w.success).toBe(1);
+  });
+
+  it.each(["warranty", "pinbus", "vitachain"])(
+    "%s: gives the response time back while the service is still down",
+    (slug) => {
+      const def = findSystem(slug);
+      const queue = def.nodes.find((n) => n.kind === "queue")!.id;
+      const reader = def.links.find((l) => l.from === queue)!.to;
+      const w = guarded(slug, queue);
+      const calm = w.latency;
+      toggleOutage(w, reader);
+      expect(run(w, 2, TRIP + 0.5).slowest).toBeGreaterThan(calm * 4);
+      run(w, 2, 5);
+      expect(w.nodes[reader]!.down).toBeGreaterThan(0);
+      expect(w.nodes[queue]!.open).toBeGreaterThan(0);
+      expect(w.latency).toBeLessThan(calm + 0.05);
+      // It saves nobody's job. Only a queue does that.
+      expect(w.success).toBeLessThan(0.9);
+    },
+  );
+
+  it("sends no calls while it is open", () => {
+    const w = guarded();
+    const into = w.def.links.findIndex((l) => l.to === "bull");
+    const outOf = w.def.links.findIndex((l) => l.from === "bull");
+    toggleOutage(w, "work");
+    run(w, 2, 4);
+    expect([w.flow[into], w.flow[outOf]]).toEqual([0, 0]);
+    // The rest of the caller's work goes on.
+    expect(w.flow[w.def.links.findIndex((l) => l.to === "pg")]).toBeGreaterThan(1);
+  });
+
+  it("closes by itself, at the first try after the service is back", () => {
+    const w = guarded();
+    toggleOutage(w, "work");
+    run(w, 2, OUTAGE_SECONDS + RETRY);
+    expect(w.nodes.bull!.open).toBe(0);
+    run(w, 2, 5);
+    expect(w.success).toBeGreaterThan(0.99);
   });
 });

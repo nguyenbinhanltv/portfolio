@@ -120,7 +120,8 @@ void main() {
 }`;
 
 export const SURFACE = /* glsl */ `
-uniform sampler2D tCool, tWarm, tHolo, tTone, tRelief;
+uniform sampler2D tCool, tWarm, tHolo;
+uniform sampler2D tConcrete; // r and b: slope, g: colour
 varying vec3 vP, vN;
 varying vec2 vL;
 

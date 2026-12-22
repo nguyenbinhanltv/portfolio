@@ -13,7 +13,7 @@ import {
   isOverloaded,
   shutDown,
   STEP,
-  toggleBypass,
+  nextConnection,
   toggleOutage,
   wake,
   type Controls,
@@ -80,21 +80,22 @@ const opens = (kind: NodeKind) => kind === "service" || kind === "store";
 const isQueue = (id: string) =>
   world?.def.nodes.some((n) => n.id === id && n.kind === "queue" && world!.nodes[id]!.down <= 0);
 
-function bypass(id: string): void {
+function reconnect(id: string): void {
   if (!world) return;
-  toggleBypass(world, id);
+  nextConnection(world, id);
   // A request on its way was sent through the other system.
   hall?.leave();
 }
 
 /**
  * Clicking where requests start follows one. Clicking a queue leaves it out, to see what it is good
- * for. Clicking any other shape takes it down.
+ * for, then puts a circuit breaker in its place, then the queue again. Clicking any other shape takes
+ * it down.
  */
 function press(id: string | undefined): void {
   if (!id) hall?.leave();
   else if (hall && isStart(id)) hall.ride(id);
-  else if (isQueue(id)) bypass(id);
+  else if (isQueue(id)) reconnect(id);
   else drop(id);
   if (id && !isStart(id)) record();
   readout();
@@ -110,7 +111,8 @@ function record(): void {
   const hash = writeScene({
     ...controls,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
-    bypass: which((s) => s.bypassed),
+    bypass: which((s) => s.bypassed && !s.breaker),
+    breaker: which((s) => s.breaker),
     // One that was just brought back is up at the next step.
     down: which((s) => s.down > STEP),
   });
@@ -123,9 +125,12 @@ function play(scene: Scene, seconds = 0): void {
   const { slug, nodes } = world.def;
   setLoad(scene.load);
   controls.autoscale = autoscaleInput.checked = scene.autoscale;
-  for (const { id, kind, label } of nodes)
-    if (kind === "queue" && world.nodes[id]!.bypassed !== scene.bypass.includes(nameOf(label)))
-      bypass(id);
+  for (const { id, label } of nodes.filter((n) => n.kind === "queue")) {
+    const breaker = scene.breaker.includes(nameOf(label));
+    const bypassed = breaker || scene.bypass.includes(nameOf(label));
+    const s = world.nodes[id]!;
+    while (s.bypassed !== bypassed || s.breaker !== breaker) reconnect(id);
+  }
   const ids = nodes
     .filter((n) => scene.down.includes(nameOf(n.label)) && n.kind !== "queue" && !isStart(n.id))
     .map((n) => n.id);
@@ -228,7 +233,9 @@ function readout(): void {
         n.kind === "queue"
           ? `${jobs} waiting`
           : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
-    else if (s.bypassed) note = traced === n.id ? "put it back" : "bypassed";
+    else if (s.open > 0) note = `open, retry in ${Math.ceil(s.open)} s`;
+    else if (s.breaker) note = traced === n.id ? "put the queue back" : "breaker on";
+    else if (s.bypassed) note = traced === n.id ? "add a breaker" : "bypassed";
     else if (
       riding?.done !== undefined &&
       riding.answers < riding.route.indexOf(n.id) &&
@@ -268,9 +275,11 @@ function readout(): void {
         : s.down > 0
           ? `${n.label} is down. Bring it back`
           : n.kind === "queue"
-            ? s.bypassed
+            ? s.breaker
               ? `Put ${n.label} back`
-              : `Bypass ${n.label}`
+              : s.bypassed
+                ? `Add a circuit breaker in place of ${n.label}`
+                : `Bypass ${n.label}`
             : `Take ${n.label} down`,
     );
     put(button.lastElementChild!, "textContent", note);
