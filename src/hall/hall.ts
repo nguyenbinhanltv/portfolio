@@ -6,8 +6,9 @@ import type { HallAssets } from "./assets";
 import { Floor } from "./floor";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
+import { neighbours, pick, type Target } from "./pick";
 import { createRoom } from "./room";
-import { type Layout, layoutFor, placeNode } from "./shapes";
+import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { dissolved, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
@@ -43,6 +44,10 @@ const smooth = (t: number, from: number, to: number) => {
   const x = THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
   return x * x * (3 - 2 * x);
 };
+/** Light on the node under the pointer, and on those it has nothing to do with. 1 is normal. */
+const TRACED = 2;
+const STRANGER = 0.3;
+
 /** Frame-rate independent easing: how far to move toward a target this frame. */
 const toward = (seconds: number, rate: number) => 1 - Math.exp(-seconds * rate);
 
@@ -66,6 +71,8 @@ export class Hall {
   private world: World;
   private view: View;
   private focus: ReadonlySet<string> = new Set();
+  private traced: string | undefined;
+  private near: ReadonlySet<string> = new Set();
   width = 1;
   height = 1;
   layout: Layout = "wide";
@@ -148,6 +155,7 @@ export class Hall {
   show(world: World): void {
     const morph = world.def !== this.world.def && !this.options.reducedMotion;
     this.world = world;
+    this.trace(undefined);
     this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
@@ -155,6 +163,36 @@ export class Hall {
   /** Lights only these nodes. None means all of them. */
   focusOn(ids: readonly string[]): void {
     this.focus = new Set(ids);
+  }
+
+  /** Follows one node's connections: it and its links light up, strangers step back. */
+  trace(id: string | undefined): void {
+    if (id === this.traced) return;
+    this.traced = id;
+    this.near = id ? neighbours(this.world.def, id) : new Set();
+  }
+
+  /** The node at this place on screen, once the shapes stand. */
+  nodeAt(x: number, y: number): string | undefined {
+    const { uForm, uMix, uAway } = this.uniforms;
+    if (uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1) return undefined;
+    const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    const scale = nodeScale(this.layout);
+    const targets = this.world.def.nodes.map((n, i): Target => {
+      const p = this.scratch.copy(this.uniforms.uC.value[i]!);
+      const reach = (perMetre * scale) / p.distanceTo(this.camera.position);
+      p.project(this.camera);
+      const lying = n.kind === "queue";
+      return {
+        id: n.id,
+        x: (p.x * 0.5 + 0.5) * this.width,
+        y: (0.5 - p.y * 0.5) * this.height,
+        // Half the size of a shape in metres, with a little room for an unsteady hand.
+        halfWidth: (lying ? 0.85 : 0.68) * reach,
+        halfHeight: (lying ? 0.42 : 0.68) * reach,
+      };
+    });
+    return pick(targets, x, y);
   }
 
   aim(view: View): void {
@@ -233,8 +271,14 @@ export class Hall {
 
   private readWorld(dt: number): void {
     const { world, uniforms, focus } = this;
-    const lit = (id: string) => (focus.size === 0 || focus.has(id) ? 1 : 0);
-    const dim = toward(dt, 4);
+    const { traced, near } = this;
+    const lit = (id: string) => {
+      if (id === traced) return TRACED;
+      if (traced) return near.has(id) ? 1 : STRANGER;
+      return focus.size === 0 || focus.has(id) ? 1 : 0;
+    };
+    // Quicker under the pointer, so the light keeps up with the hand.
+    const dim = toward(dt, traced ? 9 : 4);
     const quick = toward(dt, 7);
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
@@ -256,7 +300,9 @@ export class Hall {
       const f = this.architecture.flow[i]!;
       f.x += (rate - f.x) * quick;
       const { from, to } = world.def.links[i]!;
-      f.z += (lit(from) * lit(to) - f.z) * dim;
+      const own = from === traced || to === traced;
+      const goal = traced ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
+      f.z += (goal - f.z) * dim;
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
