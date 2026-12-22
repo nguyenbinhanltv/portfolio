@@ -212,7 +212,11 @@ export class Hall {
     );
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
-    this.post = new Post(this.uniforms, this.quality);
+    this.post = new Post(
+      this.uniforms,
+      this.quality,
+      this.renderer.extensions.has("EXT_color_buffer_float"),
+    );
     this.scene.add(
       createRoom(this.uniforms, options.assets),
       this.floor.mesh,

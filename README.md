@@ -61,6 +61,26 @@ Pass a folder, a size and a sample count for a rough draft in under a minute: `s
 
 Moonlight, lamps and the glow of the system are baked into three separate grey images. The site colours and dims each one live, which is how the lamps come on at the start and how the whole room turns red in an outage.
 
+## Send someone a scene
+
+What a visitor does to a system goes into the address, so copying it shows the same to someone else. It can be written by hand too:
+
+```
+https://alandev.io.vn/#load=6&down=workers
+https://alandev.io.vn/#pinbus&load=4&bypass=mqtt&down=core-service
+https://alandev.io.vn/work/vitachain/#bypass=sns-events&down=chain-indexer
+```
+
+| Part                      | Meaning                                                                    |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `pinbus`                  | On the home page: the system to go to. Without it, the one at the top      |
+| `load=6`                  | 1 to 10                                                                    |
+| `autoscale=off`           | On if not named                                                            |
+| `bypass=job-queue`        | Queues to leave out                                                        |
+| `down=workers,claims-api` | Services that fail once the hall has opened, and come back after 9 seconds |
+
+Services go by the names on their labels, in lower case with hyphens. `?hour=18` before the `#` sets the time of day.
+
 ## Add a system
 
 Add an entry to `src/content/systems.ts`. `tag` is the one technical word beside the title on the home page. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.

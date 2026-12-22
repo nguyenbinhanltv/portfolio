@@ -12,6 +12,7 @@ import {
   createWorld,
   isOverloaded,
   shutDown,
+  STEP,
   toggleBypass,
   toggleOutage,
   wake,
@@ -20,6 +21,7 @@ import {
 } from "../sim/engine";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
+import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
 import { turning } from "./turning";
 
 /** One unit of simulated work stands for ten jobs on screen. */
@@ -48,6 +50,8 @@ let focus: string[] = [];
 /** The node under the pointer, and what it talks to. */
 let traced: string | undefined;
 let near: ReadonlySet<string> = new Set();
+/** Services that an address wants down, and the seconds until they fall. */
+let due: { slug: string; ids: string[]; seconds: number } | undefined;
 
 function setLoad(load: number): void {
   controls.load = load;
@@ -86,7 +90,61 @@ function press(id: string | undefined): void {
   else if (hall && isStart(id)) hall.ride(id);
   else if (isQueue(id)) bypass(id);
   else drop(id);
+  if (id && !isStart(id)) record();
   readout();
+}
+
+/** Puts what the visitor did into the address, so that copying it shows the same to someone else. */
+function record(): void {
+  // The page for wrong addresses is dark by itself.
+  if (!world || document.body.classList.contains("dark")) return;
+  const { def, nodes } = world;
+  const which = (test: (s: World["nodes"][string]) => boolean) =>
+    def.nodes.filter((n) => test(nodes[n.id]!)).map((n) => nameOf(n.label));
+  const hash = writeScene({
+    ...controls,
+    section: current?.id === "top" ? "" : (current?.id ?? ""),
+    bypass: which((s) => s.bypassed),
+    // One that was just brought back is up at the next step.
+    down: which((s) => s.down > STEP),
+  });
+  history.replaceState(history.state, "", hash || location.pathname + location.search);
+}
+
+/** Sets a system up as a scene says. The outage comes after `seconds`, or at once. */
+function play(scene: Scene, seconds = 0): void {
+  if (!world) return;
+  const { slug, nodes } = world.def;
+  setLoad(scene.load);
+  controls.autoscale = autoscaleInput.checked = scene.autoscale;
+  for (const { id, kind, label } of nodes)
+    if (kind === "queue" && world.nodes[id]!.bypassed !== scene.bypass.includes(nameOf(label)))
+      bypass(id);
+  const ids = nodes
+    .filter((n) => scene.down.includes(nameOf(n.label)) && n.kind !== "queue" && !isStart(n.id))
+    .map((n) => n.id);
+  due = { slug, ids, seconds };
+  fall(0);
+}
+
+/** Counts down to the outage of a scene. */
+function fall(seconds: number): void {
+  if (!due || (due.seconds -= seconds) > 0) return;
+  const { slug, ids } = due;
+  due = undefined;
+  if (slug !== world?.def.slug) return;
+  for (const id of ids) if (world.nodes[id]!.down <= 0) drop(id);
+}
+
+/** Plays the scene of the address, if it has one. */
+function playAddress(seconds: number): void {
+  const scene = readScene(location.hash);
+  if (!scene) return;
+  if (scene.section) {
+    document.getElementById(scene.section)?.scrollIntoView({ behavior: "instant" });
+    follow();
+  }
+  play(scene, seconds);
 }
 
 const time = (seconds: number) =>
@@ -204,6 +262,7 @@ function readout(): void {
 
 function tick(seconds: number): void {
   if (!world) return;
+  fall(seconds);
   advance(world, controls, seconds);
   sinceReadout += seconds;
   if (sinceReadout > READOUT_SECONDS) {
@@ -217,6 +276,11 @@ function tick(seconds: number): void {
 const asked = Number.parseFloat(new URLSearchParams(location.search).get("hour") ?? "");
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The hall takes this long to appear. An outage before that would fall in the dark. */
+const OPENING_SECONDS = reducedMotion ? 1 : 5;
+/** The address counts once, on arrival. */
+let arrived = false;
 
 /** The shot a section asks for. Sections without one cover the hall. */
 const stopOf = (section: HTMLElement) =>
@@ -379,6 +443,8 @@ function mount(): void {
   else if (!world) stand(systems[0]!.slug);
   setDark(sections.some((s) => "dark" in s.dataset));
   follow();
+  if (!arrived) playAddress(OPENING_SECONDS);
+  arrived = true;
   gatherFirst();
   for (const s of sections) if (stopOf(s)) covered.observe(s);
 }
@@ -432,7 +498,12 @@ async function openHall(): Promise<void> {
 }
 
 loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
-autoscaleInput.addEventListener("change", () => (controls.autoscale = autoscaleInput.checked));
+// Not on every step of a drag: browsers limit how often an address may change.
+loadInput.addEventListener("change", record);
+autoscaleInput.addEventListener("change", () => {
+  controls.autoscale = autoscaleInput.checked;
+  record();
+});
 const wasDrag = turning(
   canvas,
   () => hall?.orbit,
@@ -458,11 +529,14 @@ document.addEventListener("click", (e) => {
   const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-scenario]")?.dataset.scenario;
   if (!slug || slug !== world?.def.slug) return;
   const { load, drop: id } = world.def.scenario;
-  setLoad(load);
-  controls.autoscale = autoscaleInput.checked = true;
   // The drill is about the system as it was built.
-  for (const [queue, state] of Object.entries(world.nodes)) if (state.bypassed) bypass(queue);
-  if (id && world.nodes[id]!.down <= 0) drop(id);
+  const target = world.def.nodes.find((n) => n.id === id);
+  play({ ...STANDARD, load, down: target ? [nameOf(target.label)] : [] });
+  record();
+});
+// Another address in the same page. Entries of the router have a state: going back repeats nothing.
+addEventListener("hashchange", () => {
+  if (history.state === null) playAddress(0.8);
 });
 addEventListener(
   "scroll",
