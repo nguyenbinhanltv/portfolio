@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
+import { INSIDE, OWN } from "./inside";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import { STACK } from "./stack";
@@ -13,8 +14,12 @@ interface Part {
   /** How full the shape is at this point when the level reaches it, 0 to 1. */
   level(p: THREE.Vector3): number;
   offset?: number;
+  /** Half its size in metres, for shapes that can be looked into. */
+  half: [x: number, y: number, z: number];
 }
 
+/** What stands inside, see INSIDE. */
+const CONTENT: Partial<Record<NodeKind, number>> = { service: 0, store: 1, queue: 2 };
 const NO_EDGE = 9;
 
 function box(w: number, h: number, d: number, offset = 0): Part {
@@ -28,6 +33,7 @@ function box(w: number, h: number, d: number, offset = 0): Part {
           : [p.x, p.y, w / 2, h / 2],
     level: (p) => p.y / h + 0.5,
     offset,
+    half: [w / 2, h / 2, d / 2],
   };
 }
 
@@ -40,6 +46,7 @@ function cylinder(radius: number, length: number, lying = false): Part {
         : [0, p.y, NO_EDGE, length / 2],
     // Lying down turns -x into up.
     level: (p) => (lying ? -p.x / (2 * radius) : p.y / length) + 0.5,
+    half: lying ? [length / 2, radius, radius] : [radius, length / 2, radius],
   };
 }
 
@@ -58,12 +65,13 @@ ${HALL}
 ${RISING}
 ${STACK}
 attribute float aOwner, aLevel, aInstance;
-attribute vec4 aPatch;
+attribute vec4 aPatch, aBody;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}];
-varying vec3 vP, vN;
-varying vec4 vPatch, vState;
-varying float vLevel, vShow;
+uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
+varying vec3 vP, vN, vAt, vEye;
+varying vec4 vPatch, vState, vBody;
+varying float vLevel, vShow, vOpen, vId;
+${OWN}
 void main() {
   int k = int(aOwner + .5);
   vec4 s = uN[k];
@@ -75,6 +83,12 @@ void main() {
   vP = uC[k] + vec3(position.x, place.x * uTall[k] + position.y * place.y, position.z);
   vP.y -= sunk(k, uC[k].y, uTall[k]);
   vN = normal;
+  // The same place and the eye, seen from the middle of this instance.
+  vAt = own(vec3(position.x, position.y * place.y, position.z));
+  vEye = own(cameraPosition - uC[k] - vec3(0., place.x * uTall[k] - sunk(k, uC[k].y, uTall[k]), 0.));
+  vBody = aBody * vec4(1., place.y, 1., 1.);
+  vOpen = aBody.w < 0. ? 0. : uOpen[k];
+  vId = aOwner * 9. + aInstance;
   vPatch = aPatch * vec4(1., abs(normal.y) < .5 ? place.y : 1., 1., abs(normal.y) < .5 ? place.y : 1.);
   // The number of instances is only needed above, so the light travels in its place.
   vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
@@ -87,9 +101,11 @@ void main() {
 const fragment = /* glsl */ `
 ${HALL}
 ${WORKING}
-varying vec3 vP, vN;
-varying vec4 vPatch, vState;
-varying float vLevel, vShow;
+${INSIDE}
+uniform float uPx;
+varying vec3 vP, vN, vAt, vEye;
+varying vec4 vPatch, vState, vBody;
+varying float vLevel, vShow, vOpen, vId;
 
 // What a mirror at p sees overhead: the oculus and the two rings of the lamp rig.
 vec3 overhead(vec3 p, vec3 r) {
@@ -121,11 +137,24 @@ void main() {
   float full = clamp(vState.x, 0., 1.);
   float depth = clamp(full - vLevel, 0., 1.);
   float body = step(vLevel, full) * mix(.20, .05, smoothstep(0., .8, depth));
-  c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * .45 * step(.01, full)) * mix(.4, 1., front);
+  // Opened, the level gives way to the jobs themselves.
+  body *= 1. - .8 * vOpen;
+  // A store keeps its level, the jobs of a service are spread over all of it.
+  float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
+  c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * line * step(.01, full)) * mix(.4, 1., front);
 
   c *= mix(.14, 1., vState.w);
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
-  gl_FragColor = vec4(c, mix(.25, .5, front)) * vShow;
+  float solid = mix(.25, .5, front);
+  if (vOpen > .01 && front > .5) {
+    vec3 sight = vAt - vEye;
+    float away = length(sight);
+    // At 40 degrees a pixel is this wide, in metres.
+    vec4 jobs = insides(vAt, sight / away, vBody.xyz, vBody.w, vState, vId, fill, away * .73 / uPx);
+    c += jobs.rgb * vOpen;
+    solid = mix(solid, max(.9, jobs.a), vOpen);
+  }
+  gl_FragColor = vec4(c, solid) * vShow;
 }`;
 
 /** A smoked glass body inside every cloud of dots, with a level that shows how busy it is. */
@@ -168,6 +197,7 @@ export function glassFor(def: SystemDef, layout: Layout): THREE.BufferGeometry {
   const level: number[] = [];
   const owner: number[] = [];
   const instance: number[] = [];
+  const body: number[] = [];
   const p = new THREE.Vector3();
   const n = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
@@ -198,6 +228,7 @@ export function glassFor(def: SystemDef, layout: Layout): THREE.BufferGeometry {
         }
         p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(layout));
         n.applyAxisAngle(up, NODE_TURN);
+        body.push(...part.half.map((h) => h * nodeScale(layout)), CONTENT[node.kind] ?? -1);
         position.push(p.x, p.y, p.z);
         normal.push(n.x, n.y, n.z);
       }
@@ -212,6 +243,7 @@ export function glassFor(def: SystemDef, layout: Layout): THREE.BufferGeometry {
   set("position", position, 3);
   set("normal", normal, 3);
   set("aPatch", patch, 4);
+  set("aBody", body, 4);
   set("aLevel", level, 1);
   set("aOwner", owner, 1);
   set("aInstance", instance, 1);

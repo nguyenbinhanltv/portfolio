@@ -1,3 +1,16 @@
+/*
+ * The part of the font that the pages use, see scripts/cut-font.py. It stands after the full files, so
+ * it wins for these characters, and the browser only loads the others for a character that is not here.
+ * Weight and width have to say the same as there, or the two would not count as one font.
+ */
+@font-face {
+  font-family: "Archivo Variable";
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url("../fonts/archivo.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0, U+A9, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
 :root {
   color-scheme: dark;
   --bg: #06080a;

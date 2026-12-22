@@ -40,6 +40,8 @@ export function createUniforms() {
     uTall: { value: list(MAX_NODES, () => 0) },
     /** 1 for nodes in the light, 0 for those the page is not talking about. */
     uLit: { value: list(MAX_NODES, () => 1) },
+    /** 1 for a shape that somebody looks into, so its glass is open. */
+    uOpen: { value: list(MAX_NODES, () => 0) },
     /** The lamps around the wall: brightness and heat. */
     uLamps: { value: list(LAMPS, () => new THREE.Vector2(1, 0)) },
     /** 0: the system stands. 1: it has come apart into dust. */

@@ -1,6 +1,6 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { findSystem, systems } from "../content/systems";
-import type { SystemDef } from "../content/types";
+import type { NodeKind, SystemDef } from "../content/types";
 import { hallUrl } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
@@ -19,6 +19,7 @@ import {
   type Controls,
   type World,
 } from "../sim/engine";
+import { holding } from "./holding";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
@@ -50,6 +51,8 @@ let focus: string[] = [];
 /** The node under the pointer, and what it talks to. */
 let traced: string | undefined;
 let near: ReadonlySet<string> = new Set();
+/** Whether the visitor has found out that shapes can be looked into. */
+let looked = false;
 /** Services that an address wants down, and the seconds until they fall. */
 let due: { slug: string; ids: string[]; seconds: number } | undefined;
 
@@ -70,6 +73,9 @@ function drop(id: string): void {
 /** A request can be followed from where it starts: a screen or a device. */
 const isStart = (id: string | undefined) =>
   world?.def.nodes.some((n) => n.id === id && (n.kind === "client" || n.kind === "device"));
+
+/** Services and stores have work inside. So do queues, but their note says what a click does. */
+const opens = (kind: NodeKind) => kind === "service" || kind === "store";
 
 const isQueue = (id: string) =>
   world?.def.nodes.some((n) => n.id === id && n.kind === "queue" && world!.nodes[id]!.down <= 0);
@@ -151,7 +157,8 @@ const time = (seconds: number) =>
   seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(1)} s`;
 
 function trace(id: string | undefined): void {
-  if (id === traced) return;
+  // Up close every shape is somewhere else.
+  if (id === traced || hall?.inside) return;
   traced = id;
   near = id && world ? neighbours(world.def, id) : new Set();
   hall?.trace(id);
@@ -173,6 +180,7 @@ function drawLabels(def: SystemDef): void {
       button.type = "button";
       button.dataset.id = n.id;
       button.append(n.label, document.createElement("small"));
+      if (opens(n.kind) || n.kind === "queue") button.ariaDescription = "Hold to look inside";
       return button;
     }),
   );
@@ -196,7 +204,8 @@ function readout(): void {
   if (!world) return;
   const { success, latency, waiting, instances, def, nodes } = world;
   const riding = hall?.riding;
-  document.body.classList.toggle("riding", !!riding);
+  const inside = hall?.inside;
+  document.body.classList.toggle("riding", !!riding || !!inside);
   metric(
     "success",
     `${(success * 100).toFixed(success > 0.9995 ? 0 : 1)}%`,
@@ -214,6 +223,11 @@ function readout(): void {
     let note = "";
     const spent = riding?.spent.get(n.id);
     if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    else if (inside === n.id)
+      note =
+        n.kind === "queue"
+          ? `${jobs} waiting`
+          : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
     else if (s.bypassed) note = traced === n.id ? "put it back" : "bypassed";
     else if (
       riding?.done !== undefined &&
@@ -233,14 +247,17 @@ function readout(): void {
               : "";
     else if (traced === n.id && isStart(n.id)) note = "follow a request";
     else if (traced === n.id && n.kind === "queue") note = "bypass it";
+    else if (traced === n.id && opens(n.kind) && !looked) note = "hold to look in";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
     const apart = riding
       ? !riding.route.includes(n.id)
-      : traced
-        ? !near.has(n.id)
-        : focus.length > 0 && !focus.includes(n.id);
+      : inside
+        ? inside !== n.id
+        : traced
+          ? !near.has(n.id)
+          : focus.length > 0 && !focus.includes(n.id);
     const far = apart ? "far" : "";
     put(button, "className", s.down > 0 ? "down" : hot ? "hot" : far);
     put(
@@ -505,14 +522,32 @@ autoscaleInput.addEventListener("change", () => {
   controls.autoscale = autoscaleInput.checked;
   record();
 });
+const wasHeld = holding(
+  [labels, canvas],
+  (e) => {
+    const id = e instanceof KeyboardEvent ? traced : nodeOf(e);
+    if (!id) return undefined;
+    return () => {
+      if (!hall?.enter(id)) return false;
+      looked = true;
+      readout();
+      return true;
+    };
+  },
+  () => {
+    hall?.leave();
+    readout();
+  },
+);
 const wasDrag = turning(
   canvas,
   () => hall?.orbit,
   () => hall?.leave(),
+  wasHeld,
 );
 for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {
-    if (surface === labels || !wasDrag()) press(nodeOf(e));
+    if (!wasHeld() && (surface === labels || !wasDrag())) press(nodeOf(e));
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {
