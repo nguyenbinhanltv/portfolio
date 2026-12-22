@@ -8,7 +8,7 @@ import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { createRoom } from "./room";
 import { placeNode } from "./shapes";
-import { poseFor, Rig, type View } from "./shots";
+import { dissolved, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -192,6 +192,9 @@ export class Hall {
     this.powerOn(dt);
     this.readWorld(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
+    const away = dissolved(this.view);
+    const { uAway } = uniforms;
+    uAway.value += (away - uAway.value) * (this.options.reducedMotion ? 1 : toward(dt, 2.6));
     this.moveCamera(dt);
 
     if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {

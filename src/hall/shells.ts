@@ -57,7 +57,7 @@ ${HALL}
 attribute float aOwner, aLevel;
 attribute vec4 aPatch;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uMix, uForm;
+uniform float uMix, uForm, uAway;
 varying vec3 vP, vN;
 varying vec4 vPatch, vState;
 varying float vLevel, vShow;
@@ -71,7 +71,7 @@ void main() {
   vState = s;
   vLevel = aLevel;
   // Only around a finished shape: not while dots fly in, change system or fall.
-  vShow = smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y));
+  vShow = smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y)) * smoothstep(.2, 0., uAway);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`;
 
