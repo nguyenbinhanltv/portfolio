@@ -58,7 +58,7 @@ Moonlight, lamps and the glow of the system are baked into three separate grey i
 
 ## Add a system
 
-Add an entry to `src/content/systems.ts`. `tag` is the one technical word beside the title on the home page. The rest of the copy shows on the project page. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry.
+Add an entry to `src/content/systems.ts`. `tag` is the one technical word beside the title on the home page. The rest of the copy shows on the project page. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
 
 `decisions` is empty for every project on purpose. The section appears on a project page once real decisions are written there.
 

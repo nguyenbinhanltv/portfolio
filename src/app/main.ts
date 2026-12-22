@@ -1,7 +1,8 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { findSystem } from "../content/systems";
 import type { SystemDef } from "../content/types";
-import type { Hall, Shot } from "../hall/hall";
+import type { Hall } from "../hall/hall";
+import { OPENING, type View } from "../hall/shots";
 import {
   advance,
   createWorld,
@@ -105,15 +106,45 @@ function tick(seconds: number): void {
   }
 }
 
-const shotOf = (section: HTMLElement): Shot => ({
-  opening: "opening" in section.dataset,
-  textBeside: section.classList.contains("work"),
-  index: Math.max(0, sections.indexOf(section)),
-});
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const stopOf = (section: HTMLElement) =>
+  "opening" in section.dataset ? OPENING : section.dataset.system!;
+
+/** Where the reader stands between two systems. */
+function viewNow(): View {
+  const stops = sections.filter((s) => s.dataset.system);
+  const tops = stops.map((s) => s.getBoundingClientRect().top);
+  const last = Math.max(
+    0,
+    tops.findLastIndex((top) => top <= 0),
+  );
+  const next = Math.min(stops.length - 1, last + 1);
+  const way = tops[next]! - tops[last]!;
+  const blend = way > 0 ? Math.min(1, Math.max(0, -tops[last]! / way)) : 0;
+  return {
+    from: stopOf(stops[last]!),
+    to: stopOf(stops[next]!),
+    // Without motion the camera cuts from shot to shot.
+    blend: reducedMotion ? Math.round(blend) : blend,
+    textBeside: stops[last]!.classList.contains("work"),
+  };
+}
+
+/** Words fade while the camera travels, so a title never slides across the system. */
+function fadeWords(): void {
+  for (const s of sections) {
+    if (!s.matches(".slide, [data-opening]")) continue;
+    const away = Math.abs(s.getBoundingClientRect().top) / innerHeight;
+    s.style.setProperty("--near", String(Math.min(1, Math.max(0, 1 - (away - 0.08) / 0.2))));
+  }
+}
 
 /** The section under the reading line decides which system stands in the hall. */
 function follow(): void {
-  const line = innerHeight * (innerWidth <= 860 ? 0.35 : 0.5);
+  if (sections.some((s) => s.dataset.system)) hall?.aim(viewNow());
+  if (hall) fadeWords();
+  const line = innerHeight * 0.5;
   const section = sections.find((s) => {
     const box = s.getBoundingClientRect();
     return box.top <= line && box.bottom > line;
@@ -124,14 +155,11 @@ function follow(): void {
   const slug = section.dataset.system;
   document.body.classList.toggle("reading", !slug);
   document.body.classList.toggle("opening", "opening" in section.dataset);
-  if (!slug) return;
-  if (slug !== world?.def.slug) {
-    world = createWorld(findSystem(slug));
-    drawLabels(world.def);
-    hall?.show(world);
-    readout();
-  }
-  hall?.aim(shotOf(section));
+  if (!slug || slug === world?.def.slug) return;
+  world = createWorld(findSystem(slug));
+  drawLabels(world.def);
+  hall?.show(world);
+  readout();
 }
 
 /** Nothing is drawn while solid sections cover the whole screen. */
@@ -159,10 +187,10 @@ async function openHall(): Promise<void> {
     hall = new Hall({
       canvas: byId<HTMLCanvasElement>("hall"),
       coarsePointer: matchMedia("(pointer: coarse)").matches,
-      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      reducedMotion,
       assets,
       world,
-      shot: shotOf(current),
+      view: viewNow(),
       onFrame: tick,
       onLabels(points, visible) {
         points.forEach(({ x, y }, i) => {

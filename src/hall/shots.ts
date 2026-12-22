@@ -1,0 +1,138 @@
+/** Where the camera stands for each system, and how it travels between two of them. */
+
+/** A camera position on a circle around the system, plus its lens. */
+export interface Pose {
+  /** Degrees around the system. Positive walks to the right. */
+  turn: number;
+  /** Height of the eye, in metres. */
+  height: number;
+  /** Distance from the middle of the hall, in metres. */
+  back: number;
+  /** Height of the point the camera looks at. */
+  look: number;
+  fov: number;
+  /** Moves the picture sideways, as a share of the width. */
+  shift: number;
+  /** Moves the picture up, as a share of the height. */
+  lift: number;
+}
+
+/** What the page asks for: two stops and how far the reader has scrolled from one to the other. */
+export interface View {
+  from: string;
+  to: string;
+  blend: number;
+  /** Project pages keep text on the left, so the system moves right to make room. */
+  textBeside: boolean;
+}
+
+export interface Frame {
+  width: number;
+  height: number;
+  portrait: boolean;
+}
+
+export const OPENING = "opening";
+
+/*
+ * The wall was baked for a camera at the front, 12.9 m out. It has fins up to 117 degrees from the
+ * back, so turns stay within 35 degrees and never show where the shell ends.
+ */
+const POSES: Record<string, Pose> = {
+  // Straight on and wide: the whole hall first.
+  opening: { turn: 0, height: 1.9, back: 12.6, look: 3.5, fov: 49, shift: 0, lift: 0.05 },
+  // The sides below were picked by measuring where shapes and labels overlap least.
+  // Close to the water, looking up at the queue and its workers.
+  warranty: { turn: 18, height: 1.0, back: 11.4, look: 3.5, fov: 45, shift: 0, lift: 0.07 },
+  // From above, looking down on the dispatch board and the basin.
+  dashcam: { turn: -28, height: 5.6, back: 12.4, look: 3.1, fov: 45, shift: 0, lift: 0.03 },
+  // Low and wide, with the lamp ring overhead.
+  pinbus: { turn: -5, height: 0.8, back: 11.2, look: 4.1, fov: 52, shift: 0, lift: 0.02 },
+  // From the side, so the chains recede in depth.
+  vitachain: { turn: 22, height: 4.4, back: 12.2, look: 3.3, fov: 44, shift: 0, lift: 0.05 },
+};
+
+const KEYS = ["turn", "height", "back", "look", "fov", "shift", "lift"] as const;
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Holds each shot for the first and last fifth of the way, then travels. */
+export function travel(blend: number): number {
+  const t = Math.min(1, Math.max(0, (blend - 0.2) / 0.6));
+  return t * t * (3 - 2 * t);
+}
+
+function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
+  const pose = { ...(POSES[name] ?? POSES[OPENING]!) };
+  if (frame.portrait) {
+    // A phone is narrow, so it keeps a third of each turn and steps back. The words stand below.
+    pose.turn *= 0.35;
+    pose.height = mix(2.6, pose.height, 0.5);
+    pose.back = name === OPENING ? 16.4 : 15.6;
+    pose.look = 3.5;
+    pose.fov = 44;
+    pose.lift = name === OPENING ? 0.12 : 0.13;
+    return pose;
+  }
+  // Squarer windows cut the sides off, so step back.
+  pose.back += Math.max(0, 1.6 - frame.width / frame.height) * 5;
+  if (textBeside) {
+    pose.fov += 4;
+    pose.shift = frame.width > 1000 ? 0.15 : 0.13;
+    pose.lift = 0.03;
+  }
+  return pose;
+}
+
+/** The pose for a view. It blends on the circle, so the camera walks around the system, not through it. */
+export function poseFor(view: View, frame: Frame): Pose {
+  const a = poseOf(view.from, frame, view.textBeside);
+  const b = poseOf(view.to, frame, view.textBeside);
+  const t = travel(view.blend);
+  for (const k of KEYS) a[k] = mix(a[k], b[k], t);
+  return a;
+}
+
+/**
+ * Follows a pose like a camera with weight: it starts gently, and settles without swinging past.
+ * This is the exact solution of a critically damped spring, so it moves the same at any frame rate.
+ */
+export class Rig {
+  readonly pose: Pose;
+  private readonly speed: Pose = {
+    turn: 0,
+    height: 0,
+    back: 0,
+    look: 0,
+    fov: 0,
+    shift: 0,
+    lift: 0,
+  };
+
+  constructor(start: Pose) {
+    this.pose = { ...start };
+  }
+
+  /** Degrees a second, for a slight lean into the turn. */
+  get turning(): number {
+    return this.speed.turn;
+  }
+
+  follow(goal: Pose, seconds: number, stiffness: number): void {
+    const { pose, speed } = this;
+    const fade = Math.exp(-stiffness * seconds);
+    for (const k of KEYS) {
+      const off = pose[k] - goal[k];
+      const push = (speed[k] + stiffness * off) * seconds;
+      pose[k] = goal[k] + (off + push) * fade;
+      speed[k] = (speed[k] - stiffness * push) * fade;
+    }
+  }
+
+  jump(goal: Pose): void {
+    for (const k of KEYS) {
+      this.pose[k] = goal[k];
+      this.speed[k] = 0;
+    }
+  }
+}
