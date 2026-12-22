@@ -22,11 +22,40 @@ export function withoutBuiltInShaders(code) {
   return code;
 }
 
+/**
+ * Parts of the renderer that the hall never asks for, and what stands in for them. The renderer makes one
+ * of each when it starts, so no bundler can tell that they are unused.
+ */
+export const STAND_INS = {
+  WebXRManager: `class WebXRManager extends EventDispatcher {
+	constructor() { super(); this.enabled = this.isPresenting = false; this.cameraAutoUpdate = true; }
+	getCamera() {} updateCamera() {} getDepthSensingMesh() { return null; } hasDepthSensing() { return false; }
+	getEnvironmentBlendMode() {} setAnimationLoop() {} dispose() {}
+}`,
+  WebGLShadowMap: `function WebGLShadowMap() {
+	this.enabled = this.needsUpdate = false; this.autoUpdate = true; this.type = PCFShadowMap; this.render = () => {};
+}`,
+  WebGLEnvironments: `function WebGLEnvironments() {
+	return { get: () => null, dispose() {} };
+}`,
+};
+
+/** Glasses for virtual reality, shadow maps and light from pictures of the surroundings. */
+export function withoutUnusedParts(code) {
+  for (const [name, standIn] of Object.entries(STAND_INS)) {
+    const whole = new RegExp(`^(?:class|function) ${name}\\b[^]*?^}$`, "m");
+    if (!whole.test(code))
+      throw new Error(`${name} is not in three.js any more. Look at scripts/bare-three.mjs.`);
+    code = code.replace(whole, () => standIn);
+  }
+  return code;
+}
+
 export const bareThree = {
   name: "bare-three",
   apply: "build",
   transform(code, id) {
     if (!id.endsWith("/three/build/three.module.js")) return undefined;
-    return { code: withoutBuiltInShaders(code), map: null };
+    return { code: withoutUnusedParts(withoutBuiltInShaders(code)), map: null };
   },
 };

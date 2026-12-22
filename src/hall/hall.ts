@@ -4,6 +4,7 @@ import { isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
+import { Crowd } from "./crowd";
 import { Floor } from "./floor";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
@@ -129,6 +130,7 @@ export class Hall {
   private readonly rain: Rain;
   private readonly storm: Storm;
   private readonly knot: Knot;
+  private readonly crowd: Crowd;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -142,6 +144,11 @@ export class Hall {
   riding: Ride | undefined;
   /** The service that the visitor looks into, if any. */
   inside: string | undefined;
+  /** The screen that the visitor holds to send more and more requests, if any. */
+  pouring: string | undefined;
+  /** How big that crowd is, 0 to 1. */
+  private press = 0;
+  private sinceDrop = 0;
   width = 1;
   height = 1;
   layout: Layout = "wide";
@@ -232,6 +239,7 @@ export class Hall {
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
+    this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -246,6 +254,7 @@ export class Hall {
       this.rain.mesh,
       this.storm.mesh,
       this.knot.mesh,
+      this.crowd.mesh,
       this.spark.mesh,
       this.answer.mesh,
     );
@@ -280,7 +289,8 @@ export class Hall {
    */
   private async build(): Promise<void> {
     const { renderer, scene, camera, post, floor } = this;
-    const rare = [this.storm.mesh, this.knot.mesh, this.spark.mesh, this.answer.mesh];
+    const { storm, knot, crowd, spark, answer } = this;
+    const rare = [storm, knot, crowd, spark, answer].map((part) => part.mesh);
     renderer.setRenderTarget(post.main);
     for (const mesh of rare) mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
@@ -352,7 +362,13 @@ export class Hall {
   }
 
   leave(): void {
-    this.riding = this.inside = undefined;
+    this.riding = this.inside = this.pouring = undefined;
+  }
+
+  /** Lets a crowd of requests come in through this screen, until `leave`. */
+  pour(id: string): void {
+    this.leave();
+    this.pouring = id;
   }
 
   /** The node at this place on screen, once the shapes stand. */
@@ -459,6 +475,7 @@ export class Hall {
     this.follow(dt);
     this.readWorld(dt);
     this.knot.step(dt, this.world);
+    this.gather(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;
@@ -504,6 +521,7 @@ export class Hall {
       this.uniforms.uFlash.value > 0.03 ||
       this.riding !== undefined ||
       this.inside !== undefined ||
+      this.press > 0 ||
       this.travel > STEADY
     );
   }
@@ -553,10 +571,25 @@ export class Hall {
     if (answer) this.gaze.lerp(answer, 0.5);
   }
 
+  private gather(dt: number): void {
+    if (this.options.reducedMotion) return;
+    const at = this.pouring ? this.place(this.pouring) : undefined;
+    this.press = this.crowd.step(dt, at);
+    this.sinceDrop += dt;
+    if (!at || this.sinceDrop < 0.3) return;
+    // The basin feels them pass.
+    this.sinceDrop = 0;
+    const now = this.uniforms.uT.value;
+    const turn = now * 2.4;
+    const { water } = this.floor;
+    water.drop(at.x + Math.sin(turn) * 0.7, at.z + Math.cos(turn) * 0.7, now, this.press * 0.6);
+  }
+
   private readWorld(dt: number): void {
-    const { world, uniforms, focus, riding } = this;
+    const { world, uniforms, focus, riding, pouring } = this;
     const { traced, near, inside } = this;
     const lit = (id: string) => {
+      if (pouring) return id === pouring ? TRACED : 1;
       if (inside) return id === inside ? 1 : BYSTANDER;
       if (riding?.closing) return riding.shines(id) ? TRACED : STRANGER;
       if (riding) return id === riding.here ? TRACED : riding.passed(id) ? 1 : STRANGER;
@@ -624,7 +657,7 @@ export class Hall {
       const gone = (a.down > 0 && b.down > 0) || a.open > 0 || b.open > 0;
       const goal = gone
         ? 0
-        : inside || traced || riding
+        : (inside || traced || riding) && !pouring
           ? own
             ? TRACED
             : STRANGER
@@ -704,7 +737,8 @@ export class Hall {
       Math.cos(angle) * back,
     );
     this.travel = before.distanceTo(camera.position) / dt;
-    camera.fov = pose.fov + open * 8;
+    // The lens gives way under the crowd.
+    camera.fov = pose.fov + open * 8 + this.press * 3;
     camera.lookAt(target);
     camera.rotateZ(-mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02));
     camera.setViewOffset(

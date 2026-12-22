@@ -22,6 +22,7 @@ import {
 import { holding } from "./holding";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
+import { Pour } from "./pour";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
 import { turning } from "./turning";
 
@@ -51,8 +52,12 @@ let focus: string[] = [];
 /** The node under the pointer, and what it talks to. */
 let traced: string | undefined;
 let near: ReadonlySet<string> = new Set();
-/** Whether the visitor has found out that shapes can be looked into. */
+/** Whether the visitor has found out that shapes can be looked into, followed from, and flooded. */
 let looked = false;
+let rode = false;
+let poured = false;
+/** The load that a visitor makes by holding a screen. */
+const pour = new Pour();
 /** Services that an address wants down, and the seconds until they fall. */
 let due: { slug: string; ids: string[]; seconds: number } | undefined;
 
@@ -94,8 +99,10 @@ function reconnect(id: string): void {
  */
 function press(id: string | undefined): void {
   if (!id) hall?.leave();
-  else if (hall && isStart(id)) hall.ride(id);
-  else if (isQueue(id)) reconnect(id);
+  else if (hall && isStart(id)) {
+    hall.ride(id);
+    rode = true;
+  } else if (isQueue(id)) reconnect(id);
   else drop(id);
   if (id && !isStart(id)) record();
   readout();
@@ -110,6 +117,7 @@ function record(): void {
     def.nodes.filter((n) => test(nodes[n.id]!)).map((n) => nameOf(n.label));
   const hash = writeScene({
     ...controls,
+    load: pour.rest ?? controls.load,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
     bypass: which((s) => s.bypassed && !s.breaker),
     breaker: which((s) => s.breaker),
@@ -123,6 +131,7 @@ function record(): void {
 function play(scene: Scene, seconds = 0): void {
   if (!world) return;
   const { slug, nodes } = world.def;
+  pour.cancel();
   setLoad(scene.load);
   controls.autoscale = autoscaleInput.checked = scene.autoscale;
   for (const { id, label } of nodes.filter((n) => n.kind === "queue")) {
@@ -163,7 +172,7 @@ const time = (seconds: number) =>
 
 function trace(id: string | undefined): void {
   // Up close every shape is somewhere else.
-  if (id === traced || hall?.inside) return;
+  if (id === traced || hall?.inside || hall?.pouring) return;
   traced = id;
   near = id && world ? neighbours(world.def, id) : new Set();
   hall?.trace(id);
@@ -185,7 +194,12 @@ function drawLabels(def: SystemDef): void {
       button.type = "button";
       button.dataset.id = n.id;
       button.append(n.label, document.createElement("small"));
-      if (opens(n.kind) || n.kind === "queue") button.ariaDescription = "Hold to look inside";
+      button.ariaDescription =
+        n.kind === "client" || n.kind === "device"
+          ? "Hold to send more and more requests"
+          : opens(n.kind) || n.kind === "queue"
+            ? "Hold to look inside"
+            : null;
       return button;
     }),
   );
@@ -254,7 +268,9 @@ function readout(): void {
             : riding.answered !== undefined
               ? `answered in ${time(riding.answered)}`
               : "";
-    else if (traced === n.id && isStart(n.id)) note = "follow a request";
+    else if (hall?.pouring === n.id) note = `${controls.load}×`;
+    else if (traced === n.id && isStart(n.id))
+      note = rode && !poured ? "hold for a crowd" : "follow a request";
     else if (traced === n.id && n.kind === "queue") note = "bypass it";
     else if (traced === n.id && opens(n.kind) && !looked) note = "hold to look in";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
@@ -264,7 +280,7 @@ function readout(): void {
       ? !riding.route.includes(n.id)
       : inside
         ? inside !== n.id
-        : traced
+        : traced && !hall?.pouring
           ? !near.has(n.id)
           : focus.length > 0 && !focus.includes(n.id);
     const far = apart ? "far" : "";
@@ -291,6 +307,10 @@ function readout(): void {
 function tick(seconds: number): void {
   if (!world) return;
   fall(seconds);
+  // Scrolling, Escape and other shapes make the hall let go as well.
+  if (!hall?.pouring) pour.end();
+  const load = pour.step(seconds);
+  if (load !== undefined && load !== controls.load) setLoad(load);
   advance(world, controls, seconds);
   sinceReadout += seconds;
   if (sinceReadout > READOUT_SECONDS) {
@@ -526,7 +546,10 @@ async function openHall(): Promise<void> {
   }
 }
 
-loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
+loadInput.addEventListener("input", () => {
+  pour.cancel();
+  setLoad(Number(loadInput.value));
+});
 // Not on every step of a drag: browsers limit how often an address may change.
 loadInput.addEventListener("change", record);
 autoscaleInput.addEventListener("change", () => {
@@ -539,6 +562,13 @@ const wasHeld = holding(
     const id = e instanceof KeyboardEvent ? traced : nodeOf(e);
     if (!id) return undefined;
     return () => {
+      if (hall && isStart(id)) {
+        poured = true;
+        pour.begin(controls.load);
+        hall.pour(id);
+        readout();
+        return true;
+      }
       if (!hall?.enter(id)) return false;
       looked = true;
       readout();

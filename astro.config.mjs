@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
+import { bareShaders } from "./scripts/bare-glsl.mjs";
 import { bareThree } from "./scripts/bare-three.mjs";
 
 // The full address of the site, for example https://example.com or https://name.github.io/portfolio.
@@ -42,6 +43,6 @@ export default defineConfig({
   integrations: [sizeLimit],
   vite: {
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
-    plugins: [bareThree],
+    plugins: [bareShaders, bareThree],
   },
 });
