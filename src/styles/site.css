@@ -242,14 +242,36 @@ nav [aria-current] {
   padding: 6px 0 0;
   border-top: 1px solid var(--line);
 }
-/* While an outage plays again, the line above the controls shows how far it is. */
-#timeline {
+/*
+ * While an outage plays again, the line above the controls is its timeline: bright up to the moment
+ * that is shown, red where something was down. It can be dragged.
+ */
+.dock #timeline {
   position: absolute;
-  top: -1px;
-  right: 0;
+  top: -28px;
   left: 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--ink) var(--from), var(--down) 0 var(--to), var(--ink) 0);
+  width: 100%;
+  height: 56px;
+  background: linear-gradient(
+      90deg,
+      var(--ink) min(var(--from), var(--fill)),
+      var(--down) 0 min(var(--to), var(--fill)),
+      var(--ink) 0 var(--fill),
+      #0000 0 max(var(--from), var(--fill)),
+      color-mix(in srgb, var(--down) 55%, #0000) 0 max(var(--to), var(--fill)),
+      #0000 0
+    )
+    center / 100% 1px no-repeat;
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* The controls keep their full height where the two meet. */
+.dock > label,
+#replay {
+  z-index: 1;
+}
+.dock > label {
+  position: relative;
 }
 #replay {
   position: absolute;

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import { isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
+import type { Incident } from "../sim/tape";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
@@ -152,6 +153,8 @@ export class Hall {
   pouring: string | undefined;
   /** The service whose outage is shown once more, if any. */
   recalled: string | undefined;
+  /** That outage, the moment of it, and whether a hand holds it there. */
+  private story: { incident: Incident; at: number; held: boolean } | undefined;
   /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
   tempo = 1;
   /** Seconds since that began, and the side the camera takes. */
@@ -381,18 +384,26 @@ export class Hall {
   }
 
   leave(): void {
-    this.riding = this.inside = this.pouring = this.recalled = undefined;
+    this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
     this.tempo = 1;
   }
 
-  /** Looks at the system from the other side, while the outage of this service plays again. */
-  recall(id: string): void {
+  /** Looks at the system from the other side, while this outage plays again. */
+  recall(incident: Incident): void {
     this.leave();
     this.trace(undefined);
-    this.recalled = id;
+    this.recalled = incident.falls[0]!.id;
+    this.story = { incident, at: incident.seconds, held: false };
     this.returning = { seconds: 0, side: this.rig.pose.turn + this.orbit.turn > 2 ? -1 : 1 };
     // Every edge of the room lights up once as time turns around.
     this.uniforms.uPulse.value = 0;
+  }
+
+  /** Where the replay is, and how fast time runs there. A hand may hold it. */
+  follows({ at, tempo, held }: { at: number; tempo: number; held: boolean }): void {
+    if (!this.story) return;
+    Object.assign(this.story, { at, held });
+    if (!this.options.reducedMotion) this.tempo = tempo;
   }
 
   /** Lets a crowd of requests come in through this screen, until `leave`. */
@@ -462,6 +473,17 @@ export class Hall {
     this.floor.water.drop(x + 0.4, z + 0.3, now + 0.7, 0.8);
   }
 
+  /** While a hand holds the time, the lightning hangs in the air with everything else. */
+  private holdStorm(): void {
+    if (!this.story?.held) return;
+    const { incident, at } = this.story;
+    const fall = incident.lastFall(at);
+    const node = fall && this.world.def.nodes.find((n) => n.id === fall.id);
+    const since = fall ? at - fall.at : Infinity;
+    const struck = this.storm.hold(node && placeNode(node, this.layout), since);
+    this.lamps.cut(struck && node?.kind === "store" ? since : Infinity);
+  }
+
   /** Starts the way up of a node, with the rings it leaves in the water. */
   private surface(i: number): void {
     this.uniforms.uRise.value[i] = 0;
@@ -509,6 +531,7 @@ export class Hall {
     const dt = THREE.MathUtils.clamp(real * Math.abs(this.tempo), 1e-4, 0.05);
     const way = this.options.reducedMotion ? real * 0.15 : real * this.tempo;
     uniforms.uT.value = Math.max(0, uniforms.uT.value + way);
+    this.holdStorm();
     this.storm.step(dt);
     this.powerOn(real);
     this.follow(dt);
@@ -672,13 +695,24 @@ export class Hall {
       if (!this.recalled && s.overrun > (this.overruns.get(n.id) ?? 0)) this.drop(n.id);
       this.overruns.set(n.id, s.overrun);
       const rise = uniforms.uRise.value;
-      if (s.down > 0) rise[i] = 1;
-      // Back again. One that had hardly begun to fall just returns to its place. While time runs back,
-      // a fall undoes itself.
-      else if (this.tempo > 0 && u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion)
-        this.surface(i);
-      else rise[i] = Math.min(1, rise[i]! + dt / RISE);
-      u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
+      const fate = this.options.reducedMotion
+        ? undefined
+        : this.story?.incident.fateOf(n.id, this.story.at);
+      if (fate) {
+        // Known to the moment, so that shapes fall and rise both ways, and hang in the air when time
+        // stands still. The same curves as below.
+        const deep = 1 - Math.exp(-3 * fate.lay);
+        const up = fate.back >= 0;
+        if (up && this.tempo > 0 && u.y > 0.95 && rise[i] === 1) this.surface(i);
+        rise[i] = up && deep > 0.95 ? Math.min(1, fate.back / RISE) : 1;
+        u.y = up ? deep * Math.exp(-3 * fate.back) : deep;
+      } else {
+        if (s.down > 0) rise[i] = 1;
+        // Back again. One that had hardly begun to fall just returns to its place.
+        else if (u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion) this.surface(i);
+        else rise[i] = Math.min(1, rise[i]! + dt / RISE);
+        u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
+      }
       u.z += (overload - u.z) * quick * 0.5;
       // On the floor nobody sees them come and go.
       const lying = s.down > 0 || rise[i] === 0;

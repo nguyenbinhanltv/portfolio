@@ -21,9 +21,9 @@ void main() {
   vec3 concrete = texture2D(tConcrete, p * .21).rgb - .5;
   float tone = concrete.g;
   vec2 relief = concrete.rb;
-  // Puddles lie in the wide, low parts and leave the worn parts dry.
-  float puddle = fbm(p * .38 + 3.) + .16 * fbm(p * 2.6) + tone * .25;
-  float wet = max(smoothstep(.40, .56, puddle), water);
+  // Puddles lie in the wide, low parts and leave the worn parts dry. The basin needs none of this.
+  float wet = 1.;
+  if (water < .5) wet = smoothstep(.40, .56, fbm(p * .38 + 3.) + .16 * fbm(p * 2.6) + tone * .25);
   float rough = mix(.60, .06, wet);
 
   vec2 n = relief * .030 * (1. - wet);
@@ -42,7 +42,9 @@ void main() {
   float k = mix(.16, 1., wet) * (.10 + .90 * fresnel);
   vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
-  vec3 c = albedo * (relit(bakedAt(vL), up, bumped) + blaze(vP, bumped)) + seen * k;
+  // The bottom of the basin is flat, so the baked light is right as it is.
+  vec3 lit = water > .5 ? lightFrom(bakedAt(vL), vP) + struck(vP, up) : relit(bakedAt(vL), up, bumped);
+  vec3 c = albedo * (lit + blaze(vP, bumped)) + seen * k;
   // A slope that turns the mirrored view upward catches the light overhead: the moon in the oculus,
   // and the ring below it in the colour of the system. Calm water turns nothing, so it stays dark.
   float upward = max(reflect(-v, leaning).y - v.y, 0.);

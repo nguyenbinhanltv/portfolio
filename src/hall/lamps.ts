@@ -75,8 +75,8 @@ export class Lamps {
   ) {}
 
   /** The power fails in the whole hall, and the emergency supply takes over, lamp by lamp. */
-  cut(): void {
-    this.dark = 0;
+  cut(since = 0): void {
+    this.dark = since;
   }
 
   /** How many lamps have power, counted from the left. Falls to 0 in a power cut. */
