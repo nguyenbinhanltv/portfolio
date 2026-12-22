@@ -18,7 +18,7 @@ import {
   WORKING,
 } from "./shaders";
 import { glassFor, Shells } from "./shells";
-import { HEIGHT, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
+import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
@@ -33,8 +33,8 @@ attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute float aOwner;
 attribute vec4 aSeed;
-uniform vec3 uC[${MAX_NODES}];
-uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
+uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
+uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
 uniform float uSwap, uParts[${MAX_PARTS}];
@@ -75,8 +75,26 @@ void main() {
     }
     l = there;
   }
+  // A queue that is left out: its rings are pulled into one hard line between the services on both
+  // sides. One ring stays around it as a collar, in the place where the queue was.
+  float cable = 0.;
+  vec3 side = vec3(0.);
+  if (uCable[k] > 0.) {
+    vec3 axis = vec3(${Math.cos(NODE_TURN).toFixed(4)}, 0., ${(-Math.sin(NODE_TURN)).toFixed(4)});
+    float q = dot(l, axis) / (uTall[k] * 2.78) + .5, u = clamp(q * .72 + aSeed.y * .28, 0., 1.);
+    cable = smoothstep(0., 1., clamp(uCable[k] * 1.7 - abs(u - .5) * 1.4, 0., 1.));
+    side = normalize(l - axis * dot(l, axis) + 1e-3);
+    vec3 line = side * uTall[k] * .27;
+    if (aSeed.w > .16) {
+      // The same two arcs that the traffic takes.
+      float t = fract(u * 1.9999), arc = sin(t * 3.1416);
+      line = (u < .5 ? mix(uBefore[k], c, t) : mix(c, uAfter[k], t)) - c;
+      line += vec3(0., arc * .22, arc * .5) + side * .022;
+    }
+    l = mix(l, line, cable);
+  }
   // Overload makes it shiver.
-  l += normalize(l + 1e-3) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
+  l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
   vec3 p = mix(aFrom, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
   p.y += mid * .5 * aSeed.w;
 
@@ -142,6 +160,8 @@ void main() {
   // The filled part has depth: bright at its surface, darker toward the bottom.
   float depth = tall > 0. ? clamp(s.x - height, 0., 1.) : 0.;
   float idle = tall > 0. ? smoothstep(-.02, .03, height - s.x) * (1. - s.y) * e * f : .4;
+  idle *= 1. - cable;
+  depth *= 1. - cable;
 
   // Node down: the shape falls and lies on the floor.
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
@@ -189,6 +209,7 @@ void main() {
   // Each dot is a small lit bead. The cubed offset points at the nearest face of a box.
   vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
   n = normalize(mix(n, skinward, stands) + 1e-4);
+  n = normalize(mix(n, side, cable) + 1e-4);
   float key = max(n.y, 0.) * 1.05 + pow(max(dot(n, vec3(-.62, .40, .67)), 0.), 2.) * .60;
   float lamps = max(dot(n, vec3(.62, -.62, .48)), 0.);
   // Moonlight from behind catches the turning edge, which draws the outline of each shape.
@@ -441,6 +462,10 @@ export class Architecture {
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
       this.uniforms.uRise.value[i] = 1;
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
+      this.uniforms.uCable.value[i] = 0;
+      if (n.kind !== "queue") return;
+      this.uniforms.uBefore.value[i]!.copy(centre.get(def.links.find((l) => l.to === n.id)!.from)!);
+      this.uniforms.uAfter.value[i]!.copy(centre.get(def.links.find((l) => l.from === n.id)!.to)!);
     });
     for (let i = 0; i < MAX_LINKS; i++) {
       const link = def.links[i];

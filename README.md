@@ -1,6 +1,6 @@
 # Portfolio
 
-An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down, and watch it recover.
+An Nguyen, Solution Architect. A round concrete machine hall under an oculus, in real-time 3D, with a running system architecture over the water in the middle. Visitors raise the load, take a service down or bypass a queue, and watch what happens.
 
 ## Run it
 

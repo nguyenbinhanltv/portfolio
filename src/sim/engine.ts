@@ -15,11 +15,16 @@ export interface NodeState {
   throughput: number;
   hotFor: number;
   coldFor: number;
+  /** A queue that is left out. Whoever sent it work now calls the service behind it, and waits. */
+  bypassed: boolean;
 }
 
 export interface World {
   def: SystemDef;
   nodes: Record<string, NodeState>;
+  /** For each node: does the visitor wait for it? For each link: is it left for later? */
+  sync: boolean[];
+  later: boolean[];
   /** Work per second along each link, in the order of def.links. */
   flow: number[];
   /** Smoothed share of work that was not dropped, 0 to 1. */
@@ -43,30 +48,42 @@ export const OVERLOAD_WAIT = 0.25;
 
 const QUEUE_LIMIT = 200;
 const SERVICE_LIMIT = 8;
+/** A direct call to a service that is down fails after this many seconds. */
+export const TIMEOUT = 3;
 /** What a service that is not busy adds to the response time. */
 export const HOP_SECONDS = 0.018;
 const SCALE_UP_AFTER = 1.2;
 const SCALE_DOWN_AFTER = 5;
 
-interface Plan {
-  out: { link: SystemLink; index: number }[][];
-  sync: boolean[];
-}
-const plans = new WeakMap<SystemDef, Plan>();
+type Out = { link: SystemLink; index: number }[][];
+const plans = new WeakMap<SystemDef, Out>();
 
-function planOf(def: SystemDef): Plan {
+/** The links that leave each node. */
+function planOf(def: SystemDef): Out {
   let plan = plans.get(def);
   if (!plan) {
-    const reached = new Set(def.links.filter((l) => !l.async).map((l) => l.to));
-    plan = {
-      out: def.nodes.map((n) =>
-        def.links.map((link, index) => ({ link, index })).filter((o) => o.link.from === n.id),
-      ),
-      sync: def.nodes.map((n) => reached.has(n.id) && n.kind !== "client" && n.kind !== "device"),
-    };
+    plan = def.nodes.map((n) =>
+      def.links.map((link, index) => ({ link, index })).filter((o) => o.link.from === n.id),
+    );
     plans.set(def, plan);
   }
   return plan;
+}
+
+/** Works out who waits for whom. Without its queue, everything up to the next queue is waited for. */
+function couple(def: SystemDef, without: ReadonlySet<string>): Pick<World, "sync" | "later"> {
+  const queues = new Set(def.nodes.filter((n) => n.kind === "queue").map((n) => n.id));
+  const direct = new Set<string>();
+  const later = def.links.map(({ from, to, async }) => {
+    const waits = without.has(to) || (direct.has(from) && !queues.has(to));
+    if (waits) direct.add(to);
+    return !!async && !waits;
+  });
+  const reached = new Set(def.links.filter((_, i) => !later[i]).map((l) => l.to));
+  const sync = def.nodes.map(
+    (n) => reached.has(n.id) && !without.has(n.id) && n.kind !== "client" && n.kind !== "device",
+  );
+  return { sync, later };
 }
 
 const freshNode = (n: SystemNode): NodeState => ({
@@ -77,12 +94,14 @@ const freshNode = (n: SystemNode): NodeState => ({
   throughput: 0,
   hotFor: 0,
   coldFor: 0,
+  bypassed: false,
 });
 
 export function createWorld(def: SystemDef): World {
   return {
     def,
     nodes: Object.fromEntries(def.nodes.map((n) => [n.id, freshNode(n)])),
+    ...couple(def, new Set()),
     flow: def.links.map(() => 0),
     success: 1,
     latency: 0,
@@ -95,6 +114,16 @@ export function createWorld(def: SystemDef): World {
 export function toggleOutage(world: World, id: string): void {
   const node = world.nodes[id];
   if (node) node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+}
+
+/** Leaves a queue out, or puts it back empty. */
+export function toggleBypass(world: World, id: string): void {
+  const queue = world.nodes[id];
+  if (!queue) return;
+  queue.bypassed = !queue.bypassed;
+  queue.queued = 0;
+  const without = world.def.nodes.map((n) => n.id).filter((id) => world.nodes[id]!.bypassed);
+  Object.assign(world, couple(world.def, new Set(without)));
 }
 
 /** Takes everything down for good, until `wake`. */
@@ -123,11 +152,13 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
   let latency = 0;
   let waiting = 0;
   let instances = 0;
+  /** Direct calls run into their timeout. It already covers the wait for the service that is down. */
+  let failing = false;
 
   def.nodes.forEach((n, i) => {
     const s = nodes[n.id]!;
     const rate = arriving[n.id]!;
-    const out = plan.out[i]!;
+    const out = plan[i]!;
 
     if (s.down > 0) {
       s.down -= dt;
@@ -140,8 +171,13 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
     // A queue keeps its jobs while whoever reads it is down or behind.
     const isQueue = n.kind === "queue";
     const held =
-      isQueue && out.some(({ link }) => nodes[link.to]!.down > 0 || nodes[link.to]!.queued > 1);
-    const capacity = s.down > 0 || held ? 0 : s.instances * n.capacity;
+      isQueue &&
+      !s.bypassed &&
+      out.some(({ link }) => nodes[link.to]!.down > 0 || nodes[link.to]!.queued > 1);
+    // Nobody keeps the work of a caller who has no queue: while the service is down, it is lost.
+    const lost = s.bypassed && out.some(({ link }) => nodes[link.to]!.down > 0);
+    const most = s.bypassed ? Infinity : s.instances * n.capacity;
+    const capacity = s.down > 0 || held ? 0 : most;
 
     s.queued += rate * dt;
     const done = Math.min(s.queued, capacity * dt);
@@ -154,7 +190,8 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
     if (s.queued < 1e-9) s.queued = 0;
 
     s.throughput = done / dt;
-    if (isQueue) s.wait = s.queued / n.capacity;
+    if (lost) s.wait = TIMEOUT;
+    else if (isQueue) s.wait = s.queued / n.capacity;
     else if (capacity) s.wait = s.queued / capacity;
     else s.wait = s.queued ? 3 : 0;
 
@@ -173,12 +210,17 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
     for (const { link, index } of out) {
       const flow = s.throughput * link.share;
       world.flow[index] = flow;
-      arriving[link.to]! += flow;
+      if (lost && nodes[link.to]!.down > 0) dropped += flow * dt;
+      else arriving[link.to]! += flow;
     }
 
-    if (plan.sync[i]) latency += HOP_SECONDS + Math.min(s.wait, 3);
+    if (lost) {
+      latency += TIMEOUT;
+      failing = true;
+    } else if (world.sync[i] && !(failing && s.down > 0))
+      latency += HOP_SECONDS + Math.min(s.wait, 3);
     waiting += s.queued;
-    if (s.down <= 0) instances += s.instances;
+    if (s.down <= 0 && !s.bypassed) instances += s.instances;
   });
 
   const ease = Math.min(1, dt * 1.5);

@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { findSystem, systems } from "../content/systems";
-import { advance, createWorld, toggleOutage } from "../sim/engine";
+import { advance, createWorld, TIMEOUT, toggleBypass, toggleOutage } from "../sim/engine";
 import { Ride, rideAlong, routeFrom } from "./ride";
 import { placeNode, type Layout } from "./shapes";
 
 const CONTROLS = { load: 2, autoscale: true };
 const FRAME = 1 / 60;
 
-const setOff = (slug: string, from: string) => {
+const setOff = (slug: string, from: string, without: string[] = []) => {
   const world = createWorld(findSystem(slug));
+  for (const queue of without) toggleBypass(world, queue);
   advance(world, CONTROLS, 1);
-  const ride = new Ride(world.def, from);
+  const ride = new Ride(world, from);
   const run = (seconds: number) => {
     for (let t = 0; t < seconds && !ride.over; t += FRAME) {
       advance(world, CONTROLS, FRAME);
@@ -85,6 +86,28 @@ describe("a ride along a request", () => {
     run(30);
     expect(ride.answered).toBeUndefined();
     expect(ride.done).toBeGreaterThan(0);
+    expect(ride.over).toBe(true);
+  });
+
+  it("waits for everything without the queue, and fails when the workers are down", () => {
+    const fine = setOff("warranty", "portal", ["bull"]);
+    fine.run(40);
+    expect(fine.ride.answers).toBe(fine.ride.route.length - 1);
+    expect(fine.ride.spent.has("bull")).toBe(false);
+    expect(fine.ride.failed).toBeUndefined();
+    expect(fine.ride.over).toBe(true);
+
+    const { world, ride, run } = setOff("warranty", "portal", ["bull"]);
+    toggleOutage(world, "work");
+    run(30);
+    expect(ride.failed).toBeGreaterThan(TIMEOUT);
+    expect([ride.answered, ride.done]).toEqual([undefined, undefined]);
+    // Only the part it got through lights up.
+    expect([ride.shines("api"), ride.shines("work"), ride.takes("api", "bull")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(ride.over).toBe(true);
   });
 

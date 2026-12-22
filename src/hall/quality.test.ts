@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Governor, LOWEST_RUNG, pickTier, qualityFor } from "./quality";
+import { Governor, LOWEST_RUNG, pickTier, qualityFor, samplesFor } from "./quality";
 
 const feed = (g: Governor, ms: number, seconds: number) => {
   for (let t = 0; t < seconds * 1000; t += ms) g.frame(ms);
@@ -44,4 +44,12 @@ describe("governor", () => {
     feed(g, 40, 60);
     expect(g.rung).toBe(2);
   });
+});
+
+it("takes fewer samples where pixels are small", () => {
+  const high = qualityFor("high");
+  expect(samplesFor(high, 1)).toBe(4);
+  expect(samplesFor(high, 1.5)).toBe(2);
+  // Phones have none to begin with.
+  expect(samplesFor(qualityFor("phone"), 1.4)).toBe(0);
 });

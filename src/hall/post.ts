@@ -261,7 +261,12 @@ export class Post {
     ];
   }
 
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, samples: number): void {
+    if (this.main.samples !== samples) {
+      this.main.samples = samples;
+      // Gives the old buffers back. three.js makes new ones on the next use.
+      this.main.dispose();
+    }
     const half = (n: number, times: number) => Math.max(2, n >> times);
     this.main.setSize(width, height);
     this.downs.forEach((t, i) => t.setSize(half(width, i + 1), half(height, i + 1)));
