@@ -7,7 +7,15 @@ import { MAX_PARTS, MOTIONS } from "./forms/types";
 import type { Cut } from "./forms/worker";
 import { TOWER_GLSL } from "./tower";
 import type { Quality } from "./quality";
-import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES, WORKING } from "./shaders";
+import {
+  BEAD_FRAGMENT,
+  DOT_FRAGMENT,
+  HALL,
+  MAX_LINKS,
+  MAX_NODES,
+  RISING,
+  WORKING,
+} from "./shaders";
 import { Shells } from "./shells";
 import { HEIGHT, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
 import { seededRandom, type Random } from "./random";
@@ -17,6 +25,7 @@ const matterVertex = /* glsl */ `
 ${HALL}
 ${AIR_GLSL}
 ${WORKING}
+${RISING}
 attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute float aOwner;
@@ -114,7 +123,30 @@ void main() {
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
-  p = mix(p, ground, down * (1. - stands));
+  float wet = 0., shed = 1.;
+  if (uRise[k] >= 1.) {
+    p = mix(p, ground, down * (1. - stands));
+  } else {
+    // Back up: the dots slide together over the water, and the shape climbs out of it. What is
+    // still under water waits on the surface, so it looks pulled out like a wet cloth.
+    float r = uRise[k];
+    float together = smoothstep(0., .36, r - aSeed.x * .1);
+    float under = sunk(k, c.y, tall);
+    vec3 home = c + l;
+    home.y = max(home.y - under, .02 + aSeed.y * .05);
+    wet = smoothstep(.5, 0., home.y) * together;
+    // One dot in nine runs off again: from the lower edge back into the pool, faster and faster.
+    float run = (r - .42 - aSeed.y * .34) / .2;
+    if (aSeed.w > .89 && run > 0.) {
+      float fall = min(run, 1.);
+      home.y = mix(max(c.y - tall * .5 - under, .02), .02, fall * fall);
+      // Spent drops come back unseen, in their place on the shape.
+      shed = 1. - smoothstep(.85, 1., run) + smoothstep(1.2, 1.7, run);
+      if (run > 1.2) home = c + l - vec3(0., under, 0.);
+    }
+    p = mix(p, mix(ground, home, together), (1. - stands) * (1. - away));
+    down = 1. - together;
+  }
 
   float w = uT * .8;
   // Wires stay still and fine, or they would look like rope.
@@ -126,7 +158,7 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * uPx / -mv.z);
+  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * shed * uPx / -mv.z);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
@@ -151,6 +183,8 @@ void main() {
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
+  // The waterline catches the light.
+  col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
@@ -352,6 +386,7 @@ export class Architecture {
     def.nodes.forEach((n, i) => {
       this.uniforms.uC.value[i]!.copy(centre.get(n.id)!);
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
+      this.uniforms.uRise.value[i] = 1;
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
     });
     for (let i = 0; i < MAX_LINKS; i++) {

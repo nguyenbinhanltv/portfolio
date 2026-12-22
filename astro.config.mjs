@@ -1,4 +1,5 @@
-import { readdir, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
@@ -24,9 +25,19 @@ const sizeLimit = {
   },
 };
 
+/** Changes when any file of the hall does. It is part of their addresses, see src/hall/files.ts. */
+async function hallVersion() {
+  const folder = fileURLToPath(new URL("public/hall", import.meta.url));
+  const hash = createHash("sha256");
+  for (const file of (await readdir(folder)).sort())
+    hash.update(await readFile(join(folder, file)));
+  return hash.digest("hex").slice(0, 10);
+}
+
 export default defineConfig({
   site: url?.origin,
   base: url ? url.pathname.replace(/\/*$/, "/") : "/",
   build: { inlineStylesheets: "auto" },
   integrations: [sizeLimit],
+  vite: { define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) } },
 });

@@ -44,6 +44,8 @@ const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 }
 const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
 const CAMERA_STIFFNESS = 3.6;
+/** Seconds for a service to climb back out of the water. */
+const RISE = 1.7;
 /** Beside a request it keeps up more closely, or the request would leave the picture. */
 const RIDE_STIFFNESS = 5;
 /** Lean, in radians for each degree a second of turn. A fast scroll leans about one degree. */
@@ -53,6 +55,13 @@ const smooth = (t: number, from: number, to: number) => {
   const x = THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
   return x * x * (3 - 2 * x);
 };
+/** Where drops land under a shape that climbs out of the water, and when: metres, share of the way. */
+const DRIPPING = [
+  [0.3, 0.25, 0.68],
+  [-0.35, 0.1, 0.8],
+  [0.1, -0.3, 0.95],
+  [-0.15, 0.35, 1.2],
+] as const;
 /** Light on the node under the pointer, and on those it has nothing to do with. 1 is normal. */
 const TRACED = 2;
 const STRANGER = 0.3;
@@ -314,6 +323,17 @@ export class Hall {
     this.floor.water.drop(x + 0.4, z + 0.3, now + 0.7, 0.8);
   }
 
+  /** Starts the way up of a node, with the rings it leaves in the water. */
+  private surface(i: number): void {
+    this.uniforms.uRise.value[i] = 0;
+    const { x, z } = this.uniforms.uC.value[i]!;
+    const now = this.uniforms.uT.value;
+    const { water } = this.floor;
+    water.drop(x, z, now + RISE * 0.3, 1.1);
+    // Then what runs off it, here and there under the shape.
+    for (const [dx, dz, at] of DRIPPING) water.drop(x + dx, z + dz, now + RISE * at, 0.4);
+  }
+
   pause(): void {
     this.wanted = false;
     cancelAnimationFrame(this.request);
@@ -431,6 +451,11 @@ export class Hall {
       const overload = isOverloaded(s) ? Math.min(1, 0.4 + s.wait) : 0;
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
+      const rise = uniforms.uRise.value;
+      if (s.down > 0) rise[i] = 1;
+      // Back again. One that had hardly begun to fall just returns to its place.
+      else if (u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion) this.surface(i);
+      else rise[i] = Math.min(1, rise[i]! + dt / RISE);
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       u.z += (overload - u.z) * quick * 0.5;
       u.w += (s.instances - u.w) * quick * 0.5;

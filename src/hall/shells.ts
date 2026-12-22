@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
-import { HALL, MAX_NODES, WORKING } from "./shaders";
+import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import type { Uniforms } from "./uniforms";
 
@@ -54,10 +54,11 @@ const PARTS: Record<NodeKind, () => Part[]> = {
 
 const vertex = /* glsl */ `
 ${HALL}
+${RISING}
 attribute float aOwner, aLevel;
 attribute vec4 aPatch;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uMix, uForm, uAway, uLit[${MAX_NODES}];
+uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}];
 varying vec3 vP, vN;
 varying vec4 vPatch, vState;
 varying float vLevel, vShow;
@@ -66,6 +67,7 @@ void main() {
   vec4 s = uN[k];
   // Grows with the dots, so the shell stays just inside them.
   vP = uC[k] + position * (1. + .13 * max(s.w - 1., 0.));
+  vP.y -= sunk(k, uC[k].y, uTall[k]);
   vN = normal;
   vPatch = aPatch;
   // The number of instances is only needed above, so the light travels in its place.
@@ -92,7 +94,8 @@ vec3 overhead(vec3 p, vec3 r) {
   return uCool * sky * .30 + uGlow * uHolo * lit * 1.5;
 }
 void main() {
-  if (vShow < .01) discard;
+  // The mirror in the floor would show what is still under water.
+  if (vShow < .01 || vP.y < 0.) discard;
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
   float side = dot(n, v), front = step(0., side);
   n *= sign(side);
