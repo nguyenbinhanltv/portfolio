@@ -102,12 +102,13 @@ export class Storm {
     this.mesh.visible = false;
   }
 
-  /** Strikes here, if it rains hard enough and the last flash is long gone. */
-  strike({ x, y, z }: THREE.Vector3): void {
+  /** Strikes here, if it rains hard enough and the last flash is long gone. Says whether it did. */
+  strike({ x, y, z }: THREE.Vector3): boolean {
     const { uRain, uStrike, uT } = this.uniforms;
-    if (uRain.value < THUNDER || this.since < REST) return;
+    if (uRain.value < THUNDER || this.since < REST) return false;
     uStrike.value.set(x, y, z, (uT.value * 7.3) % 97);
     this.since = 0;
+    return true;
   }
 
   step(dt: number): void {

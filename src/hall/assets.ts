@@ -79,7 +79,7 @@ async function get(url: string, retry = true): Promise<Blob> {
 }
 
 /**
- * Unpacked, an image takes up to 16 MB. Once the GPU has its copy, only the file is kept, which is a
+ * Unpacked, an image takes up to 9 MB. Once the GPU has its copy, only the file is kept, which is a
  * hundredth of that.
  */
 async function unpack(texture: THREE.Texture, file: Blob): Promise<void> {

@@ -58,6 +58,8 @@ export function createUniforms() {
     /** 1 for a shape that somebody looks into, so its glass is open. */
     uOpen: { value: list(MAX_NODES, () => 0) },
     /** The lamps around the wall: brightness and heat. */
+    /** How many lamps have power, from the left. Racks and the ring follow it. */
+    uMains: { value: LAMPS },
     uLamps: { value: list(LAMPS, () => new THREE.Vector2(1, 0)) },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },

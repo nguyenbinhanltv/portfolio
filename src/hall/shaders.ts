@@ -8,7 +8,7 @@ export const MAX_LINKS = 10;
 const [COS, SIN] = [Math.cos(NODE_TURN).toFixed(4), Math.sin(NODE_TURN).toFixed(4)];
 
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash, uMains;
 uniform vec4 uStrike, uBlaze;
 uniform vec3 uBlazeTint;
 uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
@@ -40,6 +40,10 @@ const vec3 MOONWARD = vec3(9.3, 8.2, 8.6);
 vec3 amounts(vec3 stored) {
   stored = clamp(stored, 0., 1.);
   return stored * stored * stored * uLightScale;
+}
+// 1 where the mains or the emergency supply reach, 0 in a power cut. It comes back from the left.
+float mains(vec3 p) {
+  return smoothstep(0., 1., uMains - clamp(atan(p.x, -p.z) / .314159 + 6.5, 0., ${LAMPS - 1}.));
 }
 // All lamps were baked into one picture. The nearest one gives most of the light at a wall, so
 // dimming by direction looks like switching off single lamps. In the middle they all count alike.
