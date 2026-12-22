@@ -1,0 +1,196 @@
+import * as THREE from "three";
+import type { NodeKind, SystemDef } from "../content/types";
+import { HALL, MAX_NODES } from "./shaders";
+import { nodeScale, NODE_TURN, placeNode } from "./shapes";
+import type { Uniforms } from "./uniforms";
+
+/** A flat patch knows how far each point is from its border, so the shader can draw a crisp edge. */
+interface Part {
+  geometry: THREE.BufferGeometry;
+  /** Edge distance needs these: place on the patch, then half its size. */
+  patch(p: THREE.Vector3, n: THREE.Vector3): [number, number, number, number];
+  /** How full the shape is at this point when the level reaches it, 0 to 1. */
+  level(p: THREE.Vector3): number;
+  offset?: number;
+}
+
+const NO_EDGE = 9;
+
+function box(w: number, h: number, d: number, offset = 0): Part {
+  return {
+    geometry: new THREE.BoxGeometry(w, h, d),
+    patch: (p, n) =>
+      Math.abs(n.x) > 0.5
+        ? [p.z, p.y, d / 2, h / 2]
+        : Math.abs(n.y) > 0.5
+          ? [p.x, p.z, w / 2, d / 2]
+          : [p.x, p.y, w / 2, h / 2],
+    level: (p) => p.y / h + 0.5,
+    offset,
+  };
+}
+
+function cylinder(radius: number, length: number, lying = false): Part {
+  return {
+    geometry: new THREE.CylinderGeometry(radius, radius, length, 48),
+    patch: (p, n) =>
+      Math.abs(n.y) > 0.5
+        ? [Math.hypot(p.x, p.z), 0, radius, NO_EDGE]
+        : [0, p.y, NO_EDGE, length / 2],
+    // Lying down turns -x into up.
+    level: (p) => (lying ? -p.x / (2 * radius) : p.y / length) + 0.5,
+  };
+}
+
+/** Slightly smaller than the dots around them. External services have no shell: we cannot see in. */
+const PARTS: Record<NodeKind, () => Part[]> = {
+  service: () => [box(0.9, 0.9, 0.9)],
+  store: () => [cylinder(0.485, 0.9)],
+  queue: () => [cylinder(0.255, 1.5, true)],
+  client: () => [box(0.79, 1.04, 0.03)],
+  device: () => [-0.36, 0, 0.36].map((x) => box(0.25, 0.98, 0.26, x)),
+  external: () => [],
+};
+
+const vertex = /* glsl */ `
+${HALL}
+attribute float aOwner, aLevel;
+attribute vec4 aPatch;
+uniform vec3 uC[${MAX_NODES}];
+uniform float uMix, uForm;
+varying vec3 vP, vN;
+varying vec4 vPatch, vState;
+varying float vLevel, vShow;
+void main() {
+  int k = int(aOwner + .5);
+  vec4 s = uN[k];
+  // Grows with the dots, so the shell stays just inside them.
+  vP = uC[k] + position * (1. + .13 * max(s.w - 1., 0.));
+  vN = normal;
+  vPatch = aPatch;
+  vState = s;
+  vLevel = aLevel;
+  // Only around a finished shape: not while dots fly in, change system or fall.
+  vShow = smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y));
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+}`;
+
+const fragment = /* glsl */ `
+${HALL}
+varying vec3 vP, vN;
+varying vec4 vPatch, vState;
+varying float vLevel, vShow;
+
+// What a mirror at p sees overhead: the oculus and the two rings of the lamp rig.
+vec3 overhead(vec3 p, vec3 r) {
+  if (r.y < .02) return vec3(0.);
+  float sky = smoothstep(OCULUS_R, OCULUS_R - 1.5, length(p.xz + r.xz * (OCULUS.y - p.y) / r.y - OCULUS.xz));
+  float ring = length(p.xz + r.xz * (7.6 - p.y) / r.y);
+  float lit = smoothstep(.12, 0., abs(ring - 3.6) - .22) + smoothstep(.1, 0., abs(ring - 1.87) - .1);
+  return uCool * sky * .30 + uGlow * uHolo * lit * 1.5;
+}
+void main() {
+  if (vShow < .01) discard;
+  vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+  float side = dot(n, v), front = step(0., side);
+  n *= sign(side);
+  float fresnel = .05 + .95 * pow(1. - abs(side), 4.);
+
+  vec3 skin = mix(vec3(.62, .78, 1.), vec3(1., .55, .16), vState.z);
+  vec3 r = reflect(-v, n);
+  // Lamps stand along the wall, so level reflections run warm.
+  vec3 c = (overhead(vP, r) + uWarm * pow(1. - abs(r.y), 12.) * .12 + uCool * .03) * fresnel;
+
+  float inside = min(vPatch.z - abs(vPatch.x), vPatch.w - abs(vPatch.y));
+  float edge = 1. - smoothstep(0., max(fwidth(inside) * 1.5, .010), inside);
+  c += skin * edge * mix(.12, .75, front);
+
+  // The glass fills up with the share of capacity in use.
+  float full = clamp(vState.x, 0., 1.);
+  c += skin * (step(vLevel, full) * .11 + smoothstep(.018, 0., abs(vLevel - full)) * .35 * step(.01, full)) * mix(.4, 1., front);
+
+  // Smoked glass: it darkens what stands behind, so the shape reads as one body.
+  gl_FragColor = vec4(c, mix(.25, .5, front)) * vShow;
+}`;
+
+/** A smoked glass body inside every cloud of dots, with a level that shows how busy it is. */
+export class Shells {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+  constructor(uniforms: Uniforms) {
+    this.mesh = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: vertex,
+        fragmentShader: fragment,
+        transparent: true,
+        depthWrite: false,
+        // Far sides first, then near sides. The mirrored camera of the floor needs both as well.
+        side: THREE.DoubleSide,
+        forceSinglePass: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        // Alpha adds up instead, which tells the lens to keep the glass sharp.
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneFactor,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+  }
+
+  show(def: SystemDef, portrait: boolean): void {
+    const position: number[] = [];
+    const normal: number[] = [];
+    const patch: number[] = [];
+    const level: number[] = [];
+    const owner: number[] = [];
+    const p = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    const lying = new THREE.Vector3(0, 0, 1);
+
+    // Nodes far from the visitor first, so near glass is drawn over them.
+    const order = def.nodes
+      .map((node, k) => ({ node, k, z: placeNode(node, portrait).z }))
+      .sort((a, b) => a.z - b.z);
+    for (const { node, k } of order) {
+      for (const part of PARTS[node.kind]()) {
+        const flat = part.geometry.toNonIndexed();
+        const at = flat.getAttribute("position");
+        const facing = flat.getAttribute("normal");
+        for (let i = 0; i < at.count; i++) {
+          p.fromBufferAttribute(at, i);
+          n.fromBufferAttribute(facing, i);
+          patch.push(...part.patch(p, n));
+          level.push(part.level(p));
+          owner.push(k);
+          p.x += part.offset ?? 0;
+          if (node.kind === "queue") {
+            // Queues lie down, and fill like a tank.
+            p.applyAxisAngle(lying, -Math.PI / 2);
+            n.applyAxisAngle(lying, -Math.PI / 2);
+          }
+          p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(portrait));
+          n.applyAxisAngle(up, NODE_TURN);
+          position.push(p.x, p.y, p.z);
+          normal.push(n.x, n.y, n.z);
+        }
+        part.geometry.dispose();
+        flat.dispose();
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    const set = (name: string, values: number[], size: number) =>
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+    set("position", position, 3);
+    set("normal", normal, 3);
+    set("aPatch", patch, 4);
+    set("aLevel", level, 1);
+    set("aOwner", owner, 1);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = geometry;
+  }
+}

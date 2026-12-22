@@ -82,6 +82,18 @@ const SHAPES: Record<NodeKind, (r: Random) => [number, number, number]> = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** Every shape stands a little turned, so boxes show two sides. */
+export const NODE_TURN = 0.5;
+/** Heights before scaling. External services show no level, because we cannot see inside them. */
+export const HEIGHT: Record<NodeKind, number> = {
+  service: 0.92,
+  store: 0.92,
+  queue: 0.54,
+  client: 1.05,
+  device: 1,
+  external: 0,
+};
+export const nodeScale = (portrait: boolean) => (portrait ? 0.76 : 1.22);
 
 /** Fills `position` (xyz) and `owner` (node index), giving every node an equal share of points. */
 export function sampleSystem(
@@ -92,12 +104,12 @@ export function sampleSystem(
   owner: Float32Array,
 ): void {
   const centres = def.nodes.map((n) => placeNode(n, portrait));
-  const scale = portrait ? 0.76 : 1.22;
+  const scale = nodeScale(portrait);
   const p = new THREE.Vector3();
   for (let i = 0; i < owner.length; i++) {
     const k = i % def.nodes.length;
     p.set(...SHAPES[def.nodes[k]!.kind](random))
-      .applyAxisAngle(UP, 0.5)
+      .applyAxisAngle(UP, NODE_TURN)
       .multiplyScalar(scale)
       .add(centres[k]!);
     p.toArray(position, i * 3);
