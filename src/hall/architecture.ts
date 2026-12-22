@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
 import type { Quality } from "./quality";
-import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES } from "./shaders";
+import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES, WORKING } from "./shaders";
 import { Shells } from "./shells";
 import {
   HEIGHT,
@@ -18,6 +18,7 @@ import { ADDITIVE, list, type Uniforms } from "./uniforms";
 const matterVertex = /* glsl */ `
 ${HALL}
 ${AIR_GLSL}
+${WORKING}
 attribute vec3 aFrom;
 attribute float aOwner;
 attribute vec4 aSeed;
@@ -59,6 +60,8 @@ void main() {
 
   // Dots above the level of the glass are idle: smaller and dimmer.
   float tall = uTall[k], height = tall > 0. ? (position.y - c.y) / tall + .5 : 0.;
+  // The filled part has depth: bright at its surface, darker toward the bottom.
+  float depth = tall > 0. ? clamp(s.x - height, 0., 1.) : 0.;
   float idle = tall > 0. ? smoothstep(-.02, .03, height - s.x) * (1. - s.y) * e * f : .4;
 
   // Node down: the shape falls and lies on the floor.
@@ -87,12 +90,12 @@ void main() {
   // Fourth power keeps it on the edge. Weaker away from the moon, or the shapes go flat white.
   vec3 seen = normalize(cameraPosition - p);
   float rim = pow(1. - abs(dot(n, seen)), 4.) * (.12 + .88 * max(dot(n, vec3(-.35, .75, -.55)), 0.));
-  vec3 skin = mix(vec3(.62, .74, .95), vec3(1., .55, .16), s.z);
+  vec3 skin = mix(mix(vec3(.62, .74, .95), working(s.x), 1. - idle), vec3(1., .55, .16), s.z);
   skin = mix(skin, vec3(1., .13, .05), smoothstep(.1, .7, s.y));
   vec3 col = skin * (.045 + key * .85 + s.x * .10) + vec3(1., .62, .30) * lamps * .30 * (1. - s.y);
   col += mix(vec3(.55, .74, 1.), skin, s.y) * rim * .95;
 
-  col *= mix(1.3, .45, idle);
+  col *= mix(mix(1.5, .62, smoothstep(0., .7, depth)), .45, idle);
 
   // A few beads shine. More of them while the node is busy, all of them while it is being moved.
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
