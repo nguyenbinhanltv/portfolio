@@ -4,6 +4,7 @@ import {
   dip,
   dissolved,
   gathered,
+  lookBack,
   OPENING,
   poseFor,
   Rig,
@@ -163,4 +164,29 @@ it("fits the figure and the tower between the menu and the words on every phone"
       expect(pose.back).toBeLessThan(14);
     }
   }
+});
+
+describe("the look back at an outage", () => {
+  const pose = poseFor(
+    { from: "warranty", to: "warranty", blend: 0, textBeside: false },
+    { width: 1440, height: 860, layout: "wide" },
+  );
+
+  it("comes from the other side and stays inside the baked wall", () => {
+    for (const side of [-1, 1])
+      for (let seconds = 0; seconds < 40; seconds += 0.5) {
+        const { turn, height, back } = lookBack(pose, { x: 3 }, side, seconds, "wide");
+        expect(Math.sign(turn)).toBe(side);
+        // The pointer adds four degrees, and the wall ends at 35.
+        expect(Math.abs(turn)).toBeLessThanOrEqual(31);
+        expect(height).toBeGreaterThan(0.6);
+        expect(back).toBeLessThan(pose.back);
+      }
+  });
+
+  it("keeps the whole system in the picture on phones", () => {
+    const { back, pan } = lookBack(pose, { x: 3 }, 1, 2, "tall");
+    expect(back / pose.back).toBeGreaterThan(0.95);
+    expect(pan).toBe(pose.pan);
+  });
 });

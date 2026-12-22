@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { NodeKind } from "../content/types";
 import type { World } from "../sim/engine";
-import { nodeScale, type Layout } from "./shapes";
+import { NODE_TURN, nodeScale, type Layout } from "./shapes";
 import { stackHeight } from "./stack";
 import type { Uniforms } from "./uniforms";
 
@@ -43,6 +43,10 @@ const RESTLESS = 0.045;
 /** The brightness hardly changes: a whole hall that flickers can harm people. */
 const FLICKER = 0.07;
 
+/** Metres. A shape that is flatter throws no shadow. */
+const THIN = 0.05;
+const [COS, SIN] = [Math.cos(NODE_TURN), Math.sin(NODE_TURN)];
+
 /** One light in the middle of the trouble, and what stands around it to throw shadows. */
 export class Blaze {
   private power = 0;
@@ -76,19 +80,22 @@ export class Blaze {
 
   /** Where the shapes stand now. One that lies on the floor, or is left out, is in nobody's way. */
   private arrange({ def, nodes }: World, layout: Layout): void {
-    const { uBulk, uMid, uC, uN, uRise, uCable } = this.uniforms;
+    const { uBulk, uMid, uStand, uC, uN, uRise, uCable } = this.uniforms;
     const scale = nodeScale(layout);
-    uBulk.value.forEach((bulk, i) => {
-      const n = def.nodes[i];
-      if (!n) return void bulk.setScalar(0);
+    let k = 0;
+    def.nodes.forEach((n, i) => {
       const { y: down, w: instances } = uN.value[i]!;
       const up = nodes[n.id]!.down > 0 ? 1 - down : uRise.value[i]!;
       const there = scale * up * (1 - uCable.value[i]!);
       const stack = stackHeight(instances);
       const [along, tall, through] = BULK[n.kind];
-      bulk.set(along * there, tall * there * stack, through * there);
+      if (tall * there * stack < THIN) return;
+      uBulk.value[k]!.set(1 / (along * there), 1 / (tall * there * stack), 1 / (through * there));
+      const { x, y, z } = uC.value[i]!;
       // A stack grows upward from its foot.
-      uMid.value[i]!.copy(uC.value[i]!).y += tall * scale * (stack - 1);
+      const middle = y + tall * scale * (stack - 1);
+      uMid.value[k++]!.set(x * COS - z * SIN, middle, x * SIN + z * COS);
     });
+    uStand.value = k;
   }
 }

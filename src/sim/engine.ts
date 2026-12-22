@@ -196,6 +196,12 @@ export function toggleOutage(world: World, id: string): void {
   node.overrun = 0;
 }
 
+/** Works out again who waits for whom, after a queue was left out or put back. */
+export function recouple(world: World): void {
+  const without = world.def.nodes.map((n) => n.id).filter((id) => world.nodes[id]!.bypassed);
+  Object.assign(world, couple(world.def, new Set(without)));
+}
+
 /** Leaves a queue out, or puts it back empty. */
 export function toggleBypass(world: World, id: string): void {
   const queue = world.nodes[id];
@@ -203,8 +209,7 @@ export function toggleBypass(world: World, id: string): void {
   queue.bypassed = !queue.bypassed;
   queue.breaker = false;
   queue.queued = queue.open = queue.failing = queue.again = 0;
-  const without = world.def.nodes.map((n) => n.id).filter((id) => world.nodes[id]!.bypassed);
-  Object.assign(world, couple(world.def, new Set(without)));
+  recouple(world);
 }
 
 /**

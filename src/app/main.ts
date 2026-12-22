@@ -19,6 +19,8 @@ import {
   type Controls,
   type World,
 } from "../sim/engine";
+import { Replay } from "../sim/replay";
+import { LEAD, Tape, type Settings } from "../sim/tape";
 import { holding } from "./holding";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
@@ -39,6 +41,8 @@ const dock = byId("dock");
 const loadInput = byId<HTMLInputElement>("load");
 const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
+const replayButton = byId<HTMLButtonElement>("replay");
+const timeline = byId("timeline");
 
 const controls = {
   load: Number(loadInput.value),
@@ -63,6 +67,9 @@ let rode = false;
 let poured = false;
 /** The load that a visitor makes by holding a screen. */
 const pour = new Pour();
+/** Records what happens, and shows the last outage again. */
+let tape: Tape | undefined;
+let replay: Replay | undefined;
 /** Services that an address wants down, and the seconds until they fall. */
 let due: { slug: string; ids: string[]; seconds: number } | undefined;
 
@@ -71,6 +78,56 @@ function setLoad(load: number): void {
   loadInput.value = String(load);
   loadInput.style.setProperty("--fill", `${((load - 1) / 9) * 100}%`);
   byId("load-value").textContent = `${load}×`;
+}
+
+function setControls({ load, autoscale, limit }: Settings): void {
+  if (load !== controls.load) setLoad(load);
+  controls.autoscale = autoscaleInput.checked = autoscale;
+  controls.limit = limitInput.checked = limit;
+}
+
+/** Shows the last outage again. Whatever the visitor does next brings back the present. */
+function startReplay(): void {
+  const incident = tape?.incident;
+  if (!world || !hall || !incident) return;
+  pour.cancel();
+  trace(undefined);
+  const { falls, returns, seconds } = incident;
+  hall.recall(falls[0]!.id);
+  replay = new Replay(incident, world, { ...controls });
+  // The part of the line in which something was down is red.
+  const from = `${(LEAD / seconds) * 100}%`;
+  const to = `${((returns.at(-1) ?? seconds) / seconds) * 100}%`;
+  timeline.style.setProperty("--from", from);
+  timeline.style.setProperty("--to", to);
+  offerReplay();
+}
+
+/** Nothing of the outage stays behind: the world and the controls are as they were. */
+function endReplay(): void {
+  if (!replay) return;
+  setControls(replay.end());
+  replay = undefined;
+  if (hall?.recalled) hall.leave();
+  offerReplay();
+  readout();
+}
+
+/** The button is there once an outage is over. */
+function offerReplay(): void {
+  replayButton.hidden = !hall || !tape?.incident;
+  replayButton.textContent = replay ? "Live" : "Replay";
+  replayButton.ariaLabel = replay ? "Live: back to the present" : "Replay the last outage";
+  timeline.hidden = !replay;
+}
+
+function playBack(seconds: number): void {
+  if (!replay || !hall) return;
+  setControls(replay.step(seconds, (id) => hall!.drop(id)));
+  if (!reducedMotion) hall.tempo = replay.tempo;
+  const left = 1 - replay.at / replay.incident.seconds;
+  timeline.style.clipPath = `inset(0 ${(left * 100).toFixed(2)}% 0 0)`;
+  if (replay.over) endReplay();
 }
 
 function drop(id: string): void {
@@ -103,6 +160,8 @@ function reconnect(id: string): void {
  * it down.
  */
 function press(id: string | undefined): void {
+  // What was cannot be changed.
+  if (replay) return endReplay();
   if (!id) hall?.leave();
   else if (hall && isStart(id)) {
     hall.ride(id);
@@ -135,11 +194,10 @@ function record(): void {
 /** Sets a system up as a scene says. The outage comes after `seconds`, or at once. */
 function play(scene: Scene, seconds = 0): void {
   if (!world) return;
+  endReplay();
   const { slug, nodes } = world.def;
   pour.cancel();
-  setLoad(scene.load);
-  controls.autoscale = autoscaleInput.checked = scene.autoscale;
-  controls.limit = limitInput.checked = scene.limit;
+  setControls(scene);
   for (const { id, label } of nodes.filter((n) => n.kind === "queue")) {
     const breaker = scene.breaker.includes(nameOf(label));
     const bypassed = breaker || scene.bypass.includes(nameOf(label));
@@ -178,7 +236,7 @@ const time = (seconds: number) =>
 
 function trace(id: string | undefined): void {
   // Up close every shape is somewhere else.
-  if (id === traced || hall?.inside || hall?.pouring) return;
+  if (id === traced || hall?.inside || hall?.pouring || hall?.recalled) return;
   traced = id;
   near = id && world ? neighbours(world.def, id) : new Set();
   hall?.trace(id);
@@ -316,18 +374,29 @@ function readout(): void {
 
 function tick(seconds: number): void {
   if (!world) return;
-  fall(seconds);
-  // Scrolling, Escape and other shapes make the hall let go as well.
-  if (!hall?.pouring) pour.end();
-  const load = pour.step(seconds);
-  if (load !== undefined && load !== controls.load) setLoad(load);
-  advance(world, controls, seconds);
+  // Scrolling, Escape and turning the hall make it let go.
+  if (replay && !hall?.recalled) endReplay();
+  if (!replay) live(seconds);
+  else playBack(seconds);
   sinceReadout += seconds;
   if (sinceReadout > READOUT_SECONDS) {
     sinceReadout = 0;
     readout();
     if (hall) knob?.follow(hall.knob);
   }
+}
+
+function live(seconds: number): void {
+  if (!world) return;
+  fall(seconds);
+  // Scrolling, Escape and other shapes make the hall let go as well.
+  if (!hall?.pouring) pour.end();
+  const load = pour.step(seconds);
+  if (load !== undefined && load !== controls.load) setLoad(load);
+  advance(world, controls, seconds);
+  const before = tape?.incident;
+  tape?.record(seconds, controls);
+  if (tape?.incident !== before) offerReplay();
 }
 
 /** The hall follows the clock of the visitor. `?hour=18` shows it at another time. */
@@ -442,10 +511,13 @@ function follow(): void {
 
 function stand(slug: string): void {
   if (slug === world?.def.slug) return;
+  endReplay();
   trace(undefined);
   world = createWorld(findSystem(slug));
+  tape = new Tape(world);
   drawLabels(world.def);
   hall?.show(world);
+  offerReplay();
   readout();
 }
 
@@ -454,7 +526,12 @@ function setDark(dark: boolean): void {
   document.body.classList.toggle("dark", dark);
   if (!world) return;
   if (dark) shutDown(world);
-  else if (Object.values(world.nodes).every((s) => s.down === Infinity)) wake(world);
+  else if (Object.values(world.nodes).every((s) => s.down === Infinity)) {
+    wake(world);
+    // Nobody saw it fall.
+    tape = new Tape(world);
+  }
+  offerReplay();
   readout();
 }
 
@@ -557,24 +634,31 @@ async function openHall(): Promise<void> {
 }
 
 loadInput.addEventListener("input", () => {
+  const load = Number(loadInput.value);
+  endReplay();
   pour.cancel();
-  setLoad(Number(loadInput.value));
+  setLoad(load);
 });
 // Not on every step of a drag: browsers limit how often an address may change.
 loadInput.addEventListener("change", record);
 autoscaleInput.addEventListener("change", () => {
-  controls.autoscale = autoscaleInput.checked;
+  const { checked } = autoscaleInput;
+  endReplay();
+  controls.autoscale = autoscaleInput.checked = checked;
   record();
 });
 limitInput.addEventListener("change", () => {
-  controls.limit = limitInput.checked;
+  const { checked } = limitInput;
+  endReplay();
+  controls.limit = limitInput.checked = checked;
   record();
 });
+replayButton.addEventListener("click", () => (replay ? endReplay() : startReplay()));
 const wasHeld = holding(
   [labels, canvas],
   (e) => {
     const id = e instanceof KeyboardEvent ? traced : nodeOf(e);
-    if (!id) return undefined;
+    if (!id || replay) return undefined;
     return () => {
       if (hall && isStart(id)) {
         poured = true;

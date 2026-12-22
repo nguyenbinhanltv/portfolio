@@ -33,7 +33,7 @@ import { createRoom } from "./room";
 import { count, stackHeight } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
-import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
+import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
 import { Storm, STORMLIGHT } from "./storm";
 import { createUniforms } from "./uniforms";
@@ -150,6 +150,12 @@ export class Hall {
   inside: string | undefined;
   /** The screen that the visitor holds to send more and more requests, if any. */
   pouring: string | undefined;
+  /** The service whose outage is shown once more, if any. */
+  recalled: string | undefined;
+  /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
+  tempo = 1;
+  /** Seconds since that began, and the side the camera takes. */
+  private returning = { seconds: 0, side: 1 };
   /** How big that crowd is, 0 to 1. */
   private press = 0;
   private sinceDrop = 0;
@@ -375,7 +381,18 @@ export class Hall {
   }
 
   leave(): void {
-    this.riding = this.inside = this.pouring = undefined;
+    this.riding = this.inside = this.pouring = this.recalled = undefined;
+    this.tempo = 1;
+  }
+
+  /** Looks at the system from the other side, while the outage of this service plays again. */
+  recall(id: string): void {
+    this.leave();
+    this.trace(undefined);
+    this.recalled = id;
+    this.returning = { seconds: 0, side: this.rig.pose.turn + this.orbit.turn > 2 ? -1 : 1 };
+    // Every edge of the room lights up once as time turns around.
+    this.uniforms.uPulse.value = 0;
   }
 
   /** Lets a crowd of requests come in through this screen, until `leave`. */
@@ -478,16 +495,20 @@ export class Hall {
   }
 
   frame(elapsed: number): void {
-    const dt = THREE.MathUtils.clamp(elapsed, 0.001, 0.05);
+    const real = THREE.MathUtils.clamp(elapsed, 0.001, 0.05);
     const { uniforms, renderer, camera, quality } = this;
     this.frames++;
-    uniforms.uT.value += this.options.reducedMotion ? dt * 0.15 : dt;
     // The power-on follows real time, so a slow first second does not stretch it.
     this.intro += Math.min(elapsed, 0.6);
 
-    this.options.onFrame(dt);
+    this.options.onFrame(real);
+    // Rain, sparks and dust follow this clock wherever it goes, so they also fall upward. What has a
+    // memory, like the water, only knows forward: slower or faster.
+    const dt = THREE.MathUtils.clamp(real * Math.abs(this.tempo), 1e-4, 0.05);
+    const way = this.options.reducedMotion ? real * 0.15 : real * this.tempo;
+    uniforms.uT.value = Math.max(0, uniforms.uT.value + way);
     this.storm.step(dt);
-    this.powerOn(dt);
+    this.powerOn(real);
     this.follow(dt);
     this.readWorld(dt);
     this.knot.step(dt, this.world);
@@ -513,7 +534,8 @@ export class Hall {
       all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
-    this.moveCamera(dt);
+    // The camera is not part of what happened.
+    this.moveCamera(real);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
       const goal = this.intro > 4.6 ? rainAt(this.options.load()) : 0;
@@ -541,6 +563,7 @@ export class Hall {
       this.uniforms.uFlash.value > 0.03 ||
       this.riding !== undefined ||
       this.inside !== undefined ||
+      this.recalled !== undefined ||
       this.press > 0 ||
       this.travel > STEADY
     );
@@ -642,12 +665,14 @@ export class Hall {
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
       // Nobody clicked: the calls that had waited for it brought it down once more.
-      if (s.overrun > (this.overruns.get(n.id) ?? 0)) this.drop(n.id);
+      if (!this.recalled && s.overrun > (this.overruns.get(n.id) ?? 0)) this.drop(n.id);
       this.overruns.set(n.id, s.overrun);
       const rise = uniforms.uRise.value;
       if (s.down > 0) rise[i] = 1;
-      // Back again. One that had hardly begun to fall just returns to its place.
-      else if (u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion) this.surface(i);
+      // Back again. One that had hardly begun to fall just returns to its place. While time runs back,
+      // a fall undoes itself.
+      else if (this.tempo > 0 && u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion)
+        this.surface(i);
       else rise[i] = Math.min(1, rise[i]! + dt / RISE);
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       u.z += (overload - u.z) * quick * 0.5;
@@ -714,6 +739,10 @@ export class Hall {
       return rideAlong(this.gaze, this.layout);
     if (this.inside && !this.options.reducedMotion) return this.closeTo(this.inside);
     const pose = poseFor(this.view, this);
+    if (this.recalled && !this.options.reducedMotion) {
+      const { seconds, side } = this.returning;
+      return lookBack(pose, this.place(this.recalled), side, seconds, this.layout);
+    }
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
     this.world.def.nodes.forEach((n, i) => {
@@ -735,6 +764,7 @@ export class Hall {
 
   private moveCamera(dt: number): void {
     const { rig, target, mouse, camera, orbit } = this;
+    this.returning.seconds += dt;
     const goal = this.goal();
     orbit.step(dt, goal);
     if (this.options.reducedMotion) {
