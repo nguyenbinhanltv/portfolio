@@ -17,6 +17,7 @@ import {
 } from "../sim/engine";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
+import { turning } from "./turning";
 
 /** One unit of simulated work stands for ten jobs on screen. */
 const JOBS_PER_UNIT = 10;
@@ -354,14 +355,17 @@ async function openHall(): Promise<void> {
 
 loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
 autoscaleInput.addEventListener("change", () => (controls.autoscale = autoscaleInput.checked));
+const wasDrag = turning(canvas, () => hall?.orbit);
 for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {
-    const id = nodeOf(e);
+    const id = surface === canvas && wasDrag() ? undefined : nodeOf(e);
     if (id) drop(id);
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {
-  if (e.pointerType !== "touch") trace(nodeOf(e));
+  if (e.pointerType === "touch") return;
+  // The hand holds the hall now, not a shape.
+  trace(document.documentElement.matches(".turning") ? undefined : nodeOf(e));
 });
 document.documentElement.addEventListener("pointerleave", () => trace(undefined));
 labels.addEventListener("focusin", (e) => {

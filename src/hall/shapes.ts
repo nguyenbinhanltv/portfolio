@@ -78,9 +78,10 @@ const SHAPES: Record<NodeKind, (r: Random) => [number, number, number]> = {
   },
 };
 
-const UP = new THREE.Vector3(0, 1, 0);
 /** Every shape stands a little turned, so boxes show two sides. */
 export const NODE_TURN = 0.5;
+const TURN_COS = Math.cos(NODE_TURN);
+const TURN_SIN = Math.sin(NODE_TURN);
 /** Heights before scaling. External services show no level, because we cannot see inside them. */
 export const HEIGHT: Record<NodeKind, number> = {
   service: 0.92,
@@ -103,14 +104,15 @@ export function sampleSystem(
 ): void {
   const centres = def.nodes.map((n) => placeNode(n, layout));
   const scale = nodeScale(layout);
-  const p = new THREE.Vector3();
+  const shapes = def.nodes.map((n) => SHAPES[n.kind]);
+  // Plain numbers: this runs for every dot while the reader scrolls from one system to the next.
   for (let i = 0; i < owner.length; i++) {
-    const k = i % def.nodes.length;
-    p.set(...SHAPES[def.nodes[k]!.kind](random))
-      .applyAxisAngle(UP, NODE_TURN)
-      .multiplyScalar(scale)
-      .add(centres[k]!);
-    p.toArray(position, i * 3);
+    const k = i % shapes.length;
+    const [x, y, z] = shapes[k]!(random);
+    const c = centres[k]!;
+    position[i * 3] = c.x + (x * TURN_COS + z * TURN_SIN) * scale;
+    position[i * 3 + 1] = c.y + y * scale;
+    position[i * 3 + 2] = c.z + (z * TURN_COS - x * TURN_SIN) * scale;
     owner[i] = k;
   }
 }

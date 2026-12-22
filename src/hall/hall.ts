@@ -7,6 +7,7 @@ import { Floor } from "./floor";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import type { Cut, Order } from "./forms/worker";
+import { Orbit } from "./orbit";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { neighbours, pick, type Target } from "./pick";
@@ -82,8 +83,11 @@ export class Hall {
   hidden = 0;
 
   private readonly rig: Rig;
+  /** What the visitor adds to the shot by dragging. */
+  readonly orbit: Orbit;
   private readonly target = new THREE.Vector3();
   private readonly mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+  private readonly pointer = new THREE.Vector2();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private readonly scratch = new THREE.Vector3();
@@ -118,6 +122,7 @@ export class Hall {
     this.world = options.world;
     this.view = options.view;
     this.intro = reducedMotion ? 9 : 0;
+    this.orbit = new Orbit(reducedMotion);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -382,8 +387,9 @@ export class Hall {
   }
 
   private moveCamera(dt: number): void {
-    const { rig, target, mouse, camera } = this;
+    const { rig, target, mouse, camera, orbit } = this;
     const goal = this.goal();
+    orbit.step(dt, goal);
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
@@ -394,12 +400,12 @@ export class Hall {
 
     const { pose } = rig;
     const open = 1 - smooth(this.intro, 0.2, 4.2);
-    const angle = THREE.MathUtils.degToRad(pose.turn) - mouse.sx * 0.075;
+    const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const back = pose.back * (1 + open * 0.3);
     target.set(pose.pan, pose.look, 0);
     camera.position.set(
       Math.sin(angle) * back,
-      Math.max(0.6, pose.height + mouse.sy * 0.55 + open * 2.6),
+      Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6),
       Math.cos(angle) * back,
     );
     camera.fov = pose.fov + open * 8;
@@ -460,7 +466,8 @@ export class Hall {
   private point(e: PointerEvent): void {
     this.mouse.x = (e.clientX / this.width) * 2 - 1;
     this.mouse.y = 1 - (e.clientY / this.height) * 2;
-    this.raycaster.setFromCamera(new THREE.Vector2(this.mouse.x, this.mouse.y), this.camera);
+    this.pointer.set(this.mouse.x, this.mouse.y);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.raycaster.ray.intersectPlane(this.plane, this.scratch);
     if (hit) this.air.point(hit.x, hit.y);
   }
