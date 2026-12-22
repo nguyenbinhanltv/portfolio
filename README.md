@@ -12,6 +12,9 @@ pnpm dev       # http://localhost:4321
 pnpm test      # simulation, quality governor, particle shapes
 pnpm check     # types
 pnpm build     # static site in dist/
+pnpm lab:new   # start a Lab project
+pnpm lab:check # dead links, heavy pictures and drafts in the Lab
+pnpm pictures  # link previews, photographed in the hall
 ```
 
 `dist/` is plain static files, so any static host works. Set `SITE_URL` when building, for example `SITE_URL=https://example.com`, so links and canonical addresses match where the site lives.
@@ -64,7 +67,36 @@ Add an entry to `src/content/systems.ts`. `tag` is the one technical word beside
 
 `decisions` is empty for every project on purpose. The section appears on a project page once real decisions are written there.
 
+## Add a Lab project
+
+```bash
+pnpm lab:new my-tool          # or: pnpm lab:new my-game game
+```
+
+That writes a draft at `src/content/lab/my-tool/index.md`. Fill it in and set `published: true`. No code changes. `src/content/project.ts` holds the rules: words over the budget, a wrong field or a missing credit stop the build, and the message says which.
+
+How much it shows depends on how much you write:
+
+| You write                              | The visitor gets                                            |
+| -------------------------------------- | ----------------------------------------------------------- |
+| Title, summary, links                  | A line in the list that opens in place                      |
+| and `steps`                            | A page of its own, told step by step                        |
+| and `pictures`, `clip`, `proof`        | What it looks like when it runs, and results they can check |
+| and `featured: 1` to `3` (needs steps) | A place on the home page                                    |
+
+The dust gathers into the default shape of its `kind`. Name another one with `form`, and light its `parts` in a step. The names are in `src/hall/forms`. Pictures live beside `index.md`. Clips are 6 to 12 seconds, silent, under 2 MB, and live outside this repository.
+
+Before publishing:
+
+```bash
+pnpm build && pnpm lab:check
+```
+
+### Give it a shape of its own
+
+Add a file to `src/hall/forms` that fills two arrays with places and directions, using the solids and wires in `pieces.ts`, and list it in `registry.ts`. The tests check its size, its parts, and that it fits every phone. A form may bring one `knob`, which then stands on the project page. Take its picture with `pnpm pictures <form>`; the tests ask for it.
+
 ## Not done yet
 
-- It has not been tested on physical phones.
-- No share image yet.
+- AAA Studio has no pictures or clip of the real editor yet.
+- Pixel Kiln has no source link or proof yet.

@@ -151,10 +151,19 @@ const stopOf = (section: HTMLElement) =>
 const pictureOf = ({ dataset }: HTMLElement, stop: string) =>
   [stop, dataset.form, dataset.focus, dataset.parts].join();
 
+/** Without WebGL the hall is a photograph of what would stand in it. `pnpm pictures` takes them. */
+let stills = false;
+function still(name: string): void {
+  if (stills)
+    canvas.style.background = `url(${import.meta.env.BASE_URL}share/${name}.jpg) center / cover`;
+}
+
 /** Asks for the project form of a section. Sections without one leave the form as it is. */
 function gather(section: HTMLElement | undefined): void {
   const form = section?.dataset.form;
-  if (form) hall?.stage(form as FormName);
+  if (!form) return;
+  hall?.stage(form as FormName);
+  still(form);
 }
 /** The parts of the form that a step explains. */
 const partsOf = ({ dataset }: HTMLElement) => dataset.parts?.split(" ").filter(Boolean) ?? [];
@@ -227,7 +236,10 @@ function follow(): void {
   hall?.light(partsOf(section));
   showKnob();
   gather(section);
-  if (slug) stand(slug);
+  if (slug) {
+    stand(slug);
+    still("opening" in section.dataset ? "home" : slug);
+  }
   readout();
 }
 
@@ -328,6 +340,9 @@ async function openHall(): Promise<void> {
     // No WebGL: the text, the controls and the numbers still work.
     console.warn("The 3D hall could not start.", error);
     labels.hidden = true;
+    stills = true;
+    still("opening" in current.dataset ? "home" : world.def.slug);
+    gather(current);
     let last = performance.now();
     setInterval(() => {
       const now = performance.now();

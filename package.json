@@ -13,7 +13,10 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "lab:new": "node scripts/lab-new.mjs",
+    "lab:check": "node scripts/lab-check.mjs",
+    "pictures": "node scripts/pictures.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
