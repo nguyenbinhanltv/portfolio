@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { systems } from "../content/systems";
+import { OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
+
+const desktop: Frame = { width: 1920, height: 1080, portrait: false };
+const phone: Frame = { width: 390, height: 844, portrait: true };
+const at = (name: string): View => ({ from: name, to: name, blend: 0, textBeside: false });
+
+describe("shots", () => {
+  it("gives every system its own angle", () => {
+    const names = [OPENING, ...systems.map((s) => s.slug)];
+    const turns = names.map((n) => poseFor(at(n), desktop).turn);
+    expect(new Set(turns).size).toBe(names.length);
+  });
+
+  it("never turns past the baked part of the wall", () => {
+    for (const s of systems) {
+      expect(Math.abs(poseFor(at(s.slug), desktop).turn)).toBeLessThanOrEqual(35);
+    }
+  });
+
+  it("holds a shot at both ends of the way", () => {
+    expect([travel(0), travel(0.2), travel(0.5), travel(0.8), travel(1)]).toEqual([
+      0, 0, 0.5, 1, 1,
+    ]);
+  });
+
+  it("travels from one shot to the next", () => {
+    const [a, b] = systems.map((s) => s.slug) as [string, string];
+    for (const frame of [desktop, phone]) {
+      const half = poseFor({ from: a, to: b, blend: 0.5, textBeside: false }, frame);
+      const middle = (poseFor(at(a), frame).height + poseFor(at(b), frame).height) / 2;
+      expect(half.height).toBeCloseTo(middle);
+    }
+  });
+});
+
+describe("rig", () => {
+  const start = poseFor(at(OPENING), desktop);
+  const goal = poseFor(at("dashcam"), desktop);
+
+  const run = (fps: number, seconds: number) => {
+    const rig = new Rig(start);
+    const turns: number[] = [];
+    for (let i = 0; i < fps * seconds; i++) {
+      rig.follow(goal, 1 / fps, 4);
+      turns.push(rig.pose.turn);
+    }
+    return turns;
+  };
+
+  it("moves the same at 30 and 120 frames a second", () => {
+    expect(run(30, 0.5).at(-1)).toBeCloseTo(run(120, 0.5).at(-1)!, 6);
+  });
+
+  it("settles on the goal without swinging past it", () => {
+    const turns = run(60, 4);
+    expect(turns.at(-1)).toBeCloseTo(goal.turn, 3);
+    expect(Math.min(...turns)).toBeGreaterThanOrEqual(goal.turn);
+  });
+});

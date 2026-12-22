@@ -8,16 +8,8 @@ import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { createRoom } from "./room";
 import { placeNode } from "./shapes";
+import { poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
-
-export interface Shot {
-  /** The opening view steps back further on phones, to leave room for the controls. */
-  opening: boolean;
-  /** Project pages keep text on the left, so the system moves right to make room. */
-  textBeside: boolean;
-  /** Neighbouring sections get different angles, so scrolling moves the camera. */
-  index: number;
-}
 
 export interface Label {
   x: number;
@@ -30,7 +22,7 @@ export interface HallOptions {
   reducedMotion: boolean;
   assets: HallAssets;
   world: World;
-  shot: Shot;
+  view: View;
   /** Called once a frame before drawing. Advance the simulation here. */
   onFrame(seconds: number): void;
   onLabels(labels: Label[], visible: boolean): void;
@@ -38,10 +30,11 @@ export interface HallOptions {
 
 const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
 const LAMPS = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
-const LOOK = new THREE.Vector3(0, 3.5, 0);
-const UP = new THREE.Vector3(0, 1, 0);
-const SIDE_STEPS = [0, -0.9, 0.8, -0.6, 0.9];
 const PORTRAIT_BELOW = 0.85;
+/** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
+const CAMERA_STIFFNESS = 3.6;
+/** Lean, in radians for each degree a second of turn. A fast scroll leans about one degree. */
+const LEAN = 0.0007;
 
 const smooth = (t: number, from: number, to: number) => {
   const x = THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
@@ -68,15 +61,13 @@ export class Hall {
   private quality: Quality;
 
   private world: World;
-  private shot: Shot;
-  private width = 1;
-  private height = 1;
-  private portrait = false;
+  private view: View;
+  width = 1;
+  height = 1;
+  portrait = false;
 
-  private readonly eye = new THREE.Vector3(0, 3.4, 20);
-  private readonly eyeGoal = new THREE.Vector3();
-  private readonly lens = { fov: 46, shift: 0, lift: 0 };
-  private readonly lensGoal = { fov: 36, shift: 0, lift: 0 };
+  private readonly rig: Rig;
+  private readonly target = new THREE.Vector3();
   private readonly mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -92,7 +83,7 @@ export class Hall {
   constructor(private readonly options: HallOptions) {
     const { canvas, coarsePointer, reducedMotion } = options;
     this.world = options.world;
-    this.shot = options.shot;
+    this.view = options.view;
     this.intro = reducedMotion ? 9 : 0;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -127,6 +118,7 @@ export class Hall {
     );
 
     this.resize();
+    this.rig = new Rig(poseFor(this.view, this));
     this.architecture.show(this.world.def, this.portrait, false);
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener("pointermove", (e) => this.point(e), { passive: true });
@@ -155,8 +147,8 @@ export class Hall {
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
 
-  aim(shot: Shot): void {
-    this.shot = shot;
+  aim(view: View): void {
+    this.view = view;
   }
 
   /** Ripples in the wet floor where a node is about to land. */
@@ -248,49 +240,34 @@ export class Hall {
   }
 
   private moveCamera(dt: number): void {
-    const { shot, eye, eyeGoal, lens, lensGoal, mouse, camera, options } = this;
-    const aspect = this.width / this.height;
-    if (this.portrait) {
-      // The words stand at the bottom, so the system is lifted above them. The controls need a bit more room.
-      eyeGoal.set(0, 2.6, shot.opening ? 16.4 : 15.6);
-      Object.assign(lensGoal, { fov: 44, shift: 0, lift: shot.opening ? 0.12 : 0.13 });
+    const { rig, target, mouse, camera } = this;
+    const goal = poseFor(this.view, this);
+    if (this.options.reducedMotion) {
+      rig.jump(goal);
     } else {
-      // The hall is round, so walking sideways turns the whole room.
-      const side = shot.opening ? 0 : SIDE_STEPS[shot.index % SIDE_STEPS.length]! * 2.6;
-      const back = 12.6 + Math.max(0, 1.6 - aspect) * 5;
-      eyeGoal.set(side, 1.9 + (shot.index % 2) * 0.5, back);
-      if (shot.opening) Object.assign(lensGoal, { fov: 49, shift: 0, lift: 0.05 });
-      else if (shot.textBeside)
-        Object.assign(lensGoal, { fov: 48, shift: this.width > 1000 ? 0.15 : 0.13, lift: 0.03 });
-      // Nothing stands beside the system here, so it takes the middle and a longer lens.
-      else Object.assign(lensGoal, { fov: 45, shift: 0, lift: 0.05 });
-    }
-    const k = options.reducedMotion ? 1 : toward(dt, 2.2);
-    eye.lerp(eyeGoal, k);
-    lens.fov += (lensGoal.fov - lens.fov) * k;
-    lens.shift += (lensGoal.shift - lens.shift) * k;
-    lens.lift += (lensGoal.lift - lens.lift) * k;
-    if (!options.reducedMotion) {
+      rig.follow(goal, dt, CAMERA_STIFFNESS);
       mouse.sx += (mouse.x - mouse.sx) * toward(dt, 3);
       mouse.sy += (mouse.y - mouse.sy) * toward(dt, 3);
     }
 
+    const { pose } = rig;
     const open = 1 - smooth(this.intro, 0.2, 4.2);
-    camera.position
-      .copy(eye)
-      .sub(LOOK)
-      .applyAxisAngle(UP, -mouse.sx * 0.075);
-    camera.position.y += mouse.sy * 0.55 + open * 2.6;
-    camera.position.multiplyScalar(1 + open * 0.3).add(LOOK);
-    camera.position.y = Math.max(0.6, camera.position.y);
-    camera.fov = lens.fov + open * 8;
-    camera.lookAt(LOOK);
-    camera.rotateZ(-mouse.sx * 0.006);
+    const angle = THREE.MathUtils.degToRad(pose.turn) - mouse.sx * 0.075;
+    const back = pose.back * (1 + open * 0.3);
+    target.set(0, pose.look, 0);
+    camera.position.set(
+      Math.sin(angle) * back,
+      Math.max(0.6, pose.height + mouse.sy * 0.55 + open * 2.6),
+      Math.cos(angle) * back,
+    );
+    camera.fov = pose.fov + open * 8;
+    camera.lookAt(target);
+    camera.rotateZ(-mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02));
     camera.setViewOffset(
       this.width,
       this.height,
-      -lens.shift * this.width,
-      lens.lift * this.height,
+      -pose.shift * this.width,
+      pose.lift * this.height,
       this.width,
       this.height,
     );

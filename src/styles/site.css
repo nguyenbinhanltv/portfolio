@@ -289,6 +289,13 @@ main :is(a, button),
 .live[data-opening] {
   justify-content: flex-end;
 }
+.slide > div,
+.live[data-opening] > div {
+  opacity: var(--near, 1);
+}
+.slide > div:focus-within {
+  opacity: 1;
+}
 .slide h2 a {
   text-decoration: none;
   pointer-events: auto;
