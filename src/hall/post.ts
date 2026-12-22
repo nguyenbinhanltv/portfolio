@@ -136,6 +136,13 @@ void main() {
 const target = (options: THREE.RenderTargetOptions = {}) =>
   new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...options });
 
+/**
+ * For light without alpha: 4 bytes a pixel instead of 8. The blur of the bloom and the sixteen taps
+ * of the air hide its coarser steps. Some phones can only draw into the larger one.
+ */
+const lightTarget = (compact: boolean) =>
+  target(compact ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : {});
+
 const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmentShader: string) =>
   new THREE.ShaderMaterial({
     uniforms,
@@ -151,9 +158,9 @@ const REACH = 0.005;
 /** Light in the air, bloom, soft focus, then one lens pass: fringe, vignette, film curve, grain. */
 export class Post {
   readonly main: THREE.WebGLRenderTarget;
-  private readonly downs = list(LEVELS, () => target());
-  private readonly ups = list(LEVELS - 1, () => target());
-  private readonly airLight = target();
+  private readonly downs;
+  private readonly ups;
+  private readonly airLight;
   private readonly halved = target();
   private readonly blurred = target();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -183,7 +190,11 @@ export class Post {
   constructor(
     private readonly uniforms: Uniforms,
     quality: Quality,
+    compact: boolean,
   ) {
+    this.downs = list(LEVELS, () => lightTarget(compact));
+    this.ups = list(LEVELS - 1, () => lightTarget(compact));
+    this.airLight = lightTarget(compact);
     this.main = target({
       depthBuffer: true,
       samples: quality.msaa,
