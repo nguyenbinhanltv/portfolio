@@ -39,7 +39,8 @@ void main() {
   // Rough concrete reads a blurrier mip of the same picture.
   vec3 seen = textureLod(tReflection, gl_FragCoord.xy / uRes + n, rough * 7.).rgb;
   float fresnel = .04 + .96 * pow(1. - max(v.y, 0.), 5.);
-  float k = mix(.16, 1., wet) * (.22 + .78 * fresnel);
+  // Little comes back from straight below, so high shots keep a calm, dark basin under the words.
+  float k = mix(.16, 1., wet) * (.10 + .90 * fresnel);
   vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
   vec3 c = albedo * relit(bakedAt(vL), up, bumped) + seen * k;

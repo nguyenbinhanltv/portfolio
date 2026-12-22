@@ -131,7 +131,8 @@ export const DOT_FRAGMENT = /* glsl */ `
 varying vec4 vC;
 void main() {
   float a = smoothstep(.5, .12, length(gl_PointCoord - .5));
-  gl_FragColor = vec4(vC.rgb * vC.a * a, 1.);
+  // Surfaces leave alpha at 1. What these add on top tells the lens to keep them sharp.
+  gl_FragColor = vec4(vC.rgb, 1.) * vC.a * a;
 }`;
 
 /** Opaque and depth-tested, so near beads hide far ones and shapes read as solid. */
