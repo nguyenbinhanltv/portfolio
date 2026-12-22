@@ -1,0 +1,19 @@
+---
+interface Props {
+  /** The text stays closed until it is asked for. Search engines still read it. */
+  items: [name: string, tag: string, text: string][];
+}
+const { items } = Astro.props;
+---
+
+<div class="drawers">
+  {items.map(([name, tag, text]) => (
+    <details>
+      <summary>
+        <h3>{name}</h3>
+        <span>{tag}</span>
+      </summary>
+      <p>{text}</p>
+    </details>
+  ))}
+</div>

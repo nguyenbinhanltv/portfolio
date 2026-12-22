@@ -57,9 +57,14 @@ void main() {
   vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
   float key = max(n.y, 0.) * 1.05 + pow(max(dot(n, vec3(-.62, .40, .67)), 0.), 2.) * .60;
   float lamps = max(dot(n, vec3(.62, -.62, .48)), 0.);
+  // Moonlight from behind catches the turning edge, which draws the outline of each shape.
+  // Fourth power keeps it on the edge. Weaker away from the moon, or the shapes go flat white.
+  vec3 seen = normalize(cameraPosition - p);
+  float rim = pow(1. - abs(dot(n, seen)), 4.) * (.12 + .88 * max(dot(n, vec3(-.35, .75, -.55)), 0.));
   vec3 skin = mix(vec3(.62, .74, .95), vec3(1., .55, .16), s.z);
   skin = mix(skin, vec3(1., .13, .05), smoothstep(.1, .7, s.y));
   vec3 col = skin * (.045 + key * .85 + s.x * .10) + vec3(1., .62, .30) * lamps * .30 * (1. - s.y);
+  col += mix(vec3(.55, .74, 1.), skin, s.y) * rim * .95;
 
   // A few beads shine. More of them while the node is busy, all of them while it is being moved.
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));

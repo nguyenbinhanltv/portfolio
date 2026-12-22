@@ -192,15 +192,14 @@ nav a:hover {
 #dock {
   position: fixed;
   right: var(--edge);
-  bottom: 18px;
+  bottom: 10px;
   left: var(--edge);
   z-index: 4;
   display: flex;
   align-items: center;
   gap: 14px 30px;
-  padding: 10px 20px;
-  border: 1px solid var(--line);
-  background: #06080ab0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
 }
 #dock label {
   display: flex;
@@ -281,14 +280,26 @@ main :is(a, button),
 .live > div {
   max-width: 460px;
 }
+.tag {
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.slide,
+.live[data-opening] {
+  justify-content: flex-end;
+}
+.slide h2 a {
+  text-decoration: none;
+  pointer-events: auto;
+}
+.slide h2 a:hover {
+  text-decoration: underline;
+}
 .lead {
   margin-top: 20px;
   font-size: 18px;
   color: var(--soft);
-}
-.hint {
-  margin-top: 20px;
-  color: var(--dim);
 }
 .facts {
   display: grid;
@@ -355,6 +366,40 @@ main :is(a, button),
 .rows p {
   max-width: 62ch;
 }
+.drawers {
+  margin-top: 40px;
+}
+.drawers details {
+  border-top: 1px solid var(--line);
+}
+.drawers summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.drawers summary::-webkit-details-marker {
+  display: none;
+}
+.drawers summary:hover h3 {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.drawers h3 {
+  margin: 0;
+}
+.drawers span {
+  color: var(--dim);
+}
+.drawers p {
+  max-width: 62ch;
+  padding-bottom: 24px;
+  color: var(--soft);
+}
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -374,67 +419,26 @@ footer {
 }
 
 @media (min-width: 861px) {
-  /* Keeps text readable over the racks. */
-  main::before {
+  /* Project pages keep text beside the system. The home page leaves the hall alone. */
+  main:has(.work)::before {
     content: "";
     position: fixed;
     inset: 0 auto 0 0;
     z-index: -1;
     width: 52vw;
     background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
-    transition: opacity 0.6s;
-  }
-  .opening main::before {
-    opacity: 0;
-  }
-  main::after {
-    content: "";
-    position: fixed;
-    inset: auto 0 0;
-    z-index: -1;
-    height: 40vh;
-    background: linear-gradient(0deg, #06080ac8, #06080a78 55%, #06080a00);
-    transition: opacity 0.6s;
-    opacity: 0;
-  }
-  .opening main::after {
-    opacity: 1;
-  }
-  /* The opening leaves the middle of the screen to the hall. The words stand on its dark floor. */
-  .live[data-opening] {
-    justify-content: flex-end;
-  }
-  .live[data-opening] > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: end;
-    gap: 0 max(5vw, 32px);
-    max-width: none;
-  }
-  .live[data-opening] h1 {
-    grid-row: span 2;
-    max-width: 17em;
-    font-size: clamp(30px, 3vw, 46px);
-  }
-  .live[data-opening] .lead {
-    margin: 0;
-    font-size: 16px;
-  }
-  .live[data-opening] .hint {
-    margin-top: 8px;
-    font-size: 16px;
   }
 }
+/* A little shade under the words and the controls. */
+main::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 30vh;
+  background: linear-gradient(0deg, #06080ac0, #06080a00);
+}
 @media (max-width: 860px) {
-  /* The headline runs over the lit ring, so it gets its own shade. */
-  .live[data-opening]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: 64svh;
-    background: linear-gradient(#06080af2 58%, #06080a00);
-  }
   nav {
     gap: 16px;
   }
@@ -442,16 +446,10 @@ footer {
     display: none !important;
   }
   .live {
-    justify-content: flex-start;
-    min-height: 118svh;
-    padding: 84px 16px 120px;
+    padding: 84px 16px 132px;
   }
-  .live:not(.work) .lead {
-    margin-top: 12px;
-    font-size: 16px;
-  }
-  .hint {
-    display: none;
+  .slide {
+    padding-bottom: 32px;
   }
   /* The system gets the top of the screen, then the text slides over it. */
   .work {
@@ -473,8 +471,7 @@ footer {
   #dock {
     flex-wrap: wrap;
     gap: 0 18px;
-    bottom: 10px;
-    padding: 6px 14px;
+    bottom: 6px;
   }
   body:not(.opening) #dock {
     visibility: hidden;

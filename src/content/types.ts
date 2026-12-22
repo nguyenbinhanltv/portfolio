@@ -39,6 +39,8 @@ export interface Decision {
 export interface SystemDef {
   slug: string;
   title: string;
+  /** The one technical word shown next to the title on the home page. */
+  tag: string;
   summary: string;
   facts: [term: string, detail: string][];
   /** What the system is made of. Facts only, taken from the public CV. */

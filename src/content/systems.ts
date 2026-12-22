@@ -13,6 +13,7 @@ const node = (
 const warranty: SystemDef = {
   slug: "warranty",
   title: "Used-car warranty platform",
+  tag: "BullMQ",
   summary:
     "Contracts, repair claims and settlements for about 1,500 dealerships of a major Japanese automaker, with an approval step at every stage.",
   facts: [
@@ -61,6 +62,7 @@ const warranty: SystemDef = {
 const dashcam: SystemDef = {
   slug: "dashcam",
   title: "Dashcam booking and dispatch",
+  tag: "Kubernetes",
   summary:
     "Drivers book an installation, partner shops confirm it, technicians get sent out. Over 100,000 users and 1,500+ partner stores across Japan.",
   facts: [
@@ -113,6 +115,7 @@ const dashcam: SystemDef = {
 const pinbus: SystemDef = {
   slug: "pinbus",
   title: "Power bank rental network",
+  tag: "MQTT",
   summary:
     "Scan a code, pay, and a cabinet across town releases a battery. Hardware on 4G, money through five or more payment gateways.",
   facts: [
@@ -162,6 +165,7 @@ const pinbus: SystemDef = {
 const vitachain: SystemDef = {
   slug: "vitachain",
   title: "VitaChain health platform",
+  tag: "Multichain",
   summary:
     "A wellness app whose rewards live on three blockchains, with a conventional backend carrying the everyday traffic.",
   facts: [
