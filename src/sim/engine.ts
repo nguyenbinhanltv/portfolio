@@ -221,6 +221,20 @@ export function toggleOutage(world: World, id: string): void {
   if (falls && node.standby > 0) node.standby = -1;
 }
 
+/** Seconds of repair that a helping hand adds to every second. */
+const HASTE = 3;
+
+/** Whether a hand can help with the repair. What is down for good cannot be repaired. */
+export const canMend = ({ down, standby }: Pick<NodeState, "down" | "standby">): boolean =>
+  down > 0 && standby <= 0 && Number.isFinite(down);
+
+/** Brings a node back sooner, for as long as somebody helps. */
+export function hasten(world: World, id: string, seconds: number): void {
+  const node = world.nodes[id];
+  // The end comes with the next step, as always.
+  if (node && canMend(node)) node.down = Math.max(STEP / 2, node.down - seconds * HASTE);
+}
+
 /** Seconds that the outage of a node lasts from start to end. */
 export const outageOf = ({ overrun }: Pick<NodeState, "overrun">): number =>
   overrun > 0 ? OVERRUN_SECONDS : OUTAGE_SECONDS;

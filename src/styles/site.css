@@ -216,6 +216,13 @@ nav [aria-current] {
 #labels button {
   transition: opacity 0.4s;
 }
+/* They move in every frame, so each is painted once and then only moved. Where pixels are large, text
+   between two of them would turn soft. */
+@media (min-resolution: 1.5dppx) {
+  #labels button {
+    will-change: transform;
+  }
+}
 #labels .far {
   opacity: 0.35;
 }
