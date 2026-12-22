@@ -94,6 +94,7 @@ export class Hall {
     type: "module",
   });
   private lit: readonly string[] = [];
+  private held: number | undefined;
   private readonly relay = new Relay(
     (name) => this.worker.postMessage({ name, count: this.quality.particles } satisfies Order),
     (slot, cut) => {
@@ -226,6 +227,16 @@ export class Hall {
     this.lit = parts;
   }
 
+  /** Turns the knob of the form in view to a stop. Without one, the form goes its own way. */
+  turn(stop: number | undefined): void {
+    this.held = stop;
+  }
+
+  /** Where that knob stands, 0 to 1. */
+  get knob(): number {
+    return this.uniforms.uKnob.value.getComponent(Math.round(this.relay.swap));
+  }
+
   aim(view: View): void {
     this.view = view;
   }
@@ -278,6 +289,7 @@ export class Hall {
     uShown.value += (shown - uShown.value) * ease;
     this.relay.step(dt, this.options.reducedMotion || uShown.value * uAway.value < 0.02);
     uniforms.uSwap.value = this.relay.swap;
+    this.architecture.turn(this.options.reducedMotion ? dt * 0.15 : dt, this.held);
     const names = this.relay.shown?.info.parts ?? [];
     uniforms.uParts.value.forEach((now, i, all) => {
       const goal = !this.lit.length ? 1 : this.lit.includes(names[i]!) ? 1.3 : 0;

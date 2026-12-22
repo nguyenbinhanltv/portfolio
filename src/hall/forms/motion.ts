@@ -16,10 +16,10 @@ void swing(inout vec3 p, inout vec3 n, vec3 joint, float angle) {
   p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s) + joint;
   n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
 }
-void walk(inout vec3 p, inout vec3 n, float bone, float time) {
+void walk(inout vec3 p, inout vec3 n, float bone, float at) {
   float side = p.x < 0. ? -1. : 1.;
   // Left and right are half a stride apart, arms swing against the legs.
-  float at = time * 2.1 + (side > 0. ? 0. : 3.14159);
+  at += side > 0. ? 0. : 3.14159;
   float hip = .44 * sin(at), lift = max(cos(at), 0.);
   if (bone > 2.5 && bone < 4.5) swing(p, n, vec3(0., ${metres(0.5)}, 0.), -.12 - .95 * lift * lift);
   if (bone > .5 && bone < 4.5) swing(p, n, vec3(0., ${metres(0.92)}, 0.), hip + .04);
@@ -27,13 +27,39 @@ void walk(inout vec3 p, inout vec3 n, float bone, float time) {
   if (bone > 4.5) swing(p, n, vec3(0., ${metres(1.41)}, 0.), -.40 * sin(at));
   // Highest as the legs pass each other.
   p.y += .12 + ${metres(0.018)} * cos(2. * at);
-  // Slowly turning, like a model on a stand.
-  yaw(p, n, .7 + time * .16);
+}`;
+
+/** How many frames stand behind the walker, how far apart in metres, and how far apart in the step. */
+const TRAIL = { copies: 5, apart: 0.62, step: 0.7 };
+
+/** Merges `size` by `size` pixels of the picture into one, then lets the loose ones find their place. */
+const PIXEL_GLSL = /* glsl */ `
+vec3 pixelled(vec3 p, float part, float bone, float size) {
+  float edge = ${PIXEL} * size;
+  vec2 q = vec2(p.x, p.y - ${PIXEL_FOOT});
+  if (part < .5) {
+    // Of the grid, only the lines between the bigger pixels are left.
+    vec2 line = floor((q + .02) / ${PIXEL}) * ${PIXEL}, kept = floor((q + .02) / edge) * edge;
+    if (bone < 1.5) p.x += kept.x - line.x;
+    else p.y += kept.y - line.y;
+    return p;
+  }
+  vec2 cell = floor(q / edge);
+  p.xy = (cell + .5) * edge + (q - (floor(q / ${PIXEL}) + .5) * ${PIXEL}) * size + vec2(0., ${PIXEL_FOOT});
+  p.z *= sqrt(size);
+  // The picture fills in from the right. The front moves back and forth, so it is never idle.
+  float h = h1(cell + 3.5), g = h1(cell.yx + 9.5);
+  float late = (8. - cell.x * size) / 16. * .75 + h * .35;
+  float loose = smoothstep(0., .25, late - .84 - .34 * sin(uT * .32));
+  return p + loose * vec3(-.3 - 1.1 * h, (g - .5 * smoothstep(0., 1.6, cell.y * edge)) * 1.9 + .12 * sin(uT * .9 + h * 20.), (h - .5) * 2.);
 }`;
 
 const is = (motion: (typeof MOTIONS)[number]) => `abs(motion - ${MOTIONS.indexOf(motion)}.) < .5`;
 
-/** Moves one dot of a form. Needs `uT` and `h1`. */
+/**
+ * Moves one dot of a form. `knob` is what the visitor turned, `pick` a random number of the dot, and
+ * `faint` how much of its light is left. Needs `uT` and `h1`.
+ */
 export const FORM_GLSL = /* glsl */ `
 void yaw(inout vec3 p, inout vec3 n, float angle) {
   float s = sin(angle), c = cos(angle);
@@ -41,26 +67,35 @@ void yaw(inout vec3 p, inout vec3 n, float angle) {
   n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
 }
 ${WALK_GLSL}
-vec3 posed(vec3 p, vec4 facing, float motion, out vec3 n, out float part) {
+${PIXEL_GLSL}
+vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n, out float part, out float faint) {
   part = floor((facing.w + .5) / ${BONES_PER_PART}.);
   float bone = facing.w - part * ${BONES_PER_PART}.;
   n = facing.xyz / 127.;
+  faint = 1.;
   if (${is("turn")}) {
     // Bone 2 is a table that turns the other way, more slowly.
     yaw(p, n, bone > 1.5 ? uT * -.05 : .5 + uT * .16);
   } else if (${is("sway")}) {
     yaw(p, n, .42 + .2 * sin(uT * .35));
   } else if (${is("walk")}) {
-    walk(p, n, bone, uT);
-  } else if (${is("assemble")}) {
-    if (part > .5) {
-      // The picture fills in from the right. The front moves back and forth, so it is never idle.
-      vec2 cell = floor(vec2(p.x, p.y - ${PIXEL_FOOT}) / ${PIXEL});
-      float h = h1(cell + 3.5), g = h1(cell.yx + 9.5);
-      float late = (8. - cell.x) / 16. * .75 + h * .35;
-      float loose = smoothstep(0., .25, late - .84 - .34 * sin(uT * .32));
-      p += loose * vec3(-.3 - 1.1 * h, (g - .5) * 1.9 + .12 * sin(uT * .9 + h * 20.), (h - .5) * 2.);
+    if (part > 2.5) {
+      yaw(p, n, uT * -.06);
+    } else {
+      float copy = part > 1.5 ? 1. + floor(pick * ${TRAIL.copies}. * .9999) : 0.;
+      walk(p, n, bone, knob * 6.28319 - copy * ${TRAIL.step});
+      p.z += 1. - copy * ${TRAIL.apart};
+      if (copy > .5) faint = .8 * pow(.68, copy - 1.);
+      // Walking to the left and toward the visitor, so the frames behind stay apart.
+      yaw(p, n, -1. + .2 * sin(uT * .22));
+      // Bones show through the skin: a little nearer on the same line of sight.
+      if (dot(n, n) < .01) p += (cameraPosition - p) * .04;
     }
+  } else if (${is("assemble")}) {
+    // 4, 8 or 16 pixels to a side. On the way from one to the next, dots glide between the two.
+    float fine = knob * 2., from = min(floor(fine), 1.);
+    vec3 a = pixelled(p, part, bone, exp2(2. - from)), b = pixelled(p, part, bone, exp2(1. - from));
+    p = mix(a, b, fine - from);
     yaw(p, n, .24 + .12 * sin(uT * .3));
   } else {
     // Blocks bob one after another up the path. What stands on top floats on its own.

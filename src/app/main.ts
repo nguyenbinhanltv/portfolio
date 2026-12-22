@@ -15,6 +15,7 @@ import {
   type Controls,
   type World,
 } from "../sim/engine";
+import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 
 /** One unit of simulated work stands for ten jobs on screen. */
@@ -36,6 +37,7 @@ let hall: Hall | undefined;
 let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
 let lists: ProjectList[] = [];
+let knob: KnobBar | undefined;
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
 let focus: string[] = [];
@@ -135,6 +137,7 @@ function tick(seconds: number): void {
   if (sinceReadout > READOUT_SECONDS) {
     sinceReadout = 0;
     readout();
+    if (hall) knob?.follow(hall.knob);
   }
 }
 
@@ -155,6 +158,10 @@ function gather(section: HTMLElement | undefined): void {
 }
 /** The parts of the form that a step explains. */
 const partsOf = ({ dataset }: HTMLElement) => dataset.parts?.split(" ").filter(Boolean) ?? [];
+
+/** The knob belongs to one form, and has nothing to turn without a hall. */
+const showKnob = () =>
+  knob?.show(!!hall && current?.dataset.form === knob.form && !current.matches(".inside"));
 
 /** On arrival: the form in view, or else the first one further down, so that it is ready in time. */
 const gatherFirst = () =>
@@ -218,6 +225,7 @@ function follow(): void {
   document.body.classList.toggle("inside", section.matches(".inside"));
   hall?.focusOn(focus);
   hall?.light(partsOf(section));
+  showKnob();
   gather(section);
   if (slug) stand(slug);
   readout();
@@ -271,6 +279,9 @@ function mount(): void {
   lists = sections
     .filter((s) => s.querySelector(".rows"))
     .map((s) => new ProjectList(s, stage, reducedMotion, gather));
+  const bar = document.getElementById("knob");
+  hall?.turn(undefined);
+  knob = bar ? new KnobBar(bar, (stop) => hall?.turn(stop)) : undefined;
   // A reload can land below the work, where no section names a system. The last one passed stands.
   const passed = sections.filter(
     (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,
@@ -310,6 +321,7 @@ async function openHall(): Promise<void> {
     });
     hall.focusOn(focus);
     hall.light(partsOf(current));
+    showKnob();
     gatherFirst();
     if (import.meta.env.DEV) Object.assign(window, { hall });
   } catch (error) {

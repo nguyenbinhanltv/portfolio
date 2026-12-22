@@ -1,8 +1,12 @@
 import type { Random } from "../random";
 import { STATUE } from "./motion";
-import type { Form } from "./types";
+import { dial, fill, lamp, ring, rod, type Piece } from "./pieces";
+import { BONES_PER_PART, type Form } from "./types";
 
-/** A walking person made of tapered tubes. Rest pose, 1.8 m tall, facing +z. */
+/**
+ * A walking person on a turntable, with the frames before this one fading out behind. For AAA Studio.
+ * The body is made of tapered tubes. Rest pose, 1.8 m tall, facing +z.
+ */
 type Point = [x: number, y: number, z: number];
 interface Limb {
   bone: number;
@@ -96,7 +100,7 @@ function buried(x: number, y: number, z: number, own: number): boolean {
   return false;
 }
 
-function sample(random: Random, rest: Float32Array, facing: Int8Array): void {
+function skin(random: Random, rest: Float32Array, facing: Int8Array, part: number): void {
   const areas = LIMBS.map(area);
   const total = areas.reduce((sum, v) => sum + v, 0);
   const p = [0, 0, 0];
@@ -128,14 +132,93 @@ function sample(random: Random, rest: Float32Array, facing: Int8Array): void {
       rest[i * 3 + k] = p[k]! * STATUE;
       facing[i * 4 + k] = Math.round((n[k]! / size) * 127);
     }
-    facing[i * 4 + 3] = bone;
+    facing[i * 4 + 3] = bone + part * BONES_PER_PART;
     i++;
   }
 }
 
+const PARTS = ["body", "bones", "trail", "table"] as const;
+const [BODY, SKELETON, TRAIL, TABLE] = [0, 1, 2, 3];
+
+/** The lines an animator sees: bones from joint to joint, and a round mark on every joint. */
+function skeleton(part: number): Piece[] {
+  const at = ([x, y, z]: Point): Point => [x * STATUE, y * STATUE, z * STATUE];
+  const line = (bone: number, from: Point, to: Point) => rod(at(from), at(to), part, bone, 1.5);
+  const joint = (bone: number, p: Point, size = 0.021) =>
+    lamp(at(p), size * STATUE, part, bone, 1.6);
+  const { trunk, thigh, shin, arm, forearm } = BONES;
+  return [
+    line(trunk, [0, 0.94, 0], [0, 1.66, 0]),
+    line(trunk, [-0.19, 1.4, 0], [0.19, 1.4, 0]),
+    line(trunk, [-0.095, 0.92, 0], [0.095, 0.92, 0]),
+    joint(trunk, [0, 0.94, 0]),
+    joint(trunk, [0, 1.17, 0], 0.016),
+    joint(trunk, [0, 1.4, 0]),
+    joint(trunk, [0, 1.66, 0]),
+    ...[1, -1].flatMap((side, i) => {
+      const [hip, knee, ankle, toe]: Point[] = [
+        [side * 0.095, 0.92, 0],
+        [side * 0.098, 0.5, 0],
+        [side * 0.098, 0.08, 0],
+        [side * 0.106, 0.035, 0.15],
+      ];
+      const [shoulder, elbow, wrist]: Point[] = [
+        [side * 0.19, 1.4, 0],
+        [side * 0.225, 1.13, 0],
+        [side * 0.235, 0.82, 0.018],
+      ];
+      return [
+        line(thigh + i, hip!, knee!),
+        line(shin + i, knee!, ankle!),
+        line(shin + i, ankle!, toe!),
+        line(arm + i, shoulder!, elbow!),
+        line(forearm + i, elbow!, wrist!),
+        joint(thigh + i, hip!),
+        joint(shin + i, knee!),
+        joint(shin + i, ankle!, 0.016),
+        joint(arm + i, shoulder!),
+        joint(forearm + i, elbow!),
+        joint(forearm + i, wrist!, 0.016),
+      ];
+    }),
+  ];
+}
+
+const FLAT: [Point, Point] = [
+  [1, 0, 0],
+  [0, 0, 1],
+];
+const table: Piece[] = [
+  ring([0, 0.05, 0], 2.2, ...FLAT, TABLE, 0, 1.8),
+  ring([0, 0.05, 0], 2.08, ...FLAT, TABLE),
+  ring([0, 0.05, 0], 1.7, ...FLAT, TABLE, 0, 0.6),
+  ...dial(0.05, 2.08, 96, TABLE),
+];
+
+/** Shares of the dots, in the order they are laid out. The trail is five people, so it gets many. */
+const SHARES: [number, (random: Random, rest: Float32Array, facing: Int8Array) => void][] = [
+  [0.45, (...to) => skin(...to, BODY)],
+  [0.09, (...to) => fill(skeleton(SKELETON), ...to)],
+  [0.13, (...to) => skin(...to, TRAIL)],
+  [0.22, (...to) => fill(skeleton(TRAIL), ...to)],
+  [0.11, (...to) => fill(table, ...to)],
+];
+
+function sample(random: Random, rest: Float32Array, facing: Int8Array): void {
+  const count = rest.length / 3;
+  let from = 0;
+  let share = 0;
+  for (const [part, put] of SHARES) {
+    const to = Math.round((share += part) * count);
+    put(random, rest.subarray(from * 3, to * 3), facing.subarray(from * 4, to * 4));
+    from = to;
+  }
+}
+
 export const walker: Form = {
-  size: { tall: 5.3, wide: 3.2 },
-  parts: ["body"],
+  size: { tall: 5.2, wide: 4.7 },
+  parts: PARTS,
   motion: "walk",
+  knob: { label: "Frame", stops: Array.from({ length: 24 }, (_, i) => String(i + 1)), plays: 3 },
   sample,
 };
