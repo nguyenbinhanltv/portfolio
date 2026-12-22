@@ -140,8 +140,18 @@ function readout(): void {
     let note = "";
     const spent = riding?.spent.get(n.id);
     if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    else if (
+      riding?.done !== undefined &&
+      riding.answers < riding.route.indexOf(n.id) &&
+      n.id === riding.route.at(-1)
+    )
+      note = `done after ${time(riding.done)}`;
     else if (spent !== undefined) note = time(spent);
-    else if (riding && isStart(n.id)) note = "";
+    else if (riding && isStart(n.id))
+      note =
+        riding.answered !== undefined && n.id === riding.route[0]
+          ? `answered in ${time(riding.answered)}`
+          : "";
     else if (traced === n.id && isStart(n.id)) note = "follow a request";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;

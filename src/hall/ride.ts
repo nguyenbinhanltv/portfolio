@@ -13,8 +13,10 @@ const DWELL = 0.6;
 const LONGEST = 3;
 /** Longer than any outage, so a request never hangs for good. */
 const PATIENCE = 12;
-/** Seconds to look at the last stop before the camera leaves. */
-const ARRIVED = 1.6;
+/** Seconds the answer needs back over one connection. */
+const REPLY = 0.9;
+/** Seconds to look at the whole way from afar, once everything is done. */
+const CLOSING = 3;
 
 /** The longest way through the system from here. Of two as long, the one that more work takes. */
 export function routeFrom(def: SystemDef, id: string): string[] {
@@ -40,12 +42,30 @@ interface Point {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+function along<P extends Point>(out: P, a: Point, b: Point, t: number): P {
+  const arc = Math.sin(t * Math.PI);
+  out.x = a.x + (b.x - a.x) * t;
+  out.y = a.y + (b.y - a.y) * t + arc * 0.22;
+  out.z = a.z + (b.z - a.z) * t + arc * 0.5;
+  return out;
+}
+
 export class Ride {
   readonly route: readonly string[];
   /** Seconds of simulated time each service took. The page shows them next to the names. */
   readonly spent = new Map<string, number>();
+  /** The place in the route of the service that answers. Whatever comes after it is done later. */
+  readonly answers: number;
+  /** Seconds until the visitor had the answer, and until all the work was done. */
+  answered: number | undefined;
+  done: number | undefined;
+  /** The request has reached its end. The camera steps back and the whole way lights up. */
+  closing = false;
   over = false;
 
+  /** How many connections the answer has gone back. */
+  private back = 0;
+  private closed = 0;
   private leg = 0;
   /** 0 inside the service, up to 1 at the next one. */
   private way = 0;
@@ -54,6 +74,11 @@ export class Ride {
 
   constructor(def: SystemDef, from: string) {
     this.route = routeFrom(def, from);
+    const { route } = this;
+    const later = route.findIndex((id, i) =>
+      def.links.some((l) => l.async && l.from === id && l.to === route[i + 1]),
+    );
+    this.answers = later < 0 ? route.length - 1 : later;
   }
 
   /** The service that has the request, or gets it soon. */
@@ -63,7 +88,22 @@ export class Ride {
 
   /** The ends of the connection it is on, while it is on one. */
   get link(): readonly [string, string] | undefined {
+    if (this.replying) {
+      const i = this.answers - Math.floor(this.back);
+      return [this.route[i - 1]!, this.route[i]!];
+    }
     return this.way > 0 ? [this.route[this.leg]!, this.route[this.leg + 1]!] : undefined;
+  }
+
+  /** Whether the route goes over this connection. */
+  takes(from: string, to: string): boolean {
+    const i = this.route.indexOf(from);
+    return i >= 0 && this.route[i + 1] === to;
+  }
+
+  /** Whether the answer is on its way back. */
+  get replying(): boolean {
+    return this.back > 0 && this.back < this.answers;
   }
 
   /** Whether the request has been to this service, or is in it. */
@@ -73,6 +113,18 @@ export class Ride {
   }
 
   step(dt: number, world: World): void {
+    if (this.replying) {
+      this.back = Math.min(this.back + dt / REPLY, this.answers);
+      // The request stays where it is meanwhile, so that both can be followed.
+      if (this.replying) return;
+      // The answer also waited for calls that lie beside this route.
+      this.answered = Math.max(world.latency, this.total(this.answers));
+    }
+    if (this.closing) {
+      this.closed += dt;
+      this.over = this.closed > CLOSING;
+      return;
+    }
     if (this.way > 0) {
       this.way += dt / TRAVEL;
       if (this.way < 1) return;
@@ -87,23 +139,34 @@ export class Ride {
     const blocked = down > 0 || (next !== undefined && world.nodes[next]!.down > 0);
     if (blocked) this.held += dt;
     if (this.stay > PATIENCE) this.over = true;
-    if (blocked || this.stay < DWELL + (next ? Math.min(wait, LONGEST) : 0)) return;
+    if (blocked || this.stay < DWELL + Math.min(wait, LONGEST)) return;
     // The visitor's own device is not part of the response time.
     if (this.leg > 0 && !this.spent.has(id)) this.spent.set(id, HOP_SECONDS + wait + this.held);
-    if (next) this.way = 1e-6;
-    else if (this.stay > ARRIVED) this.over = true;
+    if (!next) {
+      this.closing = true;
+      this.done = this.total(this.leg);
+    }
+    if (this.leg === this.answers && this.answered === undefined && this.leg > 0) this.back = 1e-6;
+    else if (next) this.way = 1e-6;
+  }
+
+  /** Seconds spent up to this place in the route. */
+  private total(leg: number): number {
+    return this.route.slice(0, leg + 1).reduce((sum, id) => sum + (this.spent.get(id) ?? 0), 0);
   }
 
   /** Where the request is, along the same arcs that all the others take. */
   at<P extends Point>(out: P, placeOf: (id: string) => Point): P {
-    const a = placeOf(this.route[this.leg]!);
-    const b = placeOf(this.route[this.leg + 1] ?? this.route[this.leg]!);
-    const t = smooth(Math.min(1, this.way));
-    const arc = Math.sin(t * Math.PI);
-    out.x = a.x + (b.x - a.x) * t;
-    out.y = a.y + (b.y - a.y) * t + arc * 0.22;
-    out.z = a.z + (b.z - a.z) * t + arc * 0.5;
-    return out;
+    const from = this.route[this.leg]!;
+    const to = this.route[this.leg + 1] ?? from;
+    return along(out, placeOf(from), placeOf(to), smooth(Math.min(1, this.way)));
+  }
+
+  /** Where the answer is, while it is on its way back over the same arcs. */
+  answerAt<P extends Point>(out: P, placeOf: (id: string) => Point): P | undefined {
+    if (!this.replying) return undefined;
+    const [to, from] = this.link!;
+    return along(out, placeOf(to), placeOf(from), 1 - (this.back % 1));
   }
 }
 

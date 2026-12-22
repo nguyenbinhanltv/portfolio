@@ -52,12 +52,21 @@ leaf = pixels(os.path.join(OUT, "leaves.png"))
 webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70)
 
 
+def steps(a):
+    """16-bit numbers as steps from the row before, small ones first: 0, -1, 1, -2. Each column on its own,
+    all low bytes and then all high bytes. Nothing is lost, and gzip halves the file. Read by src/hall/steps.ts."""
+    a = a.reshape(len(a), -1).astype(np.int64)
+    d = np.diff(a, axis=0, prepend=0).astype(np.int16).astype(np.int32)
+    z = ((d << 1) ^ (d >> 15)).astype(np.uint16)
+    return b"".join((column >> shift & 255).astype(np.uint8).tobytes() for column in z.T for shift in (0, 8))
+
+
 def add(values, dtype):
     a = np.ascontiguousarray(values, dtype)
     while len(blob) % 4:
         blob.append(0)
     at = len(blob)
-    blob.extend(a.tobytes())
+    blob.extend(steps(a) if a.itemsize == 2 else a.tobytes())
     return [at, a.size]
 
 

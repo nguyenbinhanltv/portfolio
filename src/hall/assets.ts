@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { HallFile } from "./files";
+import { readSteps } from "./steps";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values]. */
 type Span = [at: number, count: number];
@@ -33,18 +34,17 @@ const LAYOUT = {
 
 function readPart(data: ArrayBuffer, spans: Record<string, Span>): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  const metres = Float32Array.from(
-    new Int16Array(data, ...spans.position!),
-    (v) => v / UNITS_PER_METRE,
-  );
+  const units = readSteps(data, spans.position!, 3, Int16Array);
+  const metres = Float32Array.from(units, (v) => v / UNITS_PER_METRE);
   geometry.setAttribute("position", new THREE.BufferAttribute(metres, 3));
-  geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(data, ...spans.index!), 1));
+  geometry.setIndex(new THREE.BufferAttribute(readSteps(data, spans.index!, 1, Uint16Array), 1));
   for (const [key, { type, size, name, normalized }] of Object.entries(LAYOUT)) {
     const span = spans[key];
     if (!span) continue;
     // The GPU wants four-byte steps, so three-byte values are padded.
-    const packed = new type(data, ...span);
-    const width = type !== Uint16Array && type !== Int16Array ? 4 : size;
+    const wide = type === Uint16Array || type === Int16Array;
+    const packed = wide ? readSteps(data, span, size, type) : new type(data, ...span);
+    const width = wide ? size : 4;
     const count = packed.length / size;
     const padded = new type(count * width);
     for (let i = 0; i < count; i++)
