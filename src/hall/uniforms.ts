@@ -16,8 +16,9 @@ export function createUniforms() {
     uLines: { value: 0 },
     uWave: { value: 0 },
     uPulse: { value: 99 },
-    /** Moon, lamps, and the glow of the system. Colour times strength, changed live. */
+    /** Sky, moon or sun, lamps, and the glow of the system. Colour times strength, changed live. */
     uCool: { value: new THREE.Vector3() },
+    uBeam: { value: new THREE.Vector3() },
     uWarm: { value: new THREE.Vector3() },
     uHolo: { value: 0 },
     uGlow: { value: new THREE.Vector3(0.75, 0.88, 1) },

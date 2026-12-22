@@ -26,6 +26,7 @@ import { Ride, rideAlong } from "./ride";
 import { createRoom } from "./room";
 import { count } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
+import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
 import { createUniforms } from "./uniforms";
@@ -44,18 +45,21 @@ export interface HallOptions {
   /** Other systems the reader can scroll to on this page. */
   ahead: readonly SystemDef[];
   view: View;
+  /** Hours since midnight where the visitor is. Decides whether moon or sun comes in. */
+  hour(): number;
   /** Called once a frame before drawing. Advance the simulation here. */
   onFrame(seconds: number): void;
   onLabels(labels: Label[], visible: boolean): void;
 }
 
-const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
 /** Tails of a request and of its answer. */
 const COOL = new THREE.Vector3(0.45, 0.75, 1);
 const GOLD = new THREE.Vector3(1, 0.62, 0.22);
 const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
 /** Metres a second. A camera this slow moves the picture by less than a pixel in a second. */
 const STEADY = 0.01;
+/** The sun does not move faster than this. About ten seconds. */
+const SKY_FRAMES = 600;
 /** Seconds a queue needs to become a cable, and back. */
 const UNROLL = 1.1;
 /** How far a label hangs below the middle of its shape. */
@@ -162,6 +166,7 @@ export class Hall {
   private last = 0;
   private frames = 0;
   private readonly pace = new Pace();
+  private sky = skyAt(0);
   /** Metres a second of the camera. */
   private travel = 0;
   private intro: number;
@@ -446,8 +451,12 @@ export class Hall {
     const { uniforms: u, intro } = this;
     u.uLines.value = smooth(intro, 0, 2.4) * 52;
     u.uWave.value = intro > 4.4 ? 60 : smooth(intro, 0.8, 4.4) * 50;
-    u.uCool.value.copy(MOON).multiplyScalar(0.35 + 0.65 * smooth(intro, 1.4, 4));
-    u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(smooth(intro, 3, 4.6) * this.flicker(intro));
+    const dawn = 0.35 + 0.65 * smooth(intro, 1.4, 4);
+    if (this.frames % SKY_FRAMES === 1) this.sky = skyAt(this.options.hour());
+    u.uCool.value.fromArray(this.sky.shade).multiplyScalar(dawn);
+    u.uBeam.value.fromArray(this.sky.beam).multiplyScalar(dawn);
+    const power = this.sky.lamps * smooth(intro, 3, 4.6) * this.flicker(intro);
+    u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(power);
     u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
     // The harder the system works, the more light it throws on the hall.
     u.uHolo.value = u.uForm.value * (0.8 + 0.8 * this.effort);
