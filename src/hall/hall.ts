@@ -23,6 +23,7 @@ import {
 import { Lamps } from "./lamps";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
+import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom } from "./room";
 import { count } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
@@ -47,6 +48,8 @@ export interface HallOptions {
   view: View;
   /** Hours since midnight where the visitor is. Decides whether moon or sun comes in. */
   hour(): number;
+  /** Decides how hard it rains. */
+  load(): number;
   /** Called once a frame before drawing. Advance the simulation here. */
   onFrame(seconds: number): void;
   onLabels(labels: Label[], visible: boolean): void;
@@ -114,6 +117,7 @@ export class Hall {
   private readonly post: Post;
   private readonly governor: Governor;
   private readonly lamps: Lamps;
+  private readonly rain: Rain;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -210,6 +214,7 @@ export class Hall {
       this.quality,
       coarsePointer ? 0.03 : 0.0215,
     );
+    this.rain = new Rain(this.uniforms, this.quality.rain);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -221,6 +226,7 @@ export class Hall {
       createRoom(this.uniforms, options.assets),
       this.floor.mesh,
       this.architecture.group,
+      this.rain.mesh,
       this.spark.mesh,
       this.answer.mesh,
     );
@@ -431,12 +437,17 @@ export class Hall {
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     this.moveCamera(dt);
     if (!this.options.reducedMotion) {
+      const { uRain } = uniforms;
+      const goal = this.intro > 4.6 ? rainAt(this.options.load()) : 0;
+      uRain.value += (goal - uRain.value) * toward(dt, 1 / SET_IN);
+      this.rain.fall(uRain.value);
+      this.floor.water.rain = uRain.value;
       this.floor.water.step(renderer, uniforms.uT.value, dt);
       uniforms.uStir.value = this.floor.water.unrest;
     }
 
     if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {
-      this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust]);
+      this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust, this.rain.mesh]);
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);

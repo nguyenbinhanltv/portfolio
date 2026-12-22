@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
+import { bareThree } from "./scripts/bare-three.mjs";
 
 // The full address of the site, for example https://example.com or https://name.github.io/portfolio.
 // Its path becomes the base of every link; its host is used for canonical links.
@@ -39,5 +40,8 @@ export default defineConfig({
   base: url ? url.pathname.replace(/\/*$/, "/") : "/",
   build: { inlineStylesheets: "auto" },
   integrations: [sizeLimit],
-  vite: { define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) } },
+  vite: {
+    define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
+    plugins: [bareThree],
+  },
 });
