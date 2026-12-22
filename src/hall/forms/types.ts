@@ -1,4 +1,5 @@
 import type { Random } from "../random";
+import type { Knob } from "./knob";
 
 /** How the dots of a form move. The shader knows each by its place in this list. */
 export const MOTIONS = ["turn", "sway", "walk", "assemble", "climb"] as const;
@@ -16,6 +17,7 @@ export interface FormInfo {
   motion: (typeof MOTIONS)[number];
   /** The part that glows like the lamps. */
   warm?: string;
+  knob?: Knob;
 }
 
 /** One way to arrange the dust. Every project in the Lab stands as one of these. */

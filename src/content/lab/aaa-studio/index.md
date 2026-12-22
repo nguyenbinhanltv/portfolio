@@ -16,10 +16,13 @@ links:
 steps:
   - name: One shared stage
     text: Characters, motion, effects and sound each have their own workspace. All seven stand on the same live 3D stage.
+    parts: [body, table]
   - name: Every action is a command
     text: Anything the editor can do is one search away in a single palette. The main tasks work from the keyboard alone, and Axe reports no serious violations.
+    parts: [body, trail]
   - name: Assets stay on the machine
     text: A local API keeps them in SQLite, and a worker checks each file. AI agents can read the store through MCP, but not change it.
+    parts: [bones, table]
 proof:
   - text: Axe finds no serious fault in eleven states of the editor
     href: https://github.com/nguyenbinhanltv/aaa-studio/blob/main/tests/lib/studio-ui-a11y.mjs

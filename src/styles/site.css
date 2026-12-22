@@ -194,7 +194,7 @@ nav [aria-current] {
   color: var(--down);
 }
 
-#dock {
+.dock {
   position: fixed;
   right: var(--edge);
   bottom: 10px;
@@ -206,45 +206,45 @@ nav [aria-current] {
   padding: 6px 0 0;
   border-top: 1px solid var(--line);
 }
-#dock label {
+.dock label {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
   white-space: nowrap;
 }
-#dock input {
+.dock input {
   accent-color: var(--ink);
 }
-#dock [type="range"] {
+.dock [type="range"] {
   width: clamp(110px, 15vw, 210px);
   height: 44px;
 }
 /* A hairline with a bar on it, like a fader. The input keeps its full height for touch. */
-#dock [type="range"] {
+.dock [type="range"] {
   appearance: none;
   margin: 0;
   background: linear-gradient(90deg, var(--ink) var(--fill, 0%), #ffffff40 0) center / 100% 1px
     no-repeat;
   cursor: pointer;
 }
-#dock ::-webkit-slider-thumb {
+.dock ::-webkit-slider-thumb {
   appearance: none;
   width: 3px;
   height: 18px;
   background: var(--ink);
 }
-#dock ::-moz-range-thumb {
+.dock ::-moz-range-thumb {
   width: 3px;
   height: 18px;
   border: 0;
   border-radius: 0;
   background: var(--ink);
 }
-#dock [type="range"]:hover::-webkit-slider-thumb {
+.dock [type="range"]:hover::-webkit-slider-thumb {
   width: 5px;
 }
-#dock [type="checkbox"] {
+.dock [type="checkbox"] {
   appearance: none;
   width: 16px;
   height: 16px;
@@ -252,21 +252,21 @@ nav [aria-current] {
   border: 1px solid var(--dim);
   cursor: pointer;
 }
-#dock [type="checkbox"]:checked {
+.dock [type="checkbox"]:checked {
   border-color: var(--ink);
   background: linear-gradient(var(--ink) 0 0) center / 8px 8px no-repeat;
 }
 @media (forced-colors: active) {
-  #dock input {
+  .dock input {
     appearance: auto !important;
   }
 }
-#dock output,
+.dock output,
 .metrics b {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-#dock output {
+.dock output {
   min-width: 2.6em;
 }
 .metrics {
@@ -797,7 +797,7 @@ main::after {
     padding: 4px;
     font-size: 13px;
   }
-  #dock {
+  .dock {
     flex-wrap: wrap;
     gap: 0 18px;
     bottom: 6px;
@@ -805,10 +805,24 @@ main::after {
   body:not(.opening) #dock {
     visibility: hidden;
   }
-  #dock label {
+  /* Right under the words, where it takes no room from the picture. Its place stays when it goes. */
+  #knob {
+    position: relative;
+    inset: auto;
+    margin: 0 var(--edge);
+  }
+  #knob[hidden] {
+    display: flex !important;
+    visibility: hidden;
+  }
+  #knob [type="range"] {
+    flex: 1;
+    width: 40vw;
+  }
+  .dock label {
     gap: 8px;
   }
-  #dock [type="range"] {
+  .dock [type="range"] {
     width: min(27vw, 130px);
   }
   .metrics {
@@ -935,11 +949,11 @@ main::after {
   main:has(.work)::before {
     opacity: 1;
   }
-  #dock {
+  .dock {
     flex-wrap: nowrap;
     white-space: nowrap;
   }
-  #dock [type="range"] {
+  .dock [type="range"] {
     width: 12vw;
   }
   .metrics {

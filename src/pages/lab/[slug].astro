@@ -2,6 +2,8 @@
 import { Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
 import { formOf, grouped, STATUS, years } from "../../content/project";
+import { FORMS } from "../../hall/forms/registry";
+import type { FormInfo } from "../../hall/forms/types";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
 
@@ -29,6 +31,7 @@ const facts: [string, string][] = [
   ["Built with", built.join(", ")],
 ];
 const form = formOf(project.data);
+const { knob }: FormInfo = FORMS[form];
 if (credit) facts.push(["Credit", credit]);
 ---
 
@@ -47,6 +50,16 @@ if (credit) facts.push(["Credit", credit]);
       )}
     </div>
   </section>
+
+  {knob && (
+    <div class="dock" id="knob" data-form={form} data-knob={JSON.stringify(knob)} hidden>
+      <label>
+        {knob.label}
+        <input type="range" min="0" max={knob.stops.length - 1} value="0" />
+        <output />
+      </label>
+    </div>
+  )}
 
   {steps.map((step) => (
     <section class="live step" data-view="lab" data-form={form} data-parts={step.parts.join(" ")}>

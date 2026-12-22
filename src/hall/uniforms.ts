@@ -35,6 +35,8 @@ export function createUniforms() {
     /** Two places for forms: what each does, its glowing part, and the way from one to the other. */
     uMotion: { value: new THREE.Vector2() },
     uEmber: { value: new THREE.Vector2(-1, -1) },
+    /** What the visitor turned, for each of the two places. */
+    uKnob: { value: new THREE.Vector2() },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },

@@ -45,8 +45,9 @@ const pieces: Piece[] = ART.flatMap((line, row) =>
 );
 for (let i = 0; i <= side; i++) {
   const back = -PIXEL * 0.75;
-  pieces.push(rod([x(i), y(side), back], [x(i), y(0), back], 0, 0, 0.32));
-  pieces.push(rod([x(0), y(i), back], [x(side), y(i), back], 0, 0, 0.32));
+  // The shader knows by the bone which way a line runs.
+  pieces.push(rod([x(i), y(side), back], [x(i), y(0), back], 0, 1, 0.32));
+  pieces.push(rod([x(0), y(i), back], [x(side), y(i), back], 0, 2, 0.32));
 }
 
 export const pixels: Form = {
@@ -54,5 +55,6 @@ export const pixels: Form = {
   parts: PARTS,
   motion: "assemble",
   warm: "flame",
+  knob: { label: "Resolution", stops: ["4 px", "8 px", "16 px"] },
   sample: (random, rest, facing) => fill(pieces, random, rest, facing),
 };

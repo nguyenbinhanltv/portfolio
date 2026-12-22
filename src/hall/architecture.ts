@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
+import { type Knob, restOf, turn } from "./forms/knob";
 import { FORM_GLSL } from "./forms/motion";
 import { MAX_PARTS, MOTIONS } from "./forms/types";
 import type { Cut } from "./forms/worker";
@@ -25,7 +26,7 @@ uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
 uniform float uSwap, uParts[${MAX_PARTS}];
-uniform vec2 uMotion, uEmber;
+uniform vec2 uMotion, uEmber, uKnob;
 varying vec4 vC;
 ${FORM_GLSL}
 ${TOWER_GLSL}
@@ -64,22 +65,23 @@ void main() {
   float shown = clamp(uShown * 1.5 - aSeed.y * .5, 0., 1.);
   shown = shown * shown * (3. - 2. * shown);
   vec3 skinward = vec3(0.);
-  float part = 0., ember = 0., flight = 0., wire = 0.;
+  float part = 0., ember = 0., flight = 0., wire = 0., faint = 1.;
   if (uShown > 0.) {
     // From one form to the next they leave side by side, never all at once.
     float swap = clamp(uSwap * 1.6 - aSeed.x * .25 - clamp((aRest0.x + 2.5) / 5., 0., 1.) * .35, 0., 1.);
     swap = swap * swap * (3. - 2. * swap);
     vec3 body = vec3(0.);
     if (swap < 1.) {
-      body = posed(aRest0, aFacing0, uMotion.x, skinward, part);
+      body = posed(aRest0, aFacing0, uMotion.x, uKnob.x, aSeed.x, skinward, part, faint);
       ember = 1. - step(.5, abs(part - uEmber.x));
     }
     if (swap > 0.) {
       vec3 facing;
-      float other;
-      body = mix(body, posed(aRest1, aFacing1, uMotion.y, facing, other), swap);
+      float other, left;
+      body = mix(body, posed(aRest1, aFacing1, uMotion.y, uKnob.y, aSeed.x, facing, other, left), swap);
       skinward = mix(skinward, facing, swap);
       ember = mix(ember, 1. - step(.5, abs(other - uEmber.y)), swap);
+      faint = mix(faint, left, swap);
       if (swap > .5) part = other;
     }
     flight = 4. * swap * (1. - swap);
@@ -161,7 +163,7 @@ void main() {
     lit = mix(lit, vec3(.62, .80, 1.) * (.25 + .8 * aSeed.z), wire);
     lit = mix(lit, vec3(1., .58, .24) * (.35 + key * .5 + aSeed.z * .7), ember);
     lit += mix(vec3(.62, .78, 1.), vec3(1.), .4) * (scan * 1.1 + spark * 1.6 + flight * .2);
-    lit *= mix(.12, 1., uParts[int(part + .5)]);
+    lit *= mix(.12, 1., uParts[int(part + .5)]) * faint;
     col = mix(col, lit, shown);
   }
   if (built > 0.) {
@@ -247,6 +249,7 @@ export class Architecture {
   private readonly to: THREE.BufferAttribute;
   private readonly owner: THREE.BufferAttribute;
   private readonly places: { rest: THREE.BufferAttribute; facing: THREE.BufferAttribute }[];
+  private readonly knobs: [Knob?, Knob?] = [];
   private readonly starts = list(MAX_LINKS, () => new THREE.Vector3());
   private readonly ends = list(MAX_LINKS, () => new THREE.Vector3());
 
@@ -320,8 +323,16 @@ export class Architecture {
     place.rest.array = rest;
     place.facing.array = facing;
     place.rest.needsUpdate = place.facing.needsUpdate = true;
+    this.knobs[slot] = info.knob;
+    this.uniforms.uKnob.value.setComponent(slot, restOf(info.knob));
     this.uniforms.uMotion.value.setComponent(slot, MOTIONS.indexOf(info.motion));
     this.uniforms.uEmber.value.setComponent(slot, info.warm ? info.parts.indexOf(info.warm) : -1);
+  }
+
+  /** Moves what can be turned on both forms. `held` is the stop a visitor chose for the one in view. */
+  turn(dt: number, held: number | undefined): void {
+    const { value } = this.uniforms.uKnob;
+    value.set(turn(value.x, this.knobs[0], held, dt), turn(value.y, this.knobs[1], held, dt));
   }
 
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
