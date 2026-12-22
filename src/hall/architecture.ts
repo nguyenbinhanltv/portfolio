@@ -38,6 +38,7 @@ attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
+uniform vec2 uSear;
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
@@ -130,6 +131,18 @@ void main() {
       line += (vec3(h1(kink), h1(kink + 3.7), h1(kink + 8.1)) - .5) * .16 * sin(aSeed.x * 3.1416);
     }
     l = mix(l, line - c, cable);
+  }
+  // Too much for a store: it trembles harder and harder, and embers leave it upward.
+  float sear = abs(float(k) - uSear.x) < .5 ? uSear.y : 0., ember0 = 0.;
+  if (sear > 0.) {
+    l += (vec3(h1(vec2(aSeed.x * 71., floor(uT * 24.))), h1(vec2(aSeed.y * 71., floor(uT * 24.))), h1(vec2(aSeed.z * 71., floor(uT * 24.)))) - .5) * .035 * sear * sear;
+    if (aSeed.w > 1. - .10 * sear && s.y < .1) {
+      float t = fract(uT * (.35 + .4 * aSeed.x) + aSeed.y * 9.), a = aSeed.z * 6.2832 + t * 3.;
+      // Drawn together by their own draught, then they wander.
+      l.xz = l.xz * mix(.8, .28, sqrt(t)) + vec2(cos(a), sin(a)) * (.05 + .20 * t * aSeed.x);
+      l.y += .2 + t * (.9 + 1.5 * aSeed.x);
+      ember0 = 1. - t;
+    }
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
@@ -281,7 +294,7 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * (1. - .3 * ghost) * shed * uPx / -mv.z);
+  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * (1. - .3 * ghost) * (1. - .38 * sear) * shed * uPx / -mv.z);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
@@ -308,6 +321,12 @@ void main() {
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
+  // Red hot in the depth, white where it is about to break.
+  if (sear > 0.) {
+    vec3 heat = mix(vec3(1., .17, .025), vec3(1., .46, .14), clamp(sear * 1.2 - .5 + aSeed.w * .5, 0., 1.));
+    col = mix(col, heat * (.10 + 1.1 * sear * aSeed.x * aSeed.x * aSeed.x + key * .22), min(1., sear * 1.4));
+    if (ember0 > 0.) col = heat * (1. + 5. * aSeed.x) * ember0;
+  }
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
   // So many dots in one drop would burn out.
   col *= 1. - .62 * drop;

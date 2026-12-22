@@ -72,6 +72,8 @@ export function createUniforms() {
     uAfter: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** The breaker on that cable, 0 to 1 each: it is there, open, a spark jumps over, a store answers. */
     uBreak: { value: list(MAX_NODES, () => new THREE.Vector4()) },
+    /** The store that has too much to do, and how close it is to giving way, 0 to 1. */
+    uSear: { value: new THREE.Vector2(-1, 0) },
     /** Height of each shape in metres, for the level inside it. Zero for shapes without one. */
     uTall: { value: list(MAX_NODES, () => 0) },
     /** 1 for nodes in the light, 0 for those the page is not talking about. */

@@ -60,6 +60,7 @@ import {
 import { Spark } from "./spark";
 import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./standby";
 import { Scar } from "./scar";
+import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { Blueprint } from "./blueprint";
@@ -177,6 +178,7 @@ export class Hall {
   private readonly rain: Rain;
   private readonly storm: Storm;
   private readonly scar: Scar;
+  private readonly sear: Sear;
   private readonly knot: Knot;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
@@ -313,6 +315,7 @@ export class Hall {
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
+    this.sear = new Sear(this.uniforms, reducedMotion);
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
@@ -455,6 +458,7 @@ export class Hall {
     this.trace(undefined);
     this.leave();
     this.knot.clear();
+    this.sear.clear();
     if (morph) {
       this.gates.clear();
       this.names.length = this.labels.length = 0;
@@ -762,11 +766,17 @@ export class Hall {
     this.follow(dt);
     this.readWorld(dt);
     this.knot.step(dt, this.world);
+    this.sear.step(dt, this.world, this.story !== undefined);
     this.gather(dt);
     this.gates.step(dt, this.world, this.layout, (x, z) =>
       this.floor.water.drop(x, z, uniforms.uT.value, 0.4),
     );
-    this.blaze.step(dt, [this.gates.fire, this.knot.fire, this.scar.fire], this.world, this.layout);
+    this.blaze.step(
+      dt,
+      [this.gates.fire, this.knot.fire, this.sear.fire, this.scar.fire],
+      this.world,
+      this.layout,
+    );
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;

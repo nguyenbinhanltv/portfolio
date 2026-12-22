@@ -105,7 +105,8 @@ void main() {
   vLight = (vec3(.9, .96, 1.) * (heat * 5. + crest * 3.) + vec3(.20, .50, 1.) * glow * 5.) * there * min(1., thin / wide * 2.2);
   // The last of it breaks up, as embers do.
   vLight *= mix(1., step(.35, h1(floor(position.xy * 9.) + floor(uSince * 6.))), smoothstep(.6, 2., uSince));
-  gl_Position = there > 0. ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
+  // What is not there yet has no light, but keeps its place: its neighbours in the band are drawn.
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
 }`;
 
 const currentFragment = /* glsl */ `

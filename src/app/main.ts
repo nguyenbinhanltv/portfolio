@@ -15,6 +15,7 @@ import {
   fallbackOf,
   hasStandby,
   hasten,
+  GIVES_WAY,
   isOverloaded,
   shutDown,
   STEP,
@@ -412,7 +413,7 @@ function readout(onPaper = false): void {
   def.nodes.forEach((n, i) => {
     const button = labels.children[i] as HTMLButtonElement;
     const s = nodes[n.id]!;
-    const hot = isOverloaded(s);
+    const hot = isOverloaded(s) || s.strain > 0.2;
     const jobs = Math.round(s.queued * JOBS_PER_UNIT);
     let note = "";
     const spent = riding?.spent.get(n.id);
@@ -432,6 +433,7 @@ function readout(onPaper = false): void {
         n.kind === "queue"
           ? `${jobs} waiting`
           : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
+    else if (s.strain > 0.2) note = `gives way in ${Math.ceil(GIVES_WAY - s.strain)} s`;
     else if (s.served > 0) note = `answers ${Math.max(1, Math.round(s.age))} s old`;
     else if (s.open > 0) note = `open, retry in ${Math.ceil(s.open)} s`;
     else if (s.breaker)
@@ -508,6 +510,9 @@ function readout(onPaper = false): void {
     );
     put(button.lastElementChild!, "textContent", note);
   });
+  // The one switch that would still save it. In a replay nobody can.
+  const wanted = !replay && !limitInput.checked && def.nodes.some((n) => nodes[n.id]!.strain > 0.2);
+  limitInput.classList.toggle("wanted", wanted);
   measureNames();
   const ready = !!hall?.standing;
   if (printButton.hidden === ready) printButton.hidden = !ready;

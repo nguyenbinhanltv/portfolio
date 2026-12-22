@@ -24,6 +24,8 @@ export interface NodeState {
   /** Answers per second that come from there, and how many seconds old they are. */
   served: number;
   age: number;
+  /** Seconds that a store has had more to do than it can, because it answers for a service. */
+  strain: number;
   /** Seconds until the breaker lets a call through again. 0 means it is closed. */
   open: number;
   /** Seconds the direct calls have been failing. */
@@ -95,6 +97,10 @@ const QUEUE_LIMIT = 200;
 const SERVICE_LIMIT = 8;
 /** A direct call to a service that is down fails after this many seconds. */
 export const TIMEOUT = 3;
+/** What a store has to do for one answer in place of a service: it puts together what was ready before. */
+const REBUILD = 3.5;
+/** Seconds that a store can stand more than it can do. */
+export const GIVES_WAY = 2.5;
 /** Calls have to fail for this many seconds before a breaker opens. */
 export const TRIP = 1;
 /** An open breaker tries one call after this many seconds. */
@@ -175,8 +181,15 @@ function admitted(world: World, load: number): number {
   if (load <= 0) return share;
   def.nodes.forEach((n, i) => {
     if (!sync[i] || !gated[i]) return;
-    const room = (LET_IN * nodes[n.id]!.instances * n.capacity) / load - free[i]!;
-    share = Math.min(share, Math.max(0, room / gated[i]!));
+    let [behind, past] = [gated[i]!, free[i]!];
+    // A store that answers for a service needs room for that as well.
+    def.nodes.forEach((queue, j) => {
+      if (nodes[queue.id]!.age <= 0 || fallbackOf(def, queue.id) !== n.id) return;
+      behind += gated[j]! * REBUILD;
+      past += free[j]! * REBUILD;
+    });
+    const room = (LET_IN * nodes[n.id]!.instances * n.capacity) / load - past;
+    share = Math.min(share, Math.max(0, room / behind));
   });
   return share;
 }
@@ -194,6 +207,7 @@ const freshNode = (n: SystemNode): NodeState => ({
   fallback: false,
   served: 0,
   age: 0,
+  strain: 0,
   open: 0,
   failing: 0,
   again: 0,
@@ -224,7 +238,7 @@ export function toggleOutage(world: World, id: string): void {
   if (!node) return;
   const falls = node.down <= 0;
   node.down = falls ? OUTAGE_SECONDS : STEP / 2;
-  node.overrun = 0;
+  node.overrun = node.strain = 0;
   // The first copy is still being repaired, so there is no other one left.
   if (falls && node.standby > 0) node.standby = -1;
 }
@@ -359,6 +373,20 @@ function copy(s: NodeState, most: number, dt: number): void {
   s.lag = Math.min(MOST_LAG, Math.max(TRANSIT, s.lag + Math.max(pace, -CATCH_UP) * dt));
 }
 
+/** What happens to a store that answers for a service: too much of it, and there are two outages. */
+function bear(s: NodeState, helping: boolean, tooMuch: boolean, dt: number): void {
+  if (s.down > 0) return;
+  if (!helping) s.overrun = 0;
+  const hot = helping && tooMuch && s.queued > 0;
+  s.strain = Math.max(0, s.strain + (hot ? dt : -2 * dt));
+  if (s.strain < GIVES_WAY) return;
+  s.strain = s.queued = 0;
+  s.overrun++;
+  s.down = OVERRUN_SECONDS;
+  // The first copy is still being repaired, so there is no other one left.
+  if (s.standby > 0) s.standby = -1;
+}
+
 /** The last steps of a repair: the lost writes are read from the log of the first copy, then it is back. */
 function repair(s: NodeState, dt: number): void {
   s.standby = Math.max(0, s.standby - dt);
@@ -377,7 +405,7 @@ export function shutDown(world: World): void {
 export function wake(world: World): void {
   world.def.nodes.forEach((n, i) => {
     const s = world.nodes[n.id]!;
-    s.queued = 0;
+    s.queued = s.strain = 0;
     s.down = 0.3 + i * WAKE_GAP;
   });
 }
@@ -396,6 +424,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
   }
 
   let dropped = 0;
+  /** Answers per second that each store gives in place of a service. */
+  const helping: Record<string, number> = {};
   /** Work that cannot get past this queue. It is lost, unless a store answers in place of the service. */
   const refuse = (queue: string, rate: number) => {
     const s = nodes[queue]!;
@@ -406,7 +436,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     }
     s.served += rate;
     // The store works for it. What comes after a timeout may miss its turn in this step.
-    arriving[store]! += rate;
+    arriving[store]! += rate * REBUILD;
+    helping[store] = (helping[store] ?? 0) + rate;
   };
   let latency = 0;
   let waiting = 0;
@@ -453,13 +484,17 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     s.queued -= done;
     const limit = isQueue ? QUEUE_LIMIT : SERVICE_LIMIT;
     if (s.queued > limit) {
-      dropped += s.queued - limit;
+      // The answers that take the most work are the first to be given up.
+      dropped += (s.queued - limit) / (helping[n.id] ? REBUILD : 1);
       s.queued = limit;
     }
     if (s.queued < 1e-9) s.queued = 0;
 
     s.throughput = done / dt;
-    if (n.kind === "store") copy(s, most, dt);
+    if (n.kind === "store") {
+      copy(s, most, dt);
+      bear(s, !!helping[n.id], rate > most, dt);
+    }
     if (lost) s.wait = TIMEOUT;
     else if (isQueue) s.wait = s.queued / n.capacity;
     else if (capacity) s.wait = s.queued / capacity;
