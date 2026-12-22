@@ -169,6 +169,16 @@ vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
 }`;
 
 /** Colour of a node at work: moon blue with room to spare, amber as it nears its limit. */
+/**
+ * A service that comes back climbs out of the water. 0 is where it lay, 1 is home. `sunk` says how
+ * many metres of the way up are still missing.
+ */
+export const RISING = /* glsl */ `
+uniform float uRise[${MAX_NODES}];
+float sunk(int k, float homeY, float tall) {
+  return (homeY + tall * .5 + .1) * (1. - smoothstep(.22, 1., uRise[k]));
+}`;
+
 export const WORKING = /* glsl */ `
 vec3 working(float busy) {
   return mix(vec3(.62, .76, 1.), vec3(1., .74, .44), smoothstep(.6, .98, busy));

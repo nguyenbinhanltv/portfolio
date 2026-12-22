@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { HallFile } from "./files";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values]. */
 type Span = [at: number, count: number];
@@ -54,14 +55,32 @@ function readPart(data: ArrayBuffer, spans: Record<string, Span>): THREE.BufferG
   return geometry;
 }
 
-async function get(url: string): Promise<Response> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return response;
+/** Milliseconds before a file that did not arrive is asked for once more. */
+const AGAIN = 600;
+
+declare global {
+  interface Window {
+    /** Downloads that the page itself has started, by address. See src/layouts/Page.astro. */
+    hallFiles?: Record<string, Promise<Response | undefined>>;
+  }
+}
+
+async function get(url: string, retry = true): Promise<Blob> {
+  try {
+    const early = window.hallFiles?.[url];
+    delete window.hallFiles?.[url];
+    const response = (await early) ?? (await fetch(url));
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    return await response.blob();
+  } catch (error) {
+    if (!retry) throw error;
+    await new Promise((done) => setTimeout(done, AGAIN));
+    return get(url, false);
+  }
 }
 
 async function readTexture(url: string, tiles: boolean, grey: boolean): Promise<THREE.Texture> {
-  const blob = await (await get(url)).blob();
+  const blob = await get(url);
   const image = await createImageBitmap(blob, {
     imageOrientation: "flipY",
     colorSpaceConversion: "none",
@@ -80,19 +99,20 @@ async function readTexture(url: string, tiles: boolean, grey: boolean): Promise<
   return texture;
 }
 
-export async function loadHall(folder: string): Promise<HallAssets> {
-  const image = async (file: string, tiles = false, grey = true) => ({
-    value: await readTexture(`${folder}/${file}.webp`, tiles, grey),
+/** `urlOf` says where each file is. The page asks for the same addresses ahead of time. */
+export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallAssets> {
+  const image = async (file: HallFile, tiles = false, grey = true) => ({
+    value: await readTexture(urlOf(file), tiles, grey),
   });
   const [manifest, data, tCool, tWarm, tHolo, tTone, tRelief, tLeaves] = await Promise.all([
-    get(`${folder}/hall.json`).then((r) => r.json() as Promise<Manifest>),
-    get(`${folder}/hall.bin`).then((r) => r.arrayBuffer()),
-    image("light-cool"),
-    image("light-warm"),
-    image("light-holo"),
-    image("concrete-tone", true),
-    image("concrete-relief", true, false),
-    image("leaves"),
+    get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
+    get(urlOf("data")).then((b) => b.arrayBuffer()),
+    image("tCool"),
+    image("tWarm"),
+    image("tHolo"),
+    image("tTone", true),
+    image("tRelief", true, false),
+    image("tLeaves"),
   ]);
   const parts = Object.fromEntries(
     Object.entries(manifest.parts).map(([name, spans]) => [name, readPart(data, spans)]),

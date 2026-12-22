@@ -1,8 +1,10 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import "@fontsource-variable/archivo/wdth.css";
+import font from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
 import "../styles/site.css";
 import { profile } from "../content/profile";
+import { HALL_FILES, hallUrl, type HallFile } from "../hall/files";
 
 interface Props {
   title?: string;
@@ -14,6 +16,7 @@ const { title, description, picture = "home" } = Astro.props;
 const fullTitle = title ? `${title} | ${profile.name}` : `${profile.name}, ${profile.role}`;
 const base = import.meta.env.BASE_URL;
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
+const files = (Object.keys(HALL_FILES) as HallFile[]).map((file) => hallUrl(base, file));
 const inLab = Astro.url.pathname.startsWith(`${base}lab/`);
 const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
 const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site);
@@ -45,9 +48,24 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
       </>
     )}
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href={font}
+      crossorigin="anonymous"
+      data-astro-transition-persist="font"
+    />
     <ClientRouter />
   </head>
   <body>
+    <script is:inline define:vars={{ files }}>
+      // Asked for now, not once the big scripts have run. src/hall/assets.ts picks them up. Down here
+      // the styles have arrived, so this does not hold up the first words.
+      window.hallFiles = Object.fromEntries(
+        files.map((url) => [url, fetch(url, { priority: "low" }).catch(() => undefined)]),
+      );
+    </script>
     <a class="skip" href="#content">
       Skip to content
     </a>
