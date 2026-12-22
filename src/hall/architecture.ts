@@ -14,7 +14,7 @@ attribute vec3 aFrom;
 attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uTall[${MAX_NODES}];
+uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway;
 varying vec4 vC;
 void main() {
@@ -87,6 +87,8 @@ void main() {
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .8);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
   col *= 1. - .45 * away;
+  // Out of the light a shape stays as a faint outline. Trouble is always lit.
+  col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   vC = vec4(col * smoothstep(0., .25, uForm) * mix(1., .55, down), 1.);
 }`;
 
@@ -95,7 +97,7 @@ const packetVertex = /* glsl */ `
 ${AIR_GLSL}
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
-uniform vec2 uF[${MAX_LINKS}]; // x flow, y async
+uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, z lit
 uniform float uT, uMix, uPx, uForm, uAway;
 varying vec4 vC;
 void main() {
@@ -114,7 +116,7 @@ void main() {
   gl_PointSize = max(1.2, (rail ? .014 : .034) * uPx / -mv.z);
   float vis = rail ? .13 : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b));
-  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway));
+  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z));
 }`;
 
 const dustVertex = /* glsl */ `
@@ -158,7 +160,7 @@ function points(
 export class Architecture {
   readonly group = new THREE.Group();
   readonly dust: THREE.Points;
-  readonly flow = list(MAX_LINKS, () => new THREE.Vector2());
+  readonly flow = list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1));
   private readonly shells: Shells;
   private readonly random = seededRandom(7);
   private readonly from: THREE.BufferAttribute;
@@ -244,7 +246,7 @@ export class Architecture {
       const link = def.links[i];
       this.starts[i]!.copy(link ? centre.get(link.from)! : this.ends[i]!.set(0, 0, 0));
       if (link) this.ends[i]!.copy(centre.get(link.to)!);
-      this.flow[i]!.set(0, link?.async ? 1 : 0);
+      this.flow[i]!.set(0, link?.async ? 1 : 0, this.flow[i]!.z);
     }
   }
 }

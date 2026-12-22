@@ -12,28 +12,41 @@ const node = (
 
 const warranty: SystemDef = {
   slug: "warranty",
-  title: "Used-car warranty platform",
-  tag: "BullMQ",
+  title: "Warranty claims platform",
+  tag: "CQRS",
   summary:
-    "Contracts, repair claims and settlements for about 1,500 dealerships of a major Japanese automaker, with an approval step at every stage.",
+    "Used-car warranties for a major Japanese automaker: contracts, repair claims and settlements across about 1,500 dealerships.",
   facts: [
     ["Role", "Technical manager and tech lead, team of 9"],
     ["Since", "January 2026"],
     ["Built with", "React, NestJS, PostgreSQL, Redis, BullMQ, Socket.IO, AWS EKS"],
   ],
-  parts: [
-    [
-      "Claims API",
-      "NestJS modules split into commands and queries. Claims move through intake, repair authorization and settlement.",
-    ],
-    ["Permissions", "One set of CASL rules decides what each role can see and do."],
-    ["Background work", "Exports and other heavy jobs run in BullMQ workers, outside the request."],
-    ["Live case chat", "Dealers and staff discuss a claim in real time over Socket.IO."],
-    ["Operations", "AWS EKS, delivered with ArgoCD and watched in CloudWatch."],
+  steps: [
+    {
+      name: "Writes and reads, apart",
+      text: "NestJS modules separate commands from queries. Approvals move a claim from intake through repair authorization to settlement.",
+      nodes: ["portal", "api", "pg"],
+    },
+    {
+      name: "Heavy work leaves the request",
+      text: "Exports and bulk jobs enter a BullMQ queue on Redis. Workers run them in the background and keep documents in S3, so a long export does not hold up a claim.",
+      nodes: ["bull", "work", "s3"],
+    },
+    {
+      name: "One rulebook for every role",
+      text: "A single set of CASL rules decides what each role can see and do. Dealers and staff discuss a case live over Socket.IO.",
+      nodes: ["portal", "sock", "api"],
+    },
+    {
+      name: "Delivered through GitOps",
+      text: "ArgoCD deploys to a high-availability AWS EKS cluster behind CloudFront. CloudWatch monitors it.",
+      nodes: [],
+    },
   ],
   decisions: [],
   scenario: {
-    text: "Take the workers down at six times the load. Claims keep going through while the jobs wait in the queue.",
+    name: "Drill: worker outage at 6× load",
+    text: "Claims keep completing while jobs wait in the queue. When the workers return, the backlog drains.",
     action: "Take the workers down",
     load: 6,
     drop: "work",
@@ -61,10 +74,10 @@ const warranty: SystemDef = {
 
 const dashcam: SystemDef = {
   slug: "dashcam",
-  title: "Dashcam booking and dispatch",
-  tag: "Kubernetes",
+  title: "Dashcam dispatch platform",
+  tag: "Distributed locks",
   summary:
-    "Drivers book an installation, partner shops confirm it, technicians get sent out. Over 100,000 users and 1,500+ partner stores across Japan.",
+    "Installation booking and technician dispatch across Japan, for more than 100,000 drivers and 1,500 partner stores.",
   facts: [
     ["Role", "Tech lead, team of 7"],
     ["Since", "February 2025"],
@@ -73,24 +86,32 @@ const dashcam: SystemDef = {
       "React, Angular, NestJS, Laravel, PostgreSQL, MySQL, Redis, self-hosted Kubernetes",
     ],
   ],
-  parts: [
-    [
-      "Three front doors",
-      "A booking portal for drivers, a dispatch console for operators and a CRM for partner shops.",
-    ],
-    ["Booking API", "NestJS and Laravel services working side by side."],
-    [
-      "Slot engine",
-      "Matches vehicle models with free installation slots. Redis locks guard each booking.",
-    ],
-    [
-      "Operations",
-      "A self-hosted Kubernetes cluster on Sakura VPS, delivered with ArgoCD and watched in Grafana.",
-    ],
+  steps: [
+    {
+      name: "Three portals, one operation",
+      text: "Drivers book online. Operators dispatch technicians from a console. Partner shops confirm the work in their own CRM.",
+      nodes: ["book", "crm", "api"],
+    },
+    {
+      name: "A lock on every slot",
+      text: "The slot engine matches each vehicle model with a free installation slot. A Redis lock guards the booking, so two drivers cannot take the same one.",
+      nodes: ["slot", "lock"],
+    },
+    {
+      name: "Two backends, side by side",
+      text: "NestJS and Laravel services share the work, backed by PostgreSQL and MySQL.",
+      nodes: ["api", "db"],
+    },
+    {
+      name: "Kubernetes without a cloud provider",
+      text: "The team built and runs its own cluster on Sakura VPS. Bitbucket Pipelines and ArgoCD deliver to it, and a Grafana stack monitors it.",
+      nodes: [],
+    },
   ],
   decisions: [],
   scenario: {
-    text: "Jump to eight times the load. Responses slow down, new instances start, and bookings recover on their own.",
+    name: "Drill: booking rush at 8× load",
+    text: "Responses slow down, autoscaling adds instances, and response times recover on their own.",
     action: "Send the rush",
     load: 8,
   },
@@ -114,28 +135,41 @@ const dashcam: SystemDef = {
 
 const pinbus: SystemDef = {
   slug: "pinbus",
-  title: "Power bank rental network",
+  title: "IoT power bank network",
   tag: "MQTT",
   summary:
-    "Scan a code, pay, and a cabinet across town releases a battery. Hardware on 4G, money through five or more payment gateways.",
+    "Rent anywhere, return anywhere: a nationwide network of 4G battery cabinets, paid through more than five gateways.",
   facts: [
     ["Role", "Senior full-stack engineer, core team of 8"],
     ["When", "June 2022 to February 2023"],
     ["Built with", "Spring Boot, MQTT, RabbitMQ, Redis, Vue, Angular, React, AWS EKS"],
   ],
-  parts: [
-    ["Cabinets", "4G battery cabinets report their state over MQTT."],
-    ["Core service", "Spring Boot on AWS EKS runs rentals, with Redis for caching."],
-    ["Payments", "ZaloPay, VNPay, MoMo, bank transfer and cards, with instant deposit refunds."],
-    ["Background work", "RabbitMQ carries the asynchronous jobs."],
-    [
-      "Apps",
-      "A rental web app with nothing to install, a partner portal and a field engineering app.",
-    ],
+  steps: [
+    {
+      name: "Cabinets that report in",
+      text: "Battery cabinets send telemetry over 4G and MQTT. Riders rent at one station and return at another.",
+      nodes: ["cab", "mqtt", "core"],
+    },
+    {
+      name: "Rent from a QR code",
+      text: "A Vue web app starts a rental from a scan, with nothing to install. A Spring Boot core runs it, with Redis as the cache.",
+      nodes: ["app", "core", "redis"],
+    },
+    {
+      name: "Payments and instant refunds",
+      text: "ZaloPay, VNPay, MoMo, bank transfer and cards all connect to the core service. Deposits come back at once.",
+      nodes: ["core", "pay"],
+    },
+    {
+      name: "Background jobs on RabbitMQ",
+      text: "Asynchronous work runs through RabbitMQ, outside the rider's request. The platform runs on AWS EKS.",
+      nodes: ["rab", "ej"],
+    },
   ],
   decisions: [],
   scenario: {
-    text: "Take the release service down at four times the load. Rentals are still accepted, and the release commands wait their turn.",
+    name: "Drill: release outage at 4× load",
+    text: "Rentals are still accepted while release commands wait in RabbitMQ. When the service returns, they go out.",
     action: "Take release down",
     load: 4,
     drop: "ej",
@@ -164,25 +198,41 @@ const pinbus: SystemDef = {
 
 const vitachain: SystemDef = {
   slug: "vitachain",
-  title: "VitaChain health platform",
+  title: "VitaChain rewards platform",
   tag: "Multichain",
   summary:
-    "A wellness app whose rewards live on three blockchains, with a conventional backend carrying the everyday traffic.",
+    "A health and wellness platform whose rewards and staking live on Ethereum, Solana and Polygon.",
   facts: [
     ["Role", "Technical manager and tech lead, team of 8"],
     ["Since", "August 2026"],
     ["Built with", "Flutter, Next.js, React, Angular, Spring Boot, Node.js, AWS SNS, Redis, EKS"],
   ],
-  parts: [
-    ["Apps", "A Flutter app, a Next.js portal with wallet sign-in, and two internal tools."],
-    ["Core services", "Spring Boot and Node.js, with Redis for sessions and caching."],
-    ["Chain indexer", "Reads contract activity from Ethereum, Solana and Polygon."],
-    ["Events", "Services talk to each other through AWS SNS."],
-    ["Operations", "AWS EKS behind CloudFront, delivered with Bitbucket Pipelines and ArgoCD."],
+  steps: [
+    {
+      name: "Everyday apps, wallet sign-in",
+      text: "Members use a Flutter app or a Next.js portal with wallet sign-in. Internal tools in React and Angular manage assets and operations.",
+      nodes: ["app", "web", "core"],
+    },
+    {
+      name: "A conventional core",
+      text: "Spring Boot and Node.js services carry the everyday traffic, with Redis for sessions and caching.",
+      nodes: ["core", "redis"],
+    },
+    {
+      name: "One indexer, three chains",
+      text: "A Node.js indexer follows contracts on Ethereum, Solana and Polygon, and writes to one rewards and staking ledger.",
+      nodes: ["chain", "idx", "led"],
+    },
+    {
+      name: "Events between services",
+      text: "Services exchange events through AWS SNS. Bitbucket Pipelines and ArgoCD deliver them to AWS EKS.",
+      nodes: ["core", "sns", "idx"],
+    },
   ],
   decisions: [],
   scenario: {
-    text: "Take the chain indexer down at five times the load. The app keeps working while chain events pile up.",
+    name: "Drill: indexer outage at 5× load",
+    text: "The apps keep working while chain events queue up. When the indexer returns, it catches up.",
     action: "Take the indexer down",
     load: 5,
     drop: "idx",

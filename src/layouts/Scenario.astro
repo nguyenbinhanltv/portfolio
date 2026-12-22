@@ -8,6 +8,7 @@ const { slug, scenario } = Astro.props.system;
 ---
 
 <div class="scenario">
+  <h2>{scenario.name}</h2>
   <p>{scenario.text}</p>
   <div class="actions">
     <button type="button" data-scenario={slug}>

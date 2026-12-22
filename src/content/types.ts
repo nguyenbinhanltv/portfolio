@@ -23,10 +23,19 @@ export interface SystemLink {
 
 /** A failure the visitor can replay. Its outcome is checked in sim/systems.test.ts. */
 export interface Scenario {
+  name: string;
   text: string;
   action: string;
   load: number;
   drop?: string;
+}
+
+/** One stop on the walk through a system. The hall lights its nodes while it is read. */
+export interface Step {
+  name: string;
+  text: string;
+  /** Empty lights the whole system. */
+  nodes: string[];
 }
 
 export interface Decision {
@@ -43,8 +52,8 @@ export interface SystemDef {
   tag: string;
   summary: string;
   facts: [term: string, detail: string][];
-  /** What the system is made of. Facts only, taken from the public CV. */
-  parts: [name: string, text: string][];
+  /** How the system works, in reading order. Facts only, taken from the public CV. */
+  steps: Step[];
   /** Shown on the project page once filled in. Leave empty rather than guess. */
   decisions: Decision[];
   scenario: Scenario;

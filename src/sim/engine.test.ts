@@ -34,6 +34,17 @@ describe.each(systems)("$slug definition", (def) => {
     }
   });
 
+  it("explains itself in steps that point at its own nodes", () => {
+    const ids = def.nodes.map((n) => n.id);
+    expect(def.steps.length).toBeGreaterThan(2);
+    for (const step of def.steps) for (const id of step.nodes) expect(ids).toContain(id);
+  });
+
+  it("keeps the home page to a name and one tag", () => {
+    expect(def.title.split(" ").length).toBeLessThanOrEqual(4);
+    expect(def.tag.split(" ").length).toBeLessThanOrEqual(2);
+  });
+
   it("splits all incoming traffic between known entry nodes", () => {
     for (const id of Object.keys(def.entry)) expect(order).toContain(id);
     expect(Object.values(def.entry).reduce((a, b) => a + b, 0)).toBeCloseTo(1);

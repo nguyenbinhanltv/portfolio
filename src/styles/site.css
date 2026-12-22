@@ -175,6 +175,9 @@ nav a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+#labels .far {
+  opacity: 0.35;
+}
 #labels small {
   display: block;
   font-size: 13px;
@@ -326,6 +329,7 @@ main :is(a, button),
 .live[data-opening] {
   justify-content: flex-end;
 }
+.step > div,
 .slide > div,
 .live[data-opening] > div {
   opacity: var(--near, 1);
@@ -339,6 +343,19 @@ main :is(a, button),
 }
 .slide h2 a:hover {
   text-decoration: underline;
+}
+.step p {
+  max-width: 400px;
+  margin-top: 16px;
+  color: var(--soft);
+}
+.scenario h2 {
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-stretch: 100%;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 .lead {
   margin-top: 20px;
@@ -387,28 +404,11 @@ main :is(a, button),
   gap: 36px 48px;
   margin-top: 40px;
 }
-.columns p,
-.rows p {
+.columns p {
   color: var(--soft);
 }
 .cost {
   margin-top: 10px;
-}
-.rows {
-  margin-top: 40px;
-}
-.rows li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
-  gap: 4px 32px;
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
-}
-.rows span {
-  color: var(--dim);
-}
-.rows p {
-  max-width: 62ch;
 }
 .drawers {
   margin-top: 40px;
@@ -557,6 +557,15 @@ main::after {
     background: #07090bf0;
     pointer-events: auto;
   }
+  /* Steps stand under the system, like the titles on the home page. */
+  .step {
+    justify-content: flex-end;
+    padding-bottom: 32px;
+  }
+  .stepping main::before {
+    background: linear-gradient(0deg, #06080af2 22%, #06080a00 46%);
+    opacity: 1;
+  }
   #labels button {
     padding: 4px;
     font-size: 13px;
@@ -588,9 +597,6 @@ main::after {
   }
   .metrics b {
     font-size: 16px;
-  }
-  .rows li {
-    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {

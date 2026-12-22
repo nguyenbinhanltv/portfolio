@@ -29,6 +29,8 @@ let hall: Hall | undefined;
 let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
 let sinceReadout = 0;
+/** Nodes the current step explains. Empty means all of them. */
+let focus: string[] = [];
 
 function setLoad(load: number): void {
   controls.load = load;
@@ -88,7 +90,8 @@ function readout(): void {
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
-    button.className = s.down > 0 ? "down" : hot ? "hot" : "";
+    const far = focus.length > 0 && !focus.includes(n.id) ? "far" : "";
+    button.className = s.down > 0 ? "down" : hot ? "hot" : far;
     button.setAttribute(
       "aria-label",
       s.down > 0 ? `${n.label} is down. Bring it back` : `Take ${n.label} down`,
@@ -129,14 +132,14 @@ function viewNow(): View {
     to: stopOf(stops[next]!)!,
     // Without motion the camera cuts from shot to shot.
     blend: reducedMotion ? Math.round(blend) : blend,
-    textBeside: stops[last]!.classList.contains("work"),
+    textBeside: stops[last]!.matches(".work, .step"),
   };
 }
 
 /** Words fade while the camera travels, so a title never slides across the system. */
 function fadeWords(): void {
   for (const s of sections) {
-    if (!s.matches(".slide, [data-opening]")) continue;
+    if (!s.matches(".slide, .step, [data-opening]")) continue;
     const away = Math.abs(s.getBoundingClientRect().top) / innerHeight;
     s.style.setProperty("--near", String(Math.min(1, Math.max(0, 1 - (away - 0.08) / 0.2))));
   }
@@ -158,7 +161,11 @@ function follow(): void {
   document.body.classList.toggle("reading", !slug);
   document.body.classList.toggle("covered", !stopOf(section));
   document.body.classList.toggle("opening", "opening" in section.dataset);
+  document.body.classList.toggle("stepping", section.matches(".step"));
+  focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
+  hall?.focusOn(focus);
   if (slug) stand(slug);
+  readout();
 }
 
 function stand(slug: string): void {
@@ -213,6 +220,7 @@ async function openHall(): Promise<void> {
         });
       },
     });
+    hall.focusOn(focus);
     if (import.meta.env.DEV) Object.assign(window, { hall });
   } catch (error) {
     // No WebGL: the text, the controls and the numbers still work.

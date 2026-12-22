@@ -28,19 +28,14 @@ const { system, next } = Astro.props;
     </div>
   </section>
 
-  <section class="solid" id="parts">
-    <div class="wrap">
-      <h2>What it is made of</h2>
-      <ul class="rows">
-        {system.parts.map(([name, text]) => (
-          <li>
-            <h3>{name}</h3>
-            <p>{text}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </section>
+  {system.steps.map((step) => (
+    <section class="live step" data-system={system.slug} data-focus={step.nodes.join(" ")}>
+      <div>
+        <h2>{step.name}</h2>
+        <p>{step.text}</p>
+      </div>
+    </section>
+  ))}
 
   {system.decisions.length > 0 && (
     <section class="solid" id="decisions">

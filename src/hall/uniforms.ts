@@ -25,6 +25,8 @@ export function createUniforms() {
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** Height of each shape in metres, for the level inside it. Zero for shapes without one. */
     uTall: { value: list(MAX_NODES, () => 0) },
+    /** 1 for nodes in the light, 0 for those the page is not talking about. */
+    uLit: { value: list(MAX_NODES, () => 1) },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },
     uCount: { value: 1 },
