@@ -2,6 +2,7 @@
 import { findSystem } from "../content/systems";
 import type { SystemDef } from "../content/types";
 import type { Hall } from "../hall/hall";
+import { neighbours } from "../hall/pick";
 import { OPENING, type View } from "../hall/shots";
 import {
   advance,
@@ -18,6 +19,7 @@ const READOUT_SECONDS = 0.12;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const canvas = byId<HTMLCanvasElement>("hall");
 const labels = byId("labels");
 const dock = byId("dock");
 const loadInput = byId<HTMLInputElement>("load");
@@ -31,6 +33,9 @@ let current: HTMLElement | undefined;
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
 let focus: string[] = [];
+/** The node under the pointer, and what it talks to. */
+let traced: string | undefined;
+let near: ReadonlySet<string> = new Set();
 
 function setLoad(load: number): void {
   controls.load = load;
@@ -44,6 +49,22 @@ function drop(id: string): void {
   toggleOutage(world, id);
   hall?.drop(id);
   readout();
+}
+
+function trace(id: string | undefined): void {
+  if (id === traced) return;
+  traced = id;
+  near = id && world ? neighbours(world.def, id) : new Set();
+  hall?.trace(id);
+  canvas.style.cursor = id ? "pointer" : "";
+  readout();
+}
+
+/** The node a pointer event means: a name, or the shape itself. */
+function nodeOf(e: MouseEvent): string | undefined {
+  if (document.body.classList.contains("reading")) return undefined;
+  if (e.target === canvas) return hall?.nodeAt(e.clientX, e.clientY);
+  return (e.target as Element).closest?.<HTMLElement>("#labels button")?.dataset.id;
 }
 
 function drawLabels(def: SystemDef): void {
@@ -90,7 +111,8 @@ function readout(): void {
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
-    const far = focus.length > 0 && !focus.includes(n.id) ? "far" : "";
+    const apart = traced ? !near.has(n.id) : focus.length > 0 && !focus.includes(n.id);
+    const far = apart ? "far" : "";
     button.className = s.down > 0 ? "down" : hot ? "hot" : far;
     button.setAttribute(
       "aria-label",
@@ -170,6 +192,7 @@ function follow(): void {
 
 function stand(slug: string): void {
   if (slug === world?.def.slug) return;
+  trace(undefined);
   world = createWorld(findSystem(slug));
   drawLabels(world.def);
   hall?.show(world);
@@ -205,7 +228,7 @@ async function openHall(): Promise<void> {
       import("../hall/assets").then((m) => m.loadHall(`${import.meta.env.BASE_URL}hall`)),
     ]);
     hall = new Hall({
-      canvas: byId<HTMLCanvasElement>("hall"),
+      canvas,
       coarsePointer: matchMedia("(pointer: coarse)").matches,
       reducedMotion,
       assets,
@@ -237,10 +260,21 @@ async function openHall(): Promise<void> {
 
 loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
 autoscaleInput.addEventListener("change", () => (controls.autoscale = autoscaleInput.checked));
-labels.addEventListener("click", (e) => {
-  const id = (e.target as HTMLElement).closest("button")?.dataset.id;
-  if (id) drop(id);
+for (const surface of [labels, canvas])
+  surface.addEventListener("click", (e) => {
+    const id = nodeOf(e);
+    if (id) drop(id);
+  });
+// A finger has no hover: it would leave the light on after the tap.
+document.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "touch") trace(nodeOf(e));
 });
+document.documentElement.addEventListener("pointerleave", () => trace(undefined));
+labels.addEventListener("focusin", (e) => {
+  if ((e.target as Element).matches(":focus-visible"))
+    trace((e.target as HTMLElement).closest("button")?.dataset.id);
+});
+labels.addEventListener("focusout", () => trace(undefined));
 document.addEventListener("click", (e) => {
   const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-scenario]")?.dataset.scenario;
   if (!slug || slug !== world?.def.slug) return;
@@ -249,7 +283,15 @@ document.addEventListener("click", (e) => {
   controls.autoscale = autoscaleInput.checked = true;
   if (id && world.nodes[id]!.down <= 0) drop(id);
 });
-addEventListener("scroll", follow, { passive: true });
+addEventListener(
+  "scroll",
+  () => {
+    // The shapes move away from under a resting pointer.
+    trace(undefined);
+    follow();
+  },
+  { passive: true },
+);
 document.addEventListener("astro:page-load", () => {
   mount();
   dock.hidden = false;
