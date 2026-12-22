@@ -65,16 +65,20 @@ float band(float d) {
   return a * 1.2 + b * .35;
 }`;
 
-/** Light hanging in the air: the moon beam and the glow around the system. Drawn once, small. */
-export const AIR_LIGHT = /* glsl */ `
-${HALL}
+/** Needs HALL. */
+export const MOON = /* glsl */ `
 // Moonlight at a point in the air, with the shadows of the bars across the oculus.
 float moonAt(vec3 p) {
   vec2 q = p.xz - OCULUS.xz + MOONWARD.xz / MOONWARD.y * (OCULUS.y - p.y);
   float edge = smoothstep(OCULUS_R, OCULUS_R - .5, length(q));
   vec2 g = abs(vec2(mod(q.x, 2.2), mod(q.y + 1.5, 3.)) - vec2(1.1, 1.5));
   return edge * smoothstep(.16, .42, g.x) * smoothstep(.16, .42, g.y);
-}
+}`;
+
+/** Light hanging in the air: the moon beam and the glow around the system. Drawn once, small. */
+export const AIR_LIGHT = /* glsl */ `
+${HALL}
+${MOON}
 float beam(vec3 eye, vec3 ray, float far) {
   // In coordinates sheared along the moonlight, the beam is an upright cylinder.
   vec2 k = MOONWARD.xz / MOONWARD.y;

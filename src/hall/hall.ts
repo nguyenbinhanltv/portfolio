@@ -9,6 +9,7 @@ import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import type { Cut, Order } from "./forms/worker";
 import { Orbit } from "./orbit";
+import { Pace } from "./pace";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { Lamps } from "./lamps";
@@ -16,7 +17,7 @@ import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { createRoom } from "./room";
 import { count } from "./stack";
-import { HEIGHT, type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
+import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
 import { createUniforms } from "./uniforms";
@@ -45,6 +46,8 @@ const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
 const COOL = new THREE.Vector3(0.45, 0.75, 1);
 const GOLD = new THREE.Vector3(1, 0.62, 0.22);
 const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
+/** Metres a second. A camera this slow moves the picture by less than a pixel in a second. */
+const STEADY = 0.01;
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** In units of ten jobs. */
@@ -148,6 +151,9 @@ export class Hall {
 
   private last = 0;
   private frames = 0;
+  private readonly pace = new Pace();
+  /** Metres a second of the camera. */
+  private travel = 0;
   private intro: number;
   /** Share of its capacity the system uses, 0 to 1, eased. */
   private effort = 0.35;
@@ -367,6 +373,7 @@ export class Hall {
     this.last = performance.now();
     const loop = (now: number) => {
       this.request = requestAnimationFrame(loop);
+      if (!this.pace.due(now, this.moving)) return;
       this.governor.frame(now - this.last);
       this.frame((now - this.last) / 1000);
       this.last = now;
@@ -416,6 +423,12 @@ export class Hall {
     renderer.render(this.scene, camera);
     this.post.render(renderer, camera, camera.position.distanceTo(this.target), quality.softFocus);
     this.placeLabels();
+  }
+
+  /** Whether a fast screen shows a difference between 60 pictures a second and more. */
+  private get moving(): boolean {
+    const opening = this.intro < 5 || this.uniforms.uMix.value < 1;
+    return opening || this.riding !== undefined || this.travel > STEADY;
   }
 
   /** Lines first, then surfaces under the moon, then the lamps, then matter. */
@@ -542,6 +555,7 @@ export class Hall {
     }
 
     const { pose } = rig;
+    const before = this.scratch.copy(camera.position);
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const back = pose.back * (1 + open * 0.3);
@@ -551,6 +565,7 @@ export class Hall {
       Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6),
       Math.cos(angle) * back,
     );
+    this.travel = before.distanceTo(camera.position) / dt;
     camera.fov = pose.fov + open * 8;
     camera.lookAt(target);
     camera.rotateZ(-mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02));

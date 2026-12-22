@@ -5,6 +5,7 @@ import { type Knob, restOf, turn } from "./forms/knob";
 import { FORM_GLSL } from "./forms/motion";
 import { MAX_PARTS, MOTIONS } from "./forms/types";
 import type { Cut } from "./forms/worker";
+import { createDust } from "./dust";
 import { TOWER_GLSL } from "./tower";
 import type { Quality } from "./quality";
 import {
@@ -260,20 +261,6 @@ void main() {
   vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z) * smoothstep(0., .05, uF[k].z));
 }`;
 
-const dustVertex = /* glsl */ `
-uniform float uT, uPx, uWave;
-uniform vec3 uCool;
-varying vec4 vC;
-void main() {
-  vec3 p = position;
-  p.x += sin(uT * .13 + p.z) * .5;
-  p.y = mod(p.y - uT * .05, 10.);
-  vec4 mv = viewMatrix * vec4(p, 1.);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1., .022 * uPx / -mv.z);
-  vC = vec4(uCool, .07 * smoothstep(8., 40., uWave) * smoothstep(1., 4., -mv.z));
-}`;
-
 const fillRandom = (random: Random, count: number, size: number) =>
   Float32Array.from({ length: count * size }, random);
 
@@ -373,13 +360,7 @@ export class Architecture {
         uF: { value: this.flow },
       },
     );
-    const specks = fillRandom(random, quality.dust, 3);
-    for (let i = 0; i < specks.length; i += 3) {
-      specks[i] = (specks[i]! - 0.5) * 20;
-      specks[i + 1]! *= 10;
-      specks[i + 2] = 11 - specks[i + 2]! * 22;
-    }
-    this.dust = points({ position: new THREE.BufferAttribute(specks, 3) }, dustVertex, uniforms);
+    this.dust = createDust(uniforms, air, quality.dust);
     this.shells = new Shells(uniforms);
     // Order matters: solid dots, then glass over the far ones, then the traffic.
     this.shells.mesh.renderOrder = 1;
