@@ -311,7 +311,9 @@ export class Hall {
       f.x += (rate - f.x) * quick;
       const { from, to } = world.def.links[i]!;
       const own = from === traced || to === traced;
-      const goal = traced ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
+      // Nothing hangs between two nodes that both lie on the floor.
+      const gone = world.nodes[from]!.down > 0 && world.nodes[to]!.down > 0;
+      const goal = gone ? 0 : traced ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
       f.z += (goal - f.z) * dim;
     });
     const alarm = Math.min(1, (1 - world.success) * 4);

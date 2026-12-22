@@ -70,12 +70,16 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   lab: { turn: 8, height: 1.1, back: 10.6, look: 3.6, fov: 47, shift: 0.17, lift: 0 },
   // From the gallery, down on the tower and the water under it.
   about: { turn: -24, height: 4.2, back: 11, look: 3.2, fov: 46, shift: 0.17, lift: 0.03 },
+  // For wrong addresses: down on the water, where the pieces of the system lie.
+  nothing: { turn: 16, height: 3.2, back: 11.6, look: 1.7, fov: 50, shift: 0.1, lift: 0 },
   // Back where the visit began, with the system whole again.
   contact: { turn: -8, height: 1.7, back: 12.6, look: 3.7, fov: 50, shift: 0.15, lift: 0.02 },
 };
 
 /** Here the system is only light in the air, so nothing competes with the words. */
 const DISSOLVED = new Set(["lab", "about"]);
+/** Shots without a standing system, so there is nothing to fit on a small screen. */
+const FREE = new Set([...DISSOLVED, "nothing"]);
 
 /** Phones on their side: the menu, and the share of the width that the words keep on the left. */
 const SIDE_MENU = 68;
@@ -120,7 +124,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     pose.turn *= 0.6;
     pose.shift = 0;
-    if (DISSOLVED.has(name)) {
+    if (FREE.has(name)) {
       // No system to fit, so these keep their own height and lens, a little wider.
       // The list of About is longer, so the tower stands higher and smaller.
       pose.fov += name === "about" ? 13 : 6;
@@ -141,7 +145,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   if (frame.layout === "side") {
     // Words on the left, the system on the right. Turns are smaller, or the rows would close up.
     pose.shift = SIDE_WORDS / 2 - 0.02;
-    if (DISSOLVED.has(name)) return pose;
+    if (FREE.has(name)) return pose;
     pose.turn *= 0.25;
     pose.height = mix(pose.height, 3.35, 0.4);
     pose.look = 3.35;
