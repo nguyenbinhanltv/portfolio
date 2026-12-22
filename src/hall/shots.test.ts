@@ -34,6 +34,23 @@ describe("shots", () => {
     ]);
   });
 
+  it("keeps the system above the words on every phone", () => {
+    for (const [width, height, hidden] of [
+      [390, 844, 0],
+      [390, 844, 90],
+      [375, 667, 0],
+      [360, 640, 60],
+      [768, 1024, 0],
+    ] as const) {
+      const pose = poseFor(at(OPENING), { width, height, hidden, portrait: true });
+      const scale = height / (2 * pose.back * Math.tan((pose.fov * Math.PI) / 360));
+      const middle = (0.5 - pose.lift) * height + 0.45 * scale;
+      expect(middle + 3.65 * scale).toBeLessThanOrEqual(height - hidden - 249);
+      expect(middle - 3.65 * scale).toBeGreaterThanOrEqual(87);
+      expect(4.5 * scale).toBeLessThanOrEqual(width);
+    }
+  });
+
   it("travels from one shot to the next", () => {
     const [a, b] = systems.map((s) => s.slug) as [string, string];
     for (const frame of [desktop, phone]) {

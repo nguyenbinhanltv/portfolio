@@ -462,55 +462,64 @@ footer {
   color: var(--dim);
 }
 
+/* The last sections stand in the hall too. The shade behind their words comes in with the first. */
+main::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #06080af2 22%, #06080aa8 50%, #06080a10 72%);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.reading main::before {
+  opacity: 1;
+}
+/* Words scroll under the name there, so the shade behind it is firmer. */
+.reading:not(.covered) nav {
+  background: none;
+}
+.reading:not(.covered) nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -56px;
+  z-index: -1;
+  background: linear-gradient(#06080af5, #06080ad0 45%, #06080a00);
+  pointer-events: none;
+}
+.solid[data-view] {
+  display: flex;
+  align-items: flex-end;
+  min-height: 100svh;
+  padding-bottom: 40px;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  scroll-margin-top: -72px;
+}
+.solid[data-view] .wrap {
+  width: 100%;
+  margin: 0;
+  pointer-events: auto;
+}
 @media (min-width: 861px) {
-  /* Project pages keep text beside the system. The home page leaves the hall alone. */
-  main:has(.work)::before {
-    content: "";
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: -1;
-    width: 52vw;
-    background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
-  }
-  /* The last sections stand in the hall too. The shade comes in with the first of them. */
-  main:not(:has(.work))::before {
-    content: "";
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: -1;
+  main::before {
+    right: auto;
     width: 68vw;
     background: linear-gradient(90deg, #06080ae0 10%, #06080ab8 52%, #06080a00);
-    opacity: 0;
-    transition: opacity 0.6s;
   }
-  .reading main::before {
-    opacity: 1 !important;
-  }
-  /* Words scroll under the name here, so the shade behind it is firmer. */
-  .reading nav {
-    background: none;
-  }
-  .reading nav::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 -56px;
-    z-index: -1;
-    background: linear-gradient(#06080af5, #06080ad0 45%, #06080a00);
-    pointer-events: none;
+  /* Project pages keep text beside the system all the way. */
+  main:has(.work)::before {
+    width: 52vw;
+    background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
+    opacity: 1;
   }
   .solid[data-view] {
-    display: flex;
     align-items: center;
-    min-height: 100svh;
-    border: 0;
-    background: none;
-    pointer-events: none;
-    scroll-margin-top: -72px;
+    padding-bottom: clamp(56px, 8vw, 110px);
   }
   .solid[data-view] .wrap {
     width: min(100%, 520px);
-    margin: 0;
-    pointer-events: auto;
   }
 }
 /* A little shade under the words and the controls. */

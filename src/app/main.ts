@@ -109,12 +109,9 @@ function tick(seconds: number): void {
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Narrow screens have no room beside the words, so there the last sections cover the hall. */
-const wide = matchMedia("(min-width: 861px)");
+/** The shot a section asks for. Sections without one cover the hall. */
 const stopOf = (section: HTMLElement) =>
-  "opening" in section.dataset
-    ? OPENING
-    : (section.dataset.system ?? (wide.matches ? section.dataset.view : undefined));
+  "opening" in section.dataset ? OPENING : (section.dataset.system ?? section.dataset.view);
 
 /** Where the reader stands between two systems. */
 function viewNow(): View {
@@ -244,7 +241,6 @@ document.addEventListener("click", (e) => {
   controls.autoscale = autoscaleInput.checked = true;
   if (id && world.nodes[id]!.down <= 0) drop(id);
 });
-wide.addEventListener("change", mount);
 addEventListener("scroll", follow, { passive: true });
 document.addEventListener("astro:page-load", () => {
   mount();
