@@ -66,8 +66,8 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   // From the side, so the chains recede in depth.
   vitachain: { turn: 22, height: 4.4, back: 12.2, look: 3.3, fov: 44, shift: 0, lift: 0.05 },
   // Below: words on the left, so the picture leans right.
-  // Low over the water, looking up into the lamp ring and the oculus.
-  lab: { turn: 8, height: 0.9, back: 9.6, look: 5.9, fov: 54, shift: 0.14, lift: 0 },
+  // Low over the water, looking up at the figure under the lamp ring.
+  lab: { turn: 8, height: 1.1, back: 10.6, look: 3.6, fov: 47, shift: 0.17, lift: 0 },
   // Level with the gallery, across the hall.
   about: { turn: -24, height: 5.4, back: 11.4, look: 4.6, fov: 50, shift: 0.12, lift: 0 },
   // Back where the visit began, with the system whole again.
@@ -107,6 +107,11 @@ export function travel(blend: number): number {
 /** How far the system has come apart, 0 whole to 1 dust. */
 export function dissolved(view: View): number {
   return mix(+DISSOLVED.has(view.from), +DISSOLVED.has(view.to), travel(view.blend));
+}
+
+/** How far the dust has gathered into the figure of the Lab, 0 to 1. */
+export function gathered(view: View): number {
+  return mix(+(view.from === "lab"), +(view.to === "lab"), travel(view.blend));
 }
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {

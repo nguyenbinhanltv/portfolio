@@ -9,7 +9,7 @@ import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality 
 import { neighbours, pick, type Target } from "./pick";
 import { createRoom } from "./room";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
-import { dissolved, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
+import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -241,8 +241,10 @@ export class Hall {
     this.readWorld(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
-    const { uAway } = uniforms;
-    uAway.value += (away - uAway.value) * (this.options.reducedMotion ? 1 : toward(dt, 2.6));
+    const { uAway, uFigure } = uniforms;
+    const ease = this.options.reducedMotion ? 1 : toward(dt, 2.6);
+    uAway.value += (away - uAway.value) * ease;
+    uFigure.value += (gathered(this.view) - uFigure.value) * ease;
     this.moveCamera(dt);
 
     if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {
