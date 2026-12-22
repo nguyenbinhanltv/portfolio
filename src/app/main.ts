@@ -313,6 +313,24 @@ addEventListener(
   },
   { passive: true },
 );
+/** Milliseconds for the words of a page to leave. They fade while the next page loads. */
+const LEAVE = 220;
+document.addEventListener("astro:before-preparation", (e) => {
+  const { loader } = e;
+  const root = document.documentElement;
+  root.classList.remove("arriving");
+  if (reducedMotion) return;
+  root.classList.add("leaving");
+  e.loader = async () => {
+    await Promise.all([loader(), new Promise((done) => setTimeout(done, LEAVE))]);
+  };
+});
+document.addEventListener("astro:after-swap", () => {
+  const root = document.documentElement;
+  root.classList.remove("leaving");
+  // Only after a page change: on the first visit the words are there from the start.
+  root.classList.add("arriving");
+});
 document.addEventListener("astro:page-load", () => {
   mount();
   dock.hidden = false;
