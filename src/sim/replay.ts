@@ -16,6 +16,11 @@ const RETURN = { before: 0.1, after: 1.5, pace: 0.7 };
 /** Waiting for a service is the dull part. */
 const OUT = 2;
 const USUAL = 1.1;
+/** How closely time follows a hand on the timeline, and how fast rain and sparks may run then. */
+const GRIP = 11;
+const FASTEST = 4;
+/** Close enough to the place where the hand let go, in seconds. */
+const THERE = 0.04;
 /** How quickly the pace changes. */
 const EASE = 6;
 
@@ -25,8 +30,8 @@ export function paceAt({ falls, returns }: Incident, at: number): number {
     at > event - before && at < event + after;
   const fall = falls.findIndex((f) => near(f.at, FALL));
   if (fall >= 0) return fall === 0 ? FALL.pace : NEXT_FALL;
-  if (returns.some((r) => near(r, RETURN))) return RETURN.pace;
-  return at > falls[0]!.at && at < (returns.at(-1) ?? 0) ? OUT : USUAL;
+  if (returns.some((r) => near(r.at, RETURN))) return RETURN.pace;
+  return at > falls[0]!.at && at < (returns.at(-1)?.at ?? 0) ? OUT : USUAL;
 }
 
 /** Shows an outage again in the world where it happened. The present waits, and comes back exactly. */
@@ -40,6 +45,9 @@ export class Replay {
   private readonly present: Bookmark;
   private back = 0;
   private fallen = 0;
+  /** The moment that a hand on the timeline points at. */
+  private wanted: number | undefined;
+  private letGo = false;
 
   constructor(
     readonly incident: Incident,
@@ -48,6 +56,26 @@ export class Replay {
   ) {
     this.present = new Bookmark(world, now);
     this.at = incident.seconds;
+  }
+
+  /** Whether time follows a hand. */
+  get held(): boolean {
+    return this.wanted !== undefined;
+  }
+
+  /** A hand takes the timeline here. Time goes there, either way, and waits. */
+  seek(at: number): void {
+    this.wanted = Math.min(this.incident.seconds, Math.max(0, at));
+    this.letGo = false;
+    if (this.back >= REWIND + PAUSE) return;
+    // It did not wait for the beginning. What lies behind has fallen already.
+    this.back = REWIND + PAUSE;
+    this.fallen = this.incident.falls.filter((f) => f.at <= this.at).length;
+  }
+
+  /** The hand lets go. Once time has arrived there, it runs on. */
+  release(): void {
+    this.letGo = true;
   }
 
   /** Moves on by real seconds. Says how the controls stood, and calls `onFall` for what falls. */
@@ -60,13 +88,24 @@ export class Replay {
       this.turn(way < 1 ? BACKWARD : 0, seconds);
       return incident.show(this.at, world);
     }
-    this.turn(paceAt(incident, this.at), seconds);
-    this.at += seconds * Math.max(0, this.tempo);
-    if (this.at >= incident.seconds) this.over = true;
+    if (this.wanted !== undefined) this.follow(this.wanted, seconds);
+    else {
+      this.turn(paceAt(incident, this.at), seconds);
+      this.at += seconds * Math.max(0, this.tempo);
+      if (this.at >= incident.seconds) this.over = true;
+    }
     const settings = incident.show(this.at, world);
-    for (; incident.falls[this.fallen]?.at! <= this.at; this.fallen++)
-      onFall(incident.falls[this.fallen]!.id);
+    const { falls } = incident;
+    while (this.fallen > 0 && falls[this.fallen - 1]!.at > this.at) this.fallen--;
+    for (; falls[this.fallen]?.at! <= this.at; this.fallen++) onFall(falls[this.fallen]!.id);
     return settings;
+  }
+
+  private follow(wanted: number, seconds: number): void {
+    const step = (wanted - this.at) * (1 - Math.exp(-seconds * GRIP));
+    this.at += step;
+    this.tempo = Math.min(FASTEST, Math.max(-FASTEST, step / seconds));
+    if (this.letGo && Math.abs(wanted - this.at) < THERE) this.wanted = undefined;
   }
 
   private turn(goal: number, seconds: number): void {

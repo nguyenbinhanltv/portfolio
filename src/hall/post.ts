@@ -99,11 +99,26 @@ void main() {
   gl_FragColor = vec4(sum.rgb / max(sum.a, 1e-4), min(sum.a, 1.));
 }`;
 
+/**
+ * Averaging four by four samples hides the grain of the beam. One texel for each corner between them,
+ * so that a single smooth read gives the lens the average around any point.
+ */
+const gatherFragment = /* glsl */ `
+varying vec2 vU;
+uniform sampler2D tAirLight;
+uniform vec2 uAirSize;
+void main() {
+  vec2 corner = (vU * (uAirSize + 1.) - .5) / uAirSize, one = 1. / uAirSize;
+  vec3 c = texture2D(tAirLight, corner + one).rgb + texture2D(tAirLight, corner - one).rgb;
+  c += texture2D(tAirLight, corner + one * vec2(1, -1)).rgb + texture2D(tAirLight, corner + one * vec2(-1, 1)).rgb;
+  gl_FragColor = vec4(c * .25, 1.);
+}`;
+
 const lensFragment = /* glsl */ `
 ${FOCUS}
 varying vec2 vU;
-uniform sampler2D tScene, tBloom, tAirLight, tSoft;
-uniform vec2 uAirTexel;
+uniform sampler2D tScene, tBloom, tGathered, tSoft;
+uniform vec2 uAirSize, uHalfSize;
 uniform float uT, uAspect;
 vec3 film(vec3 x) {
   x *= .92;
@@ -113,18 +128,15 @@ void main() {
   vec2 q = vU - .5;
   float e = length(q * vec2(min(uAspect, 1.6), 1.));
   vec2 split = q * e * e * .0018;
-  vec3 c = vec3(texture2D(tScene, vU + split).r, texture2D(tScene, vU).g, texture2D(tScene, vU - split).b);
+  vec4 here = texture2D(tScene, vU);
+  vec3 c = vec3(texture2D(tScene, vU + split).r, here.g, texture2D(tScene, vU - split).b);
   if (uSoft > 0.) {
     vec4 soft = texture2D(tSoft, vU);
-    c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(texture2D(tScene, vU).a) * soft.a);
+    c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(here.a) * soft.a);
   }
 
   c += texture2D(tBloom, vU).rgb * .15;
-  // Averaging sixteen taps hides the grain of the beam samples.
-  vec3 air = vec3(0.);
-  for (float x = -1.5; x < 2.; x++) for (float y = -1.5; y < 2.; y++)
-    air += texture2D(tAirLight, vU + vec2(x, y) * uAirTexel).rgb;
-  c += air / 16.;
+  c += texture2D(tGathered, (vU * uAirSize + .5) / uHalfSize).rgb;
   c *= 1. - smoothstep(.35, 1.05, e) * .72;
   c = film(c * 1.12);
   c = mix(c, c * c * (3. - 2. * c), .35);
@@ -137,7 +149,7 @@ const target = (options: THREE.RenderTargetOptions = {}) =>
   new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...options });
 
 /**
- * For light without alpha: 4 bytes a pixel instead of 8. The blur of the bloom and the sixteen taps
+ * For light without alpha: 4 bytes a pixel instead of 8. The blur of the bloom and the sixteen samples
  * of the air hide its coarser steps. Some phones can only draw into the larger one.
  */
 const lightTarget = (compact: boolean) =>
@@ -184,6 +196,7 @@ export class Post {
   private readonly air;
   private readonly halve;
   private readonly soft;
+  private readonly gather;
   private readonly lens;
   private readonly focus;
 
@@ -228,14 +241,21 @@ export class Post {
       { tHalf: { value: this.halved.texture }, uReach: { value: new THREE.Vector2() } },
       softFragment,
     );
+    const airSize = { uAirSize: { value: new THREE.Vector2(1, 1) } };
+    this.gather = material(
+      { ...airSize, tAirLight: { value: this.airLight.texture } },
+      gatherFragment,
+    );
     this.lens = material(
       {
         ...this.focus,
         tScene: { value: this.main.texture },
         tSoft: { value: this.blurred.texture },
         tBloom: { value: this.ups[0]!.texture },
-        tAirLight: { value: this.airLight.texture },
-        uAirTexel: { value: new THREE.Vector2() },
+        ...airSize,
+        // In a corner of the half-size picture, which has done its work by then.
+        tGathered: { value: this.halved.texture },
+        uHalfSize: { value: new THREE.Vector2(1, 1) },
         uT: uniforms.uT,
         uAspect: { value: 1 },
       },
@@ -245,9 +265,9 @@ export class Post {
 
   /** Builds all shaders, so that the first frame does not wait for them. */
   compile(renderer: THREE.WebGLRenderer): Promise<unknown> {
-    const { halve, soft, air, down, up, lens } = this;
+    const { halve, soft, air, gather, down, up, lens } = this;
     return Promise.all(
-      [halve, soft, air, down, up, lens].map((shader) => {
+      [halve, soft, air, gather, down, up, lens].map((shader) => {
         this.quad.material = shader;
         renderer.setRenderTarget(shader === lens ? null : this.halved);
         return renderer.compileAsync(this.quad, this.camera);
@@ -257,11 +277,12 @@ export class Post {
 
   /** Every shader once, each into a picture like the one it draws later. */
   passes(renderer: THREE.WebGLRenderer): (() => void)[] {
-    const { halve, soft, air, down, up, lens } = this;
+    const { halve, soft, air, gather, down, up, lens } = this;
     return [
       () => this.pass(renderer, halve, this.halved),
       () => this.pass(renderer, soft, this.blurred),
       () => this.pass(renderer, air, this.airLight),
+      () => this.pass(renderer, gather, this.halved),
       () => this.pass(renderer, down, this.downs[0]!),
       () => this.pass(renderer, up, this.ups[0]!),
       () => {
@@ -288,7 +309,8 @@ export class Post {
     for (const t of [this.halved, this.blurred]) t.setSize(half(width, 1), half(height, 1));
     this.halve.uniforms.uTexel.value.set(1 / width, 1 / height);
     this.soft.uniforms.uReach.value.set((REACH * height) / width, REACH);
-    this.lens.uniforms.uAirTexel.value.set(1 / w, 1 / h);
+    this.gather.uniforms.uAirSize.value.set(w, h);
+    this.lens.uniforms.uHalfSize.value.set(this.halved.width, this.halved.height);
     this.lens.uniforms.uAspect.value = width / height;
   }
 
@@ -299,7 +321,7 @@ export class Post {
     focus: number,
     soft: boolean,
   ): void {
-    const { down, up, air, lens } = this;
+    const { down, up, air, gather, lens, halved, airLight } = this;
     this.focus.uClip.value.set(camera.near, camera.far);
     this.focus.uFocus.value = focus;
     // The wireframe has no depth to focus on, so the lens settles while the surfaces arrive.
@@ -312,7 +334,10 @@ export class Post {
     }
     air.uniforms.uUnproject.value.copy(camera.projectionMatrixInverse);
     air.uniforms.uCamera.value.copy(camera.matrixWorld);
-    this.pass(renderer, air, this.airLight);
+    this.pass(renderer, air, airLight);
+    halved.viewport.set(0, 0, airLight.width + 1, airLight.height + 1);
+    this.pass(renderer, gather, halved);
+    halved.viewport.set(0, 0, halved.width, halved.height);
     let source = this.main;
     this.downs.forEach((t, i) => {
       down.uniforms.tSource.value = source.texture;

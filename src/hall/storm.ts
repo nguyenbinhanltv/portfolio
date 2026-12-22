@@ -8,6 +8,8 @@ export const THUNDER = 0.35;
 const AGAIN = 0.17;
 const REST = 3;
 const OVER = 1.2;
+/** What is left of the light in the hall while a hand holds the time. */
+const FAINT = 0.12;
 
 /**
  * How bright a flash is, `t` seconds after it struck: two strokes along the same way, then an
@@ -60,18 +62,21 @@ void main() {
 }`;
 
 const fragment = /* glsl */ `
-uniform float uFlash;
+uniform float uBolt;
 varying float vAcross, vThin;
 void main() {
   float r = abs(vAcross), core = smoothstep(.22, .04, r) * 9. + pow(1. - r, 3.) * .9;
   // Alpha above 1 tells the lens to keep it sharp.
-  gl_FragColor = vec4(vec3(.74, .86, 1.) * core * vThin, core) * uFlash;
+  gl_FragColor = vec4(vec3(.74, .86, 1.) * core * vThin, core) * uBolt;
 }`;
 
 /** Lightning through the oculus into a service that fails in a downpour. */
 export class Storm {
   readonly mesh: THREE.Mesh;
   private since = Infinity;
+  private readonly bolt = { value: 0 };
+  /** Whether the hall stays dark around the lightning. */
+  private faint = false;
 
   constructor(private readonly uniforms: Uniforms) {
     const position: number[] = [];
@@ -91,7 +96,7 @@ export class Storm {
       geometry,
       new THREE.ShaderMaterial({
         ...ADDITIVE,
-        uniforms: { ...uniforms },
+        uniforms: { ...uniforms, uBolt: this.bolt },
         vertexShader: vertex,
         fragmentShader: fragment,
         side: THREE.DoubleSide,
@@ -108,12 +113,31 @@ export class Storm {
     if (uRain.value < THUNDER || this.since < REST) return false;
     uStrike.value.set(x, y, z, (uT.value * 7.3) % 97);
     this.since = 0;
+    this.faint = false;
+    return true;
+  }
+
+  /**
+   * Shows the lightning that hit this place so many seconds ago, for a hand that moves time to and
+   * fro. Such a hand could make the hall flash quickly, so then only the bolt itself is bright.
+   * Says whether there was one.
+   */
+  hold(place: THREE.Vector3 | undefined, since: number): boolean {
+    const { uRain, uStrike } = this.uniforms;
+    const struck = place !== undefined && uRain.value >= THUNDER;
+    this.since = struck ? since : Infinity;
+    this.faint = true;
+    if (!struck) return false;
+    const { x, y, z } = place;
+    // The same bolt as before, if there has been one here.
+    if (uStrike.value.x !== x || uStrike.value.z !== z) uStrike.value.set(x, y, z, 7.3);
     return true;
   }
 
   step(dt: number): void {
     const flash = flashAt(this.since);
-    this.uniforms.uFlash.value = flash;
+    this.bolt.value = flash;
+    this.uniforms.uFlash.value = this.faint ? flash * FAINT : flash;
     this.mesh.visible = flash > 0.03;
     // The first picture of a flash shows it at its brightest.
     this.since += dt;

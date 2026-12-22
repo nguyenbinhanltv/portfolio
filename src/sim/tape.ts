@@ -102,9 +102,24 @@ export class Incident {
     private readonly rows: Float32Array,
     private readonly width: number,
     readonly falls: readonly { id: string; at: number }[],
-    readonly returns: readonly number[],
+    readonly returns: readonly { id: string; at: number }[],
   ) {
     this.seconds = (rows.length / width - 1) / RATE;
+  }
+  /** The last fall up to this moment. */
+  lastFall(at: number): { id: string; at: number } | undefined {
+    return this.falls.findLast((fall) => fall.at <= at);
+  }
+  /**
+   * What a service has been through by this moment: the seconds it lay on the floor, and those since
+   * it came back, which are below 0 while it lies there. Undefined if it never moved.
+   */
+  fateOf(id: string, at: number): { lay: number; back: number } | undefined {
+    const fall = this.falls.findLast((f) => f.id === id && f.at <= at);
+    if (!fall) return undefined;
+    const back = this.returns.find((r) => r.id === id && r.at > fall.at);
+    if (!back || back.at > at) return { lay: at - fall.at, back: -1 };
+    return { lay: back.at - fall.at, back: at - back.at };
   }
   /** Sets the world to this moment. */
   show(seconds: number, world: World): Settings {
@@ -132,7 +147,7 @@ export class Tape {
   private upSince = 0;
   private readonly down = new Set<string>();
   private falls: { id: string; row: number }[] = [];
-  private returns: number[] = [];
+  private returns: { id: string; row: number }[] = [];
 
   constructor(private readonly world: World) {
     this.width = widthOf(world);
@@ -162,7 +177,7 @@ export class Tape {
         this.falls.push({ id, row });
       } else {
         down.delete(id);
-        this.returns.push(row);
+        this.returns.push({ id, row });
       }
     }
     if (down.size > 0) this.upSince = row;
@@ -177,10 +192,11 @@ export class Tape {
       const at = (row % most) * width;
       kept.set(rows.subarray(at, at + width), (row - first) * width);
     }
-    const falls = this.falls
-      .filter(({ row }) => row >= first)
-      .map(({ id, row }) => ({ id, at: (row - first) / RATE }));
-    const returns = this.returns.filter((row) => row >= first).map((row) => (row - first) / RATE);
+    const timed = (events: { id: string; row: number }[]) =>
+      events
+        .filter(({ row }) => row >= first)
+        .map(({ id, row }) => ({ id, at: (row - first) / RATE }));
+    const [falls, returns] = [timed(this.falls), timed(this.returns)];
     this.began = undefined;
     // Too long ago to still see how it began.
     if (falls[0] && world.def.nodes.some((n) => n.id === falls[0]!.id))

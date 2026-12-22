@@ -42,7 +42,7 @@ const loadInput = byId<HTMLInputElement>("load");
 const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
 const replayButton = byId<HTMLButtonElement>("replay");
-const timeline = byId("timeline");
+const timeline = byId<HTMLInputElement>("timeline");
 
 const controls = {
   load: Number(loadInput.value),
@@ -70,6 +70,8 @@ const pour = new Pour();
 /** Records what happens, and shows the last outage again. */
 let tape: Tape | undefined;
 let replay: Replay | undefined;
+/** Whether a hand is on the timeline. */
+let grabbed = false;
 /** Services that an address wants down, and the seconds until they fall. */
 let due: { slug: string; ids: string[]; seconds: number } | undefined;
 
@@ -92,14 +94,15 @@ function startReplay(): void {
   if (!world || !hall || !incident) return;
   pour.cancel();
   trace(undefined);
-  const { falls, returns, seconds } = incident;
-  hall.recall(falls[0]!.id);
+  const { returns, seconds } = incident;
+  hall.recall(incident);
   replay = new Replay(incident, world, { ...controls });
   // The part of the line in which something was down is red.
   const from = `${(LEAD / seconds) * 100}%`;
-  const to = `${((returns.at(-1) ?? seconds) / seconds) * 100}%`;
+  const to = `${((returns.at(-1)?.at ?? seconds) / seconds) * 100}%`;
   timeline.style.setProperty("--from", from);
   timeline.style.setProperty("--to", to);
+  timeline.max = String(seconds);
   offerReplay();
 }
 
@@ -108,6 +111,8 @@ function endReplay(): void {
   if (!replay) return;
   setControls(replay.end());
   replay = undefined;
+  // The hand may still be there, but the line goes away.
+  grabbed = false;
   if (hall?.recalled) hall.leave();
   offerReplay();
   readout();
@@ -124,9 +129,12 @@ function offerReplay(): void {
 function playBack(seconds: number): void {
   if (!replay || !hall) return;
   setControls(replay.step(seconds, (id) => hall!.drop(id)));
-  if (!reducedMotion) hall.tempo = replay.tempo;
-  const left = 1 - replay.at / replay.incident.seconds;
-  timeline.style.clipPath = `inset(0 ${(left * 100).toFixed(2)}% 0 0)`;
+  hall.follows(replay);
+  if (!grabbed) timeline.value = String(replay.at);
+  timeline.style.setProperty(
+    "--fill",
+    `${((replay.at / replay.incident.seconds) * 100).toFixed(2)}%`,
+  );
   if (replay.over) endReplay();
 }
 
@@ -654,6 +662,32 @@ limitInput.addEventListener("change", () => {
   record();
 });
 replayButton.addEventListener("click", () => (replay ? endReplay() : startReplay()));
+// Some phones move a slider only by its thumb, which is a hairline here. So the whole line listens.
+const seekTo = (e: PointerEvent) => {
+  if (!replay) return;
+  const { left, width } = timeline.getBoundingClientRect();
+  const at = Math.min(1, Math.max(0, (e.clientX - left) / width)) * replay.incident.seconds;
+  timeline.value = String(at);
+  replay.seek(at);
+};
+timeline.addEventListener("pointerdown", (e) => {
+  if (!replay || e.button > 0) return;
+  grabbed = true;
+  timeline.setPointerCapture(e.pointerId);
+  seekTo(e);
+});
+timeline.addEventListener("pointermove", (e) => grabbed && seekTo(e));
+for (const sign of ["pointerup", "pointercancel", "lostpointercapture"])
+  timeline.addEventListener(sign, () => {
+    grabbed = false;
+    replay?.release();
+  });
+// Keys, and the tools of people who do not use a pointer.
+timeline.addEventListener("input", () => {
+  if (grabbed || !replay) return;
+  replay.seek(Number(timeline.value));
+  replay.release();
+});
 const wasHeld = holding(
   [labels, canvas],
   (e) => {

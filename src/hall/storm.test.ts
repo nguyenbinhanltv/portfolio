@@ -49,4 +49,28 @@ describe("lightning", () => {
     expect(flashes).toBeLessThan(4);
     expect(uniforms.uStrike.value.x).toBe(0);
   });
+
+  it("hangs in the air under a hand, without lighting up the hall", () => {
+    const { uniforms, storm: s } = storm(1);
+    const place = new THREE.Vector3(1, 3, 0);
+    for (let i = 0; i < 200; i++) {
+      expect(s.hold(place, 0.02)).toBe(true);
+      s.step(1e-4);
+      expect(s.mesh.visible).toBe(true);
+      expect(uniforms.uFlash.value).toBeLessThan(0.15);
+    }
+    // Time runs on, then something else is hit.
+    for (let i = 0; i < 240; i++) s.step(1 / 60);
+    expect(s.mesh.visible).toBe(false);
+    s.strike(new THREE.Vector3());
+    s.step(1 / 60);
+    expect(uniforms.uFlash.value).toBeGreaterThan(1);
+  });
+
+  it("stays away from a hand on a dry day", () => {
+    const { storm: s } = storm(0);
+    expect(s.hold(new THREE.Vector3(), 0.02)).toBe(false);
+    s.step(1e-4);
+    expect(s.mesh.visible).toBe(false);
+  });
 });

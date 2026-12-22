@@ -46,7 +46,7 @@ describe("the tape", () => {
     const { falls, returns, seconds } = tape.incident!;
     expect(falls.map((f) => f.id)).toEqual(["work"]);
     expect(falls[0]!.at).toBeCloseTo(LEAD, 0);
-    expect(returns[0]! - falls[0]!.at).toBeCloseTo(OUTAGE_SECONDS, 0);
+    expect(returns[0]!.at - falls[0]!.at).toBeCloseTo(OUTAGE_SECONDS, 0);
     expect(seconds).toBeCloseTo(LEAD + OUTAGE_SECONDS + SETTLED, 0);
     // Any moment of it is a sound world, with the service down in the middle.
     expect(tape.incident!.show(0.5, world)).toEqual(usual);
@@ -132,6 +132,77 @@ describe("the replay", () => {
     const { tape } = outage();
     const { falls, returns } = tape.incident!;
     expect(paceAt(tape.incident!, falls[0]!.at + 4)).toBeGreaterThan(1.5);
-    expect(paceAt(tape.incident!, returns[0]! + 0.5)).toBeLessThan(1);
+    expect(paceAt(tape.incident!, returns[0]!.at + 0.5)).toBeLessThan(1);
+  });
+
+  it("knows how long a service has lain there, and how long it has been back", () => {
+    const { incident } = outage().tape;
+    const [fall, back] = [incident!.falls[0]!.at, incident!.returns[0]!.at];
+    expect(incident!.fateOf("work", fall - 0.1)).toBeUndefined();
+    expect(incident!.fateOf("api", back)).toBeUndefined();
+    const down = incident!.fateOf("work", fall + 2)!;
+    expect(down.lay).toBeCloseTo(2);
+    expect(down.back).toBeLessThan(0);
+    const after = incident!.fateOf("work", back + 1)!;
+    expect(after.back).toBeCloseTo(1);
+    expect(after.lay).toBeCloseTo(OUTAGE_SECONDS, 0);
+  });
+
+  describe("under a hand", () => {
+    const start = () => {
+      const { world, tape } = outage();
+      const now = copy({ ...world, def: 0 });
+      const replay = new Replay(tape.incident!, world, usual);
+      const fell: string[] = [];
+      const run = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 60) replay.step(1 / 60, (id) => fell.push(id));
+      };
+      return { world, replay, now, fell, run, fall: tape.incident!.falls[0]!.at };
+    };
+
+    it("goes where the hand points, and stands still there", () => {
+      const { world, replay, run, fall, now } = start();
+      run(0.5);
+      replay.seek(fall + 1);
+      run(2);
+      expect(replay.at).toBeCloseTo(fall + 1);
+      expect(Math.abs(replay.tempo)).toBeLessThan(0.01);
+      expect(world.nodes.work!.down).toBeCloseTo(OUTAGE_SECONDS - 1, 0);
+      run(30);
+      expect(replay.at).toBeCloseTo(fall + 1);
+      replay.end();
+      expect({ ...world, def: 0 }).toEqual(now);
+    });
+
+    it("lets a service fall again whenever time passes that moment forward", () => {
+      const { replay, fell, run, fall } = start();
+      replay.seek(fall + 2);
+      run(1);
+      // It lay there when the hand came.
+      expect(fell).toEqual([]);
+      replay.seek(fall - 1);
+      run(1);
+      expect(fell).toEqual([]);
+      replay.seek(fall + 1);
+      run(1);
+      expect(fell).toEqual(["work"]);
+    });
+
+    it("runs on once the hand lets go, even after a short tap", () => {
+      const { replay, run, fall } = start();
+      replay.seek(fall + 3);
+      replay.release();
+      run(0.1);
+      expect(replay.held).toBe(true);
+      run(1);
+      expect(replay.held).toBe(false);
+      expect(replay.at).toBeGreaterThan(fall + 3);
+      replay.seek(1e9);
+      run(2);
+      expect(replay.over).toBe(false);
+      replay.release();
+      run(0.5);
+      expect(replay.over).toBe(true);
+    });
   });
 });
