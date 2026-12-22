@@ -688,7 +688,7 @@ export class Hall {
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
     this.torch.step(real, dark, this.pointing ? this.pointer : undefined, camera);
-    this.blueprint.step(real, this.pointer, camera);
+    this.blueprint.step(real, this.pointer, camera, this.storm.since);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
       // A link may begin with a high load. Then it already pours when the hall lights up.

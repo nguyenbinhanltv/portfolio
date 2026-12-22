@@ -11,29 +11,62 @@ const OPENS = 5.5;
 const SHUTS = 7.5;
 const FOLLOWS = 11;
 
+/** Lightning shows the bones of the whole hall for this long. Seconds. */
+const EXPOSED = 0.3;
+/** Then the drawing draws in on what was struck, and is gone after that. */
+const CLOSED = 2.3;
+/** From any shape to the furthest corner of the hall. Metres. */
+const WHOLE = 22;
+
+/** Radius of the drawing, so many seconds after lightning struck. */
+export function exposed(since: number): number {
+  if (since < 0 || since >= CLOSED) return 0;
+  const way = Math.max(0, since - EXPOSED) / (CLOSED - EXPOSED);
+  // Fast over the walls, slow around the shape in the middle, where the eye should end.
+  return WHOLE * (1 - way) ** 2.6;
+}
+
 /** Around the hand that holds the hall, the finished room falls back into the drawing it was built from. */
 export class Blueprint {
   /** Whether a hand holds it open. */
   held = false;
   /** 0 is shut, 1 is open. */
   private open = 0;
+  /** Seconds since the last lightning that a hand kept from showing. */
+  private missed = Infinity;
   private readonly at = new THREE.Vector2();
   private readonly ray = new THREE.Vector3();
 
   constructor(
-    private readonly uniforms: Pick<Uniforms, "uPlan">,
+    private readonly uniforms: Pick<Uniforms, "uPlan" | "uStrike">,
     private readonly calm: boolean,
   ) {}
 
+  /** Whether there is no drawing to be seen, neither a hand's nor lightning's. */
   get shut(): boolean {
-    return this.open === 0;
+    return this.open === 0 && this.uniforms.uPlan.value.w === 0;
   }
 
-  /** `pointer` is where the hand is, -1 to 1. */
-  step(dt: number, pointer: THREE.Vector2, camera: THREE.PerspectiveCamera): void {
-    const { uPlan } = this.uniforms;
+  /** `pointer` is where the hand is, -1 to 1. `struck`: seconds since the last lightning. */
+  step(
+    dt: number,
+    pointer: THREE.Vector2,
+    camera: THREE.PerspectiveCamera,
+    struck = Infinity,
+  ): void {
+    const { uPlan, uStrike } = this.uniforms;
     const goal = Number(this.held);
-    if (goal === 0 && this.open === 0) return;
+    if (goal === 0 && this.open === 0) {
+      const { x, y, z } = uStrike.value;
+      // It must not jump out half way once the hand lets go. Only a new one starts from the beginning.
+      if (struck < this.missed) this.missed = Infinity;
+      else this.missed = this.missed === Infinity ? Infinity : struck;
+      // Nobody should see the whole hall change at once who asked for less motion.
+      const free = !this.calm && this.missed === Infinity;
+      uPlan.value.set(x, y, z, free ? exposed(struck) : 0);
+      return;
+    }
+    this.missed = struck;
     // It opens where the hand is, not where the last one was.
     const way = this.open === 0 || this.calm ? 1 : 1 - Math.exp(-dt * FOLLOWS);
     if (this.held) this.at.lerp(pointer, way);

@@ -73,7 +73,8 @@ void main() {
 /** Lightning through the oculus into a service that fails in a downpour. */
 export class Storm {
   readonly mesh: THREE.Mesh;
-  private since = Infinity;
+  /** Seconds since the last one struck. */
+  since = Infinity;
   private readonly bolt = { value: 0 };
   /** Whether the hall stays dark around the lightning. */
   private faint = false;

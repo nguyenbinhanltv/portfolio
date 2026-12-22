@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { Blueprint } from "./blueprint";
+import { Blueprint, exposed } from "./blueprint";
 import { createUniforms } from "./uniforms";
 
 const FRAME = 1 / 60;
@@ -10,7 +10,7 @@ function setUp({ calm = false, aspect = 16 / 9 } = {}) {
   camera.position.set(0, 3, 12);
   camera.lookAt(0, 3, 0);
   camera.updateMatrixWorld();
-  const uniforms = { uPlan: { value: createUniforms().uPlan.value } };
+  const uniforms = createUniforms();
   const plan = new Blueprint(uniforms, calm);
   const run = (seconds: number, x = 0, y = 0) => {
     for (let t = 0; t < seconds; t += FRAME) plan.step(FRAME, new THREE.Vector2(x, y), camera);
@@ -18,7 +18,7 @@ function setUp({ calm = false, aspect = 16 / 9 } = {}) {
   const { value } = uniforms.uPlan;
   /** The middle of the drawing on screen. */
   const spot = () => new THREE.Vector3(value.x, value.y, value.z).project(camera);
-  return { plan, run, spot, value };
+  return { plan, run, spot, value, camera, uniforms };
 }
 
 describe("the blueprint", () => {
@@ -79,5 +79,44 @@ describe("the blueprint", () => {
       return value.w;
     };
     expect(size(0.46)).toBeLessThan(size(1.78) * 0.8);
+  });
+
+  it("is laid bare by lightning, and draws in on what was struck", () => {
+    const { plan, camera, uniforms, value } = setUp();
+    uniforms.uStrike.value.set(2, 3, 0, 7);
+    plan.step(FRAME, new THREE.Vector2(), camera, 0);
+    // Every corner of the hall, seen from there.
+    expect(value.w).toBeGreaterThan(18);
+    expect(value.toArray().slice(0, 3)).toEqual([2, 3, 0]);
+    for (let t = 0; t < 3; t += FRAME) expect(exposed(t + FRAME)).toBeLessThanOrEqual(exposed(t));
+    plan.step(FRAME, new THREE.Vector2(), camera, 3);
+    expect(value.w).toBe(0);
+  });
+
+  it("stays with the hand when lightning strikes meanwhile", () => {
+    const { plan, run, camera, spot, value } = setUp();
+    plan.held = true;
+    run(1, 0.4, 0.1);
+    const hand = new THREE.Vector2(0.4, 0.1);
+    let t = 0;
+    for (; t < 0.5; t += FRAME) plan.step(FRAME, hand, camera, t);
+    expect(spot().x).toBeCloseTo(0.4, 2);
+    // Let go in the middle of it: the drawing shuts and does not jump to the lightning.
+    plan.held = false;
+    for (let last = value.w; t < 2; t += FRAME, last = value.w) {
+      plan.step(FRAME, hand, camera, t);
+      expect(value.w).toBeLessThanOrEqual(last);
+    }
+    expect(plan.shut).toBe(true);
+    // The next one shows again.
+    plan.step(FRAME, hand, camera, 0);
+    expect(value.w).toBeGreaterThan(18);
+    expect(plan.shut).toBe(false);
+  });
+
+  it("leaves the hall alone for visitors who want less motion", () => {
+    const { plan, camera, value } = setUp({ calm: true });
+    plan.step(FRAME, new THREE.Vector2(), camera, 0);
+    expect(value.w).toBe(0);
   });
 });
