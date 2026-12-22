@@ -8,7 +8,7 @@ import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { neighbours, pick, type Target } from "./pick";
 import { createRoom } from "./room";
-import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
+import { HEIGHT, type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
@@ -372,8 +372,9 @@ export class Hall {
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
       // Shapes grow with their instances, so names move down with the lower edge.
-      const grown = 1 + 0.13 * Math.max(this.uniforms.uN.value[i]!.w - 1, 0);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout] * grown;
+      const grown = 0.13 * Math.max(this.uniforms.uN.value[i]!.w - 1, 0);
+      const edge = (HEIGHT[n.kind] / 2) * nodeScale(this.layout) * grown;
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout] + edge;
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;
