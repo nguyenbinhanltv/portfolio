@@ -6,6 +6,7 @@ import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
 import { neighbours } from "../hall/pick";
 import { dip, OPENING, type View } from "../hall/shots";
+import { hourOf } from "../hall/sky";
 import {
   advance,
   createWorld,
@@ -212,6 +213,9 @@ function tick(seconds: number): void {
   }
 }
 
+/** The hall follows the clock of the visitor. `?hour=18` shows it at another time. */
+const asked = Number.parseFloat(new URLSearchParams(location.search).get("hour") ?? "");
+
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The shot a section asks for. Sections without one cover the hall. */
@@ -396,6 +400,7 @@ async function openHall(): Promise<void> {
       world,
       ahead: systems.filter((d) => sections.some((s) => s.dataset.system === d.slug)),
       view: viewNow(),
+      hour: () => (Number.isNaN(asked) ? hourOf(new Date()) : asked),
       onFrame: tick,
       onLabels(points, visible) {
         points.forEach(({ x, y }, i) => {

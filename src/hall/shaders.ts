@@ -6,7 +6,7 @@ export const MAX_LINKS = 10;
 
 export const HALL = /* glsl */ `
 uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir;
-uniform vec3 uGlow, uCool, uWarm, uLightScale;
+uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
 
@@ -46,7 +46,9 @@ vec3 lampLight(vec3 p) {
   vec2 l = mix(all, near, smoothstep(3., 9., length(p.xz)));
   return uWarm * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
 }
-vec3 lightFrom(vec3 a, vec3 p) { return uCool * a.x + lampLight(p) * a.y + uGlow * uHolo * a.z; }`;
+// The bake holds the beam and the light of the sky in one number. Only the beam gets this bright.
+vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }
+vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z; }`;
 
 /** The same, plus what every surface needs: distance haze and the wave that builds the room. */
 export const HALL_FRAGMENT = /* glsl */ `
@@ -95,7 +97,7 @@ float beam(vec3 eye, vec3 ray, float far) {
   return sum * dt;
 }
 vec3 airLight(vec3 eye, vec3 r, float l) {
-  vec3 c = uCool * beam(eye, r, l) * .018;
+  vec3 c = uBeam * beam(eye, r, l) * .018;
   vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
   float along = dot(m, r), away = max(length(m - r * along), .5);
   c += uGlow * uHolo * (atan((l - along) / away) + atan(along / away)) / away * .017;

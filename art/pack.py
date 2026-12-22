@@ -42,7 +42,8 @@ for g in GROUPS:
     v = np.maximum(pixels(os.path.join(OUT, f"light-{g}.exr"))[..., 0], 0)
     scale = float(np.percentile(v[v > 0], 99.7))
     light[g] = round(scale, 5)
-    webp(f"light-{g}", np.clip(v / scale, 0, 1) ** (1 / 3), 82)
+    # The lamps and the system are close and soft. Only the beam has edges that need every pixel.
+    webp(f"light-{g}", np.clip(v / scale, 0, 1) ** (1 / 3), 82, None if g == "cool" else 1024)
     print(g, "scale", scale, "median", float(np.median(v[v > 0])))
 
 tile = pixels(os.path.join(OUT, "concrete.png"))

@@ -101,10 +101,22 @@ nav {
   align-items: center;
   gap: 28px;
   padding: 16px var(--edge);
-  background: linear-gradient(#06080acc, #06080a00);
+}
+/* Reaches below the bar, so that it can be dark behind the words and still fade out softly. The sky
+   is right behind them, and white at noon. */
+nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -44px;
+  z-index: -1;
+  background: linear-gradient(#06080ae0, #06080ab8 45%, #06080a48 75%, #06080a00);
+  pointer-events: none;
 }
 .covered nav {
   background: var(--bg);
+}
+.covered nav::before {
+  display: none;
 }
 nav a {
   display: inline-flex;
@@ -172,7 +184,8 @@ nav [aria-current] {
   min-height: 44px;
   padding: 8px 14px;
   border: 0;
-  background: radial-gradient(closest-side, #06080a70, #06080a48 50%, #06080a00);
+  /* Dark enough for the grey second line in full sun. */
+  background: radial-gradient(closest-side, #06080a94, #06080a62 55%, #06080a00);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.25;

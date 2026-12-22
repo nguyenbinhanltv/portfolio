@@ -124,7 +124,10 @@ try {
   await new Promise((done) => setTimeout(done, 5000));
 
   for (const shot of shots) {
-    await tab("Page.navigate", { url: `http://localhost:${site.address.port}${shot.page}` });
+    // Always at night, whatever the time is here.
+    await tab("Page.navigate", {
+      url: `http://localhost:${site.address.port}${shot.page}?hour=23`,
+    });
     await new Promise((done) => setTimeout(done, 500));
     await run(`(${pose})(${JSON.stringify(shot)})`);
     const clip = {
