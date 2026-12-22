@@ -192,6 +192,24 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   return pose;
 }
 
+/** Pixels around the system on paper. */
+const PAPER_EDGE = 34;
+
+/** The pose for a print. There are no words and no menu to leave room for, so the system fills it. */
+export function poseOnPaper(name: string, frame: Frame): Pose {
+  const pose = poseOf(name, frame, false);
+  if (frame.layout === "wide") return { ...pose, back: pose.back * 0.93 };
+  const upright = frame.layout === "tall";
+  const [tall, wide] = upright ? [SYSTEM_TALL, SYSTEM_WIDE] : [SIDE_TALL, SIDE_WIDE];
+  const across = frame.width - 2 * PAPER_EDGE - (upright ? 0 : SIDE_LABELS);
+  const scale = Math.min((frame.height - 2 * PAPER_EDGE) / tall, across / wide);
+  pose.back = frame.height / (2 * scale * Math.tan((pose.fov * Math.PI) / 360));
+  pose.shift = 0;
+  // Labels hang below their shapes, as above.
+  pose.lift = ((upright ? 0.45 : 0.3) * scale) / frame.height;
+  return pose;
+}
+
 /** The pose for a view. It blends on the circle, so the camera walks around the system, not through it. */
 export function poseFor(view: View, frame: Frame): Pose {
   const a = poseOf(view.from, frame, view.textBeside);

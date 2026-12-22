@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { Blueprint, exposed } from "./blueprint";
+import { Blueprint, developed, exposed } from "./blueprint";
 import { createUniforms } from "./uniforms";
 
 const FRAME = 1 / 60;
@@ -118,5 +118,38 @@ describe("the blueprint", () => {
     const { plan, camera, value } = setUp({ calm: true });
     plan.step(FRAME, new THREE.Vector2(), camera, 0);
     expect(value.w).toBe(0);
+  });
+});
+
+describe("a print", () => {
+  it("covers the hall, stays for the sheet to come, and leaves nothing behind", () => {
+    const radii = Array.from({ length: 60 }, (_, i) => developed(i / 20));
+    const top = radii.indexOf(Math.max(...radii));
+    expect(radii[0]).toBe(0);
+    expect(radii[top]).toBeGreaterThan(20);
+    // Out, then back, without a second wave.
+    for (let i = 1; i < radii.length; i++)
+      if (i <= top) expect(radii[i]!).toBeGreaterThanOrEqual(radii[i - 1]!);
+      else expect(radii[i]!).toBeLessThanOrEqual(radii[i - 1]!);
+    expect(developed(1.2)).toBe(radii[top]);
+    expect(developed(3)).toBe(0);
+  });
+
+  it("changes nothing in the hall for visitors who asked for less motion", async () => {
+    const { plan, run, value } = setUp({ calm: true });
+    await plan.print();
+    run(0.5);
+    expect(value.w).toBe(0);
+    expect(plan.shut).toBe(true);
+  });
+
+  it("runs out from the middle of the system", () => {
+    const { plan, run, value } = setUp();
+    void plan.print();
+    run(0.5);
+    expect(value.x).toBe(0);
+    expect(value.w).toBeGreaterThan(3);
+    run(3);
+    expect(plan.shut).toBe(true);
   });
 });

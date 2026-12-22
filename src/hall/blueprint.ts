@@ -26,6 +26,21 @@ export function exposed(since: number): number {
   return WHOLE * (1 - way) ** 2.6;
 }
 
+/** A print of the hall: the drawing runs out from the middle, stays, and goes once the sheet lies on it. */
+const RUN_OUT = 0.9;
+const STAYS = 1.7;
+const GONE = 2.9;
+/** The middle of the system, where a print begins. */
+const HEART = { x: 0, y: 3.2, z: 0 };
+
+/** Radius of the drawing, so many seconds after a print began. */
+export function developed(seconds: number): number {
+  if (seconds < 0 || seconds >= GONE) return 0;
+  if (seconds > STAYS) return WHOLE * (1 - (seconds - STAYS) / (GONE - STAYS)) ** 2;
+  // It gathers speed: the shapes first, then the walls all at once.
+  return WHOLE * Math.min(1, seconds / RUN_OUT) ** 1.8;
+}
+
 /** Around the hand that holds the hall, the finished room falls back into the drawing it was built from. */
 export class Blueprint {
   /** Whether a hand holds it open. */
@@ -34,6 +49,8 @@ export class Blueprint {
   private open = 0;
   /** Seconds since the last lightning that a hand kept from showing. */
   private missed = Infinity;
+  /** Seconds since a print began. */
+  private printing = Infinity;
   private readonly at = new THREE.Vector2();
   private readonly ray = new THREE.Vector3();
 
@@ -47,6 +64,13 @@ export class Blueprint {
     return this.open === 0 && this.uniforms.uPlan.value.w === 0;
   }
 
+  /** Turns the whole hall into its drawing for a moment. Resolves when nothing else is left to see. */
+  print(): Promise<void> {
+    if (this.calm) return Promise.resolve();
+    this.printing = 0;
+    return new Promise((done) => setTimeout(done, RUN_OUT * 1000 + 120));
+  }
+
   /** `pointer` is where the hand is, -1 to 1. `struck`: seconds since the last lightning. */
   step(
     dt: number,
@@ -56,6 +80,12 @@ export class Blueprint {
   ): void {
     const { uPlan, uStrike } = this.uniforms;
     const goal = Number(this.held);
+    this.printing += dt;
+    const print = developed(this.printing);
+    if (print > 0 && goal === 0 && this.open === 0) {
+      uPlan.value.set(HEART.x, HEART.y, HEART.z, print);
+      return;
+    }
     if (goal === 0 && this.open === 0) {
       const { x, y, z } = uStrike.value;
       // It must not jump out half way once the hand lets go. Only a new one starts from the beginning.
