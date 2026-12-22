@@ -1,0 +1,10 @@
+# Applied by deploy.sh, which fills in RELEASE.
+namespace: portfolio
+resources:
+  - namespace.yaml
+  - site.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: nginx
+    files:
+      - default.conf=nginx.conf

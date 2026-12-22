@@ -7,3 +7,4 @@ dist/
 .claude/
 art/out/
 __pycache__/
+.secrets/

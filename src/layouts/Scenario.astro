@@ -17,7 +17,7 @@ const { slug, title, scenario } = system;
       {scenario.action}
     </button>
     {more && (
-      <a href={`/work/${slug}/`} aria-label={`How it is built: ${title}`}>
+      <a href={`${import.meta.env.BASE_URL}work/${slug}/`} aria-label={`How it is built: ${title}`}>
         How it is built
       </a>
     )}

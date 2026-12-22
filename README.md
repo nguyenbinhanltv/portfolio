@@ -14,18 +14,29 @@ pnpm check     # types
 pnpm build     # static site in dist/
 ```
 
-Set `SITE_URL=https://your.domain` when building to add canonical links. `dist/` is plain static files, so any static host works.
+`dist/` is plain static files, so any static host works. Set `SITE_URL` when building, for example `SITE_URL=https://example.com`, so links and canonical addresses match where the site lives.
+
+## Publish
+
+The site runs on a k3s cluster behind https://alandev.io.vn. Save the cluster's kubeconfig as `.secrets/kubeconfig.yaml` (Git ignores it), commit, then:
+
+```bash
+sh deploy.sh
+```
+
+It tests and builds, commits the result to the `release` branch, and rolls out two pods that download exactly that release. If the new pods fail, the old ones keep serving. Cloudflare handles HTTPS in front.
 
 ## How it fits together
 
-| Folder                     | What it does                                                               |
-| -------------------------- | -------------------------------------------------------------------------- |
-| `src/content`              | All copy and the system definitions. Start here to change the site.        |
-| `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                |
-| `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers. |
-| `art`                      | Blender scripts that model the hall and bake its light into `public/hall`. |
-| `src/app/main.ts`          | Joins the page, the simulation and the hall.                               |
-| `src/pages`, `src/layouts` | Static HTML built by Astro.                                                |
+| Folder                     | What it does                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `src/content`              | All copy and the system definitions. Start here to change the site.            |
+| `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                    |
+| `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers.     |
+| `art`                      | Blender scripts that model the hall and bake its light into `public/hall`.     |
+| `k8s`                      | What runs on the cluster: nginx settings, two pods, a service and the ingress. |
+| `src/app/main.ts`          | Joins the page, the simulation and the hall.                                   |
+| `src/pages`, `src/layouts` | Static HTML built by Astro.                                                    |
 
 - **The text never waits for 3D.** Pages are static HTML. The hall loads afterwards, and if WebGL is missing the text, controls and numbers still work.
 - **One hall for every page.** The canvas survives page changes (`transition:persist`), so opening a project morphs the particles instead of reloading.
@@ -54,4 +65,4 @@ Add an entry to `src/content/systems.ts`. List nodes upstream first, let `entry`
 ## Not done yet
 
 - It has not been tested on physical phones.
-- No share image, domain or deployment yet.
+- No share image yet.
