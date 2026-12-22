@@ -35,13 +35,7 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
   <section class="solid" id="lab" data-view="lab" data-form={chosen[0] && formOf(chosen[0].data)}>
     <div class="wrap">
       <h2>Lab</h2>
-      <Rows
-        rows={chosen.map(({ id, data }) => ({
-          href: `${base}lab/${id}/`,
-          name: data.title,
-          note: data.tag,
-        }))}
-      />
+      <Rows projects={chosen} />
       {more && (
         <p class="actions">
           <a href={`${base}lab/`}>All projects</a>

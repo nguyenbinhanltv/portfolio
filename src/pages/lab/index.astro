@@ -1,28 +1,33 @@
 ---
 import { getCollection } from "astro:content";
-import { formOf, grouped, years } from "../../content/project";
+import { formOf, grouped } from "../../content/project";
 import Page from "../../layouts/Page.astro";
 import Rows from "../../layouts/Rows.astro";
 
+/** Beyond this the headings are too far apart to find by scrolling, so the page starts with links. */
+const MANY = 12;
+
 const groups = grouped(await getCollection("lab"));
-const first = groups[0]?.[1][0];
-const base = import.meta.env.BASE_URL;
+const all = groups.flatMap(([, projects]) => projects);
 ---
 
 <Page title="Lab" description="Personal projects by An Nguyen: 3D tools, AI tooling and games.">
-  <section class="solid" id="top" data-view="lab" data-form={first && formOf(first.data)}>
+  <section class="solid list" id="top" data-view="lab" data-form={all[0] && formOf(all[0].data)}>
     <div class="wrap">
       <h1>Lab</h1>
+      {all.length > MANY && (
+        <p class="actions">
+          {groups.map(([heading]) => (
+            <a href={`#${heading.toLowerCase()}`}>{heading}</a>
+          ))}
+        </p>
+      )}
       {groups.map(([heading, projects]) => (
         <>
-          <h2 class="group">{heading}</h2>
-          <Rows
-            rows={projects.map(({ id, data }) => ({
-              href: `${base}lab/${id}/`,
-              name: data.title,
-              note: years(data),
-            }))}
-          />
+          <h2 class="group" id={heading.toLowerCase()}>
+            {heading}
+          </h2>
+          <Rows projects={projects} full />
         </>
       ))}
     </div>

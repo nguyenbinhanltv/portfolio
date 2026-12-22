@@ -1,17 +1,41 @@
 ---
+import type { Entry } from "../content/project";
+import { formOf, years } from "../content/project";
+
 interface Props {
-  /** One line each: where it leads, its name, and one short fact about it. */
-  rows: { href: string; name: string; note: string }[];
+  projects: Entry[];
+  /** The full list says the year, and the tag of the row in hand. The home page says the tag. */
+  full?: boolean;
 }
+const { projects, full } = Astro.props;
 ---
 
 <ul class="rows">
-  {Astro.props.rows.map(({ href, name, note }) => (
-    <li>
-      <a href={href}>
-        <span>{name}</span>
-        <small>{note}</small>
-      </a>
+  {projects.map(({ id, data }) => (
+    <li data-form={formOf(data)}>
+      {data.steps.length > 0 ? (
+        <a href={`${import.meta.env.BASE_URL}lab/${id}/`}>
+          <span>{data.title}</span>
+          {full && <small class="more">{data.tag}</small>}
+          <small>{full ? years(data) : data.tag}</small>
+        </a>
+      ) : (
+        <details name="projects">
+          <summary>
+            <span>{data.title}</span>
+            {full && <small class="more">{data.tag}</small>}
+            <small>{full ? years(data) : data.tag}</small>
+          </summary>
+          <p>{data.summary}</p>
+          {data.links.length > 0 && (
+            <p class="actions">
+              {data.links.map(({ label, href }) => (
+                <a href={href}>{label}</a>
+              ))}
+            </p>
+          )}
+        </details>
+      )}
     </li>
   ))}
 </ul>

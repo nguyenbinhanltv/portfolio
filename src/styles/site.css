@@ -472,10 +472,10 @@ main :is(a, button),
 .rows {
   margin-top: 40px;
 }
-.rows a {
+.rows > li > a,
+.rows summary {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 24px;
   padding: 18px 0;
   border-top: 1px solid var(--line);
@@ -484,7 +484,17 @@ main :is(a, button),
   line-height: 1.3;
   text-decoration: none;
 }
-.rows a:hover span {
+.rows summary {
+  cursor: pointer;
+  list-style: none;
+}
+.rows summary::-webkit-details-marker {
+  display: none;
+}
+.rows span {
+  margin-right: auto;
+}
+.rows :is(a, summary):hover span {
   text-decoration: underline;
   text-decoration-thickness: 1px;
 }
@@ -493,6 +503,26 @@ main :is(a, button),
   font-weight: 400;
   color: var(--dim);
   white-space: nowrap;
+}
+.rows details > p {
+  color: var(--soft);
+}
+.rows details > p:last-child {
+  padding-bottom: 14px;
+}
+/* The row in hand is the one whose picture stands in the hall. */
+.list li:not(.on) span {
+  color: var(--soft);
+}
+.list .on small {
+  color: var(--soft);
+}
+.list .more {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.list .on .more {
+  opacity: 1;
 }
 /* The headings of the full list are quiet: the names below them are what people look for. */
 .group {
@@ -594,6 +624,44 @@ main::before {
     width: min(100%, 520px);
   }
 }
+/*
+ * The full list. Its first row stands on the reading line, and there is room below for the last one
+ * to get there. app/list.ts finds the line from where the first row is.
+ */
+.solid.list[data-view] {
+  align-items: flex-start;
+  padding-top: 30svh;
+  padding-bottom: 50svh;
+}
+/* A link to a heading brings its first row to the line. */
+.list .group {
+  scroll-margin-top: calc(30svh + 67px);
+}
+@media (max-height: 479px) {
+  .solid.list[data-view] {
+    padding-top: 76px;
+  }
+  .list .group {
+    scroll-margin-top: 103px;
+  }
+}
+@media (max-aspect-ratio: 17/20) {
+  /* The picture stands above, as shots.ts fits it, and rows fade before they cross it. */
+  .solid.list[data-view] {
+    padding-top: calc(100svh - 250px);
+    padding-bottom: 125px;
+  }
+  .list :is(h1, h2, li, .wrap > p) {
+    opacity: var(--near, 1);
+  }
+  .list li:focus-within {
+    opacity: 1;
+  }
+  .list .group {
+    margin-top: 14px;
+    scroll-margin-top: calc(100svh - 218px);
+  }
+}
 @media (min-height: 480px) {
   /* The visit ends as large as it began. */
   #contact h2 {
@@ -634,7 +702,8 @@ main::before {
     font-size: 22px;
   }
   .drawers h3,
-  .rows a {
+  .rows > li > a,
+  .rows summary {
     font-size: 20px;
   }
   .group {
@@ -776,7 +845,8 @@ main::after {
   .rows {
     margin-top: 16px;
   }
-  .rows a {
+  .rows > li > a,
+  .rows summary {
     gap: 12px;
     padding: 9px 0;
     font-size: 15px;
