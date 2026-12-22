@@ -42,11 +42,17 @@ void main() {
   float k = mix(.16, 1., wet) * (.10 + .90 * fresnel);
   vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
-  vec3 c = albedo * relit(bakedAt(vL), up, bumped) + seen * k;
+  vec3 c = albedo * (relit(bakedAt(vL), up, bumped) + blaze(vP, bumped)) + seen * k;
   // A slope that turns the mirrored view upward catches the light overhead: the moon in the oculus,
   // and the ring below it in the colour of the system. Calm water turns nothing, so it stays dark.
   float upward = max(reflect(-v, leaning).y - v.y, 0.);
   c += (uCool * .17 + uGlow * uHolo * .38) * min(upward, .5) * water;
+  // The crests between the eye and a hot light glitter in its colour.
+  if (uBlaze.w > .004 && wet > .1) {
+    vec3 to = normalize(uBlaze.xyz - vP);
+    vec3 crest = normalize(vec3(-slope.x * 1.6 - n.x * 5., 1., -slope.y * 1.6 - n.y * 5.));
+    c += uBlazeTint * uBlaze.w * wet * pow(max(dot(reflect(-v, crest), to), 0.), 90.) * 1.6;
+  }
   c += band(d) * vec3(.18, .30, .60);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;

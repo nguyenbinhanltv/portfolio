@@ -250,6 +250,12 @@ void main() {
   col *= 1. - .55 * uOpen[k];
   // Lightning shows every edge, and turns the shape it hits white.
   col += vec3(.72, .85, 1.) * uFlash * (key * .7 + rim * 1.8 + 3. * aSeed.w * smoothstep(1.2, .2, distance(c, uStrike.xyz)));
+  // The side that faces a hot light glows with it.
+  if (uBlaze.w > .004) {
+    vec3 hot = uBlaze.xyz - p;
+    float far = dot(hot, hot);
+    col += uBlazeTint * uBlaze.w * (max(dot(n, hot / sqrt(far)), 0.) * 2.4 + rim) / (1. + far * .8);
+  }
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // Faint on the water, full once it has left it.
