@@ -1,3 +1,4 @@
+import { pack } from "./places";
 import * as THREE from "three";
 import type { NodeKind, SystemDef, SystemNode } from "../content/types";
 import type { Random } from "./random";
@@ -94,23 +95,23 @@ export const HEIGHT: Record<NodeKind, number> = {
 const SCALE: Record<Layout, number> = { wide: 1.22, tall: 0.9, side: 0.95 };
 export const nodeScale = (layout: Layout) => SCALE[layout];
 
-/** Fills `position` with xyz. Dot i belongs to node i % n, so that all have the same share. */
+/** Fills `position` with packed places, see places.ts. Dot i belongs to node i % n, so that all have the same share. */
 export function sampleSystem(
   def: SystemDef,
   layout: Layout,
   random: Random,
-  position: Float32Array,
+  position: Int16Array,
 ): void {
   const centres = def.nodes.map((n) => placeNode(n, layout));
   const scale = nodeScale(layout);
   const shapes = def.nodes.map((n) => SHAPES[n.kind]);
   // Plain numbers: this runs for every dot while the reader scrolls from one system to the next.
-  for (let i = 0; i < position.length / 3; i++) {
+  for (let i = 0; i < position.length / 4; i++) {
     const k = i % shapes.length;
     const [x, y, z] = shapes[k]!(random);
     const c = centres[k]!;
-    position[i * 3] = c.x + (x * TURN_COS + z * TURN_SIN) * scale;
-    position[i * 3 + 1] = c.y + y * scale;
-    position[i * 3 + 2] = c.z + (z * TURN_COS - x * TURN_SIN) * scale;
+    position[i * 4] = pack(c.x + (x * TURN_COS + z * TURN_SIN) * scale);
+    position[i * 4 + 1] = pack(c.y + y * scale);
+    position[i * 4 + 2] = pack(c.z + (z * TURN_COS - x * TURN_SIN) * scale);
   }
 }

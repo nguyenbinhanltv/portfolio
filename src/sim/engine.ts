@@ -221,6 +221,10 @@ export function toggleOutage(world: World, id: string): void {
   if (falls && node.standby > 0) node.standby = -1;
 }
 
+/** Seconds that the outage of a node lasts from start to end. */
+export const outageOf = ({ overrun }: Pick<NodeState, "overrun">): number =>
+  overrun > 0 ? OVERRUN_SECONDS : OUTAGE_SECONDS;
+
 /** Only what holds data has a standby, and only one. */
 export function hasStandby(world: World, id: string): boolean {
   const { kind } = world.def.nodes.find((n) => n.id === id)!;

@@ -1,4 +1,5 @@
 /** Spreads the dots of a form away from the page: it takes longer than one frame. */
+import { packed } from "../places";
 import { seededRandom } from "../random";
 import { FORMS, type FormName } from "./registry";
 import type { FormInfo } from "./types";
@@ -11,7 +12,8 @@ export interface Order {
 export interface Cut {
   name: FormName;
   info: FormInfo;
-  rest: Float32Array;
+  /** Packed, see places.ts. */
+  rest: Int16Array<ArrayBuffer>;
   facing: Int8Array;
 }
 
@@ -20,7 +22,7 @@ export function cut({ name, count }: Order): Cut {
   const rest = new Float32Array(count * 3);
   const facing = new Int8Array(count * 4);
   sample(seededRandom(11), rest, facing);
-  return { name, info, rest, facing };
+  return { name, info, rest: packed(rest), facing };
 }
 
 if (typeof window === "undefined" && typeof self !== "undefined")
