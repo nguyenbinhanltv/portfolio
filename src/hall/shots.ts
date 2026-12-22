@@ -15,6 +15,8 @@ export interface Pose {
   shift: number;
   /** Moves the picture up, as a share of the height. */
   lift: number;
+  /** Moves the point the camera looks at sideways, in metres. */
+  pan: number;
 }
 
 /** What the page asks for: two stops and how far the reader has scrolled from one to the other. */
@@ -40,7 +42,7 @@ export const OPENING = "opening";
  * The wall was baked for a camera at the front, 12.9 m out. It has fins up to 117 degrees from the
  * back, so turns stay within 35 degrees and never show where the shell ends.
  */
-const POSES: Record<string, Pose> = {
+const POSES: Record<string, Omit<Pose, "pan">> = {
   // Straight on and wide: the whole hall first.
   opening: { turn: 0, height: 1.9, back: 12.6, look: 3.5, fov: 49, shift: 0, lift: 0.05 },
   // The sides below were picked by measuring where shapes and labels overlap least.
@@ -71,7 +73,7 @@ const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, project: 1
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;
 
-const KEYS = ["turn", "height", "back", "look", "fov", "shift", "lift"] as const;
+const KEYS = ["turn", "height", "back", "look", "fov", "shift", "lift", "pan"] as const;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -87,7 +89,7 @@ export function dissolved(view: View): number {
 }
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
-  const pose = { ...(POSES[name] ?? POSES[OPENING]!) };
+  const pose = { ...(POSES[name] ?? POSES[OPENING]!), pan: 0 };
   if (frame.portrait) {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     pose.turn *= 0.6;
@@ -136,6 +138,20 @@ export function poseFor(view: View, frame: Frame): Pose {
 }
 
 /**
+ * Leans toward the nodes being explained. Small on purpose: the words keep their place on the left,
+ * and two degrees a metre keeps the widest turn inside the baked wall.
+ */
+export function leanTo(pose: Pose, middle: { x: number; y: number }): Pose {
+  return {
+    ...pose,
+    turn: pose.turn + middle.x * 2,
+    pan: middle.x * 0.2,
+    look: mix(pose.look, middle.y, 0.3),
+    back: pose.back * 0.93,
+  };
+}
+
+/**
  * Follows a pose like a camera with weight: it starts gently, and settles without swinging past.
  * This is the exact solution of a critically damped spring, so it moves the same at any frame rate.
  */
@@ -149,6 +165,7 @@ export class Rig {
     fov: 0,
     shift: 0,
     lift: 0,
+    pan: 0,
   };
 
   constructor(start: Pose) {

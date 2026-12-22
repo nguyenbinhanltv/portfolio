@@ -8,7 +8,7 @@ import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { createRoom } from "./room";
 import { placeNode } from "./shapes";
-import { dissolved, poseFor, Rig, type View } from "./shots";
+import { dissolved, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -64,6 +64,7 @@ export class Hall {
 
   private world: World;
   private view: View;
+  private focus: ReadonlySet<string> = new Set();
   width = 1;
   height = 1;
   portrait = false;
@@ -150,6 +151,11 @@ export class Hall {
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
 
+  /** Lights only these nodes. None means all of them. */
+  focusOn(ids: readonly string[]): void {
+    this.focus = new Set(ids);
+  }
+
   aim(view: View): void {
     this.view = view;
   }
@@ -225,7 +231,9 @@ export class Hall {
   }
 
   private readWorld(dt: number): void {
-    const { world, uniforms } = this;
+    const { world, uniforms, focus } = this;
+    const lit = (id: string) => (focus.size === 0 || focus.has(id) ? 1 : 0);
+    const dim = toward(dt, 4);
     const quick = toward(dt, 7);
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
@@ -240,18 +248,33 @@ export class Hall {
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       u.z += (overload - u.z) * quick * 0.5;
       u.w += (s.instances - u.w) * quick * 0.5;
+      const light = uniforms.uLit.value;
+      light[i]! += (lit(n.id) - light[i]!) * dim;
     });
     world.flow.forEach((rate, i) => {
       const f = this.architecture.flow[i]!;
       f.x += (rate - f.x) * quick;
+      const { from, to } = world.def.links[i]!;
+      f.z += (lit(from) * lit(to) - f.z) * dim;
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
   }
 
+  /** Phones keep the whole system in frame, so only wide screens lean in. */
+  private goal(): Pose {
+    const pose = poseFor(this.view, this);
+    if (this.focus.size === 0 || this.portrait || this.height < 480) return pose;
+    const middle = this.scratch.set(0, 0, 0);
+    this.world.def.nodes.forEach((n, i) => {
+      if (this.focus.has(n.id)) middle.add(this.uniforms.uC.value[i]!);
+    });
+    return leanTo(pose, middle.divideScalar(this.focus.size));
+  }
+
   private moveCamera(dt: number): void {
     const { rig, target, mouse, camera } = this;
-    const goal = poseFor(this.view, this);
+    const goal = this.goal();
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
@@ -264,7 +287,7 @@ export class Hall {
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn) - mouse.sx * 0.075;
     const back = pose.back * (1 + open * 0.3);
-    target.set(0, pose.look, 0);
+    target.set(pose.pan, pose.look, 0);
     camera.position.set(
       Math.sin(angle) * back,
       Math.max(0.6, pose.height + mouse.sy * 0.55 + open * 2.6),

@@ -57,7 +57,7 @@ ${HALL}
 attribute float aOwner, aLevel;
 attribute vec4 aPatch;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uMix, uForm, uAway;
+uniform float uMix, uForm, uAway, uLit[${MAX_NODES}];
 varying vec3 vP, vN;
 varying vec4 vPatch, vState;
 varying float vLevel, vShow;
@@ -68,7 +68,8 @@ void main() {
   vP = uC[k] + position * (1. + .13 * max(s.w - 1., 0.));
   vN = normal;
   vPatch = aPatch;
-  vState = s;
+  // The number of instances is only needed above, so the light travels in its place.
+  vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
   vLevel = aLevel;
   // Only around a finished shape: not while dots fly in, change system or fall.
   vShow = smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y)) * smoothstep(.2, 0., uAway);
@@ -109,6 +110,7 @@ void main() {
   float full = clamp(vState.x, 0., 1.);
   c += skin * (step(vLevel, full) * .11 + smoothstep(.018, 0., abs(vLevel - full)) * .35 * step(.01, full)) * mix(.4, 1., front);
 
+  c *= mix(.14, 1., vState.w);
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
   gl_FragColor = vec4(c, mix(.25, .5, front)) * vShow;
 }`;

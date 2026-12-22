@@ -11,23 +11,13 @@ export const profile = {
 export const lab: [name: string, tag: string, text: string][] = [
   [
     "AAA Studio",
-    "three.js",
-    "A browser editor for three.js scenes, with materials, lighting and post effects tuned live.",
-  ],
-  [
-    "Multiplayer browser game",
-    "WebGPU",
-    "A solo-built online world on WebGPU with a server that replays every fight. 68 draw calls a frame.",
+    "3D authoring",
+    "A browser editor for 3D characters, motion, effects and sound, built on three.js. Seven workspaces share one live stage, backed by a local SQLite asset store.",
   ],
   [
     "FitSync 3D",
-    "Body scans",
-    "3D body scans next to heart rate, steps and weight from Apple, Android and Polar wearables.",
-  ],
-  [
-    "AI document reading",
-    "OCR",
-    "Paper invoices photographed on a phone, read by OCR and matched in the accounting system, for Japanese companies.",
+    "Health data",
+    "3D body scans beside heart rate, steps and weight from HealthKit, Health Connect and Polar. Flutter, NestJS and PostgreSQL, delivered to Google GKE with ArgoCD.",
   ],
 ];
 
