@@ -5,7 +5,10 @@ import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
 
 export async function getStaticPaths() {
-  const all = grouped(await getCollection("lab")).flatMap(([, projects]) => projects);
+  // A project without steps opens in the list. A page of its own would be almost empty.
+  const all = grouped(await getCollection("lab"))
+    .flatMap(([, projects]) => projects)
+    .filter(({ data }) => data.steps.length > 0);
   return all.map((project, i) => ({
     params: { slug: project.id },
     props: { project, next: all[(i + 1) % all.length]! },

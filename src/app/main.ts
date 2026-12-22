@@ -15,6 +15,7 @@ import {
   type Controls,
   type World,
 } from "../sim/engine";
+import { ProjectList } from "./list";
 
 /** One unit of simulated work stands for ten jobs on screen. */
 const JOBS_PER_UNIT = 10;
@@ -34,6 +35,7 @@ let world: World | undefined;
 let hall: Hall | undefined;
 let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
+let lists: ProjectList[] = [];
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
 let focus: string[] = [];
@@ -164,8 +166,10 @@ function viewNow(): View {
     tops.findLastIndex((top) => top <= 0),
   );
   const next = Math.min(stops.length - 1, last + 1);
-  const way = tops[next]! - tops[last]!;
-  const blend = way > 0 ? Math.min(1, Math.max(0, -tops[last]! / way)) : 0;
+  // A list is as long as it needs to be, so the camera waits for its last screen.
+  const long = stops[last]!.matches(".list");
+  const way = Math.min(tops[next]! - tops[last]!, long ? innerHeight : Infinity);
+  const blend = way > 0 ? Math.min(1, Math.max(0, 1 - tops[next]! / way)) : 0;
   if (reducedMotion) {
     // The cut hides in the dark. Two sections that share a picture need none.
     const [a, b] = [stops[last]!, stops[next]!].map((s) => pictureOf(s, stopOf(s)!));
@@ -191,6 +195,7 @@ function fadeWords(): void {
 
 /** The section under the reading line decides which system stands in the hall. */
 function follow(): void {
+  for (const list of lists) list.scroll();
   if (sections.some(stopOf)) hall?.aim(viewNow());
   if (hall) fadeWords();
   const line = innerHeight * 0.5;
@@ -242,6 +247,9 @@ function mount(): void {
   covered.disconnect();
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
   current = undefined;
+  lists = sections
+    .filter((s) => s.querySelector(".rows"))
+    .map((s) => new ProjectList(s, stage, reducedMotion, gather));
   // A reload can land below the work, where no section names a system. The last one passed stands.
   const passed = sections.filter(
     (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,

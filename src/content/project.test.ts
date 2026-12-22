@@ -35,6 +35,7 @@ it("refuses long copy, unknown fields, open links and work without credit", () =
     { rights: "team" },
     { rights: "reuse" },
     { to: 2023 },
+    { featured: 1 },
   ])
     expect(projectSchema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
   expect(projectSchema.safeParse({ ...good, rights: "team", credit: "With Lan" }).success).toBe(
@@ -57,16 +58,17 @@ it("lists published projects by kind, newest first, without empty headings", () 
 });
 
 it("puts chosen projects on the home page in order, one to a place", () => {
-  const b = entry("b", { featured: 2 });
+  const steps = [{ name: "One", text: "A step." }];
+  const b = entry("b", { featured: 2, steps });
   expect(
     ids(
       featured([
         b,
-        entry("a", { featured: 1 }),
+        entry("a", { featured: 1, steps }),
         entry("c"),
-        entry("d", { featured: 3, published: false }),
+        entry("d", { featured: 3, steps, published: false }),
       ]),
     ),
   ).toEqual(["a", "b"]);
-  expect(() => featured([b, entry("e", { featured: 2 })])).toThrow("b and e");
+  expect(() => featured([b, entry("e", { featured: 2, steps })])).toThrow("b and e");
 });

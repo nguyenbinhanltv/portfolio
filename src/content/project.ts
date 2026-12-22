@@ -49,12 +49,14 @@ export const projectSchema = z
       .array(z.strictObject({ label: words(2), href: z.url({ protocol: /^https$/ }) }))
       .max(3)
       .default([]),
+    /** Without steps a project has no page: it opens in the list, with its summary and links. */
     steps: z
       .array(z.strictObject({ name: words(6), text: words(35) }))
       .max(4)
       .default([]),
   })
   .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
+  .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")
   .refine((p) => !p.to || p.to > p.from, "to must be a later year than from");
 
 export type Project = z.infer<typeof projectSchema>;
