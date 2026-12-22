@@ -31,6 +31,7 @@ import { holding } from "./holding";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { Pour } from "./pour";
+import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
 import { turning } from "./turning";
 
@@ -917,10 +918,15 @@ document.addEventListener("astro:before-preparation", (e) => {
   const { loader } = e;
   const root = document.documentElement;
   root.classList.remove("arriving");
-  if (reducedMotion) return;
-  root.classList.add("leaving");
+  if (!reducedMotion) root.classList.add("leaving");
   e.loader = async () => {
-    await Promise.all([loader(), new Promise((done) => setTimeout(done, LEAVE))]);
+    const faded = new Promise((done) => setTimeout(done, reducedMotion ? 0 : LEAVE));
+    await Promise.all([loader(), faded]);
+    if (e.defaultPrevented || !isNewer(e.newDocument, document)) return;
+    // The site was updated during this visit. Astro then lets the browser load the page as a whole.
+    e.preventDefault();
+    // Going back, the address is there already, and the browser would only scroll.
+    if (e.navigationType === "traverse") location.reload();
   };
 });
 document.addEventListener("astro:after-swap", () => {
