@@ -125,6 +125,28 @@ vec2 across(vec3 p, vec3 n, out vec3 u, out vec3 v) {
   v = cross(n, u);
   return vec2(dot(p, u), p.y / max(v.y, .3));
 }
+const float CAUSTICS = .9;
+// Light of the system thrown back by the basin: a slow net of bright lines on whatever faces the
+// water. It takes the colour of the system, so a failure ripples red up the walls.
+vec3 caustics(vec3 p, vec3 n) {
+  // The cheapest quality rung that drops the beam shadows drops this as well.
+  if (uBeamSteps < 1.) return vec3(0.);
+  vec3 to = vec3(p.x, 0., p.z);
+  // Leaves from the near half of the basin, 5.3 m wide.
+  to = to * min(3.5 / max(length(to), .01), 1.) - p;
+  float far = length(to);
+  // Strongest low on the fins. By 9 m the lines have spread into plain light.
+  float reach = max(dot(n, to / far), 0.) * smoothstep(9., 1.5, p.y) * smoothstep(17., 6., far);
+  if (reach < .01) return vec3(0.);
+  // Unrolled around the basin. Lines grow with height, as the reflected rays fan out.
+  vec2 q = vec2(atan(p.x, -p.z) * 11., p.y * .8) * mix(1.5, .8, smoothstep(0., 8., p.y));
+  if (n.y < -.7) q = p.xz * 1.3;
+  q += (vec2(ns(q * .7 + uT * .11), ns(q * .7 - uT * .13)) - .5) * 1.4;
+  // Two drifting noises are equal along closed, wandering lines: the net seen under moving water.
+  float a = abs(ns(q + uT * vec2(.16, .22)) - ns(q * 1.07 + 7.3 - uT * vec2(.19, .12)));
+  float net = pow(1. - a, 14.) + .5 * pow(1. - a, 4.);
+  return (uGlow * uHolo + uCool * .25) * net * reach;
+}
 vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
   stored.x *= tilt(n, bumped, OCULUS - vP);
   stored.y *= tilt(n, bumped, lampNear(vP) - vP);

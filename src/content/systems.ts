@@ -117,8 +117,8 @@ const dashcam: SystemDef = {
   },
   entry: { book: 0.65, crm: 0.35 },
   nodes: [
-    node("book", "client", "Driver booking", [-1.4, -0.5, 0.3], 20),
-    node("crm", "client", "Shop CRM", [-1.4, 0.5, -0.3], 20),
+    node("book", "client", "Driver booking", [-1.4, -0.62, 0.3], 20),
+    node("crm", "client", "Shop CRM", [-1.4, 0.62, -0.3], 20),
     node("api", "service", "Booking API", [-0.35, 0, 0.2], 2.2, 2, 5),
     node("slot", "service", "Slot engine", [0.5, -0.62, -0.3], 1.6, 1, 4),
     node("lock", "store", "Redis locks", [1.4, -0.5, 0.3], 14),
@@ -239,8 +239,8 @@ const vitachain: SystemDef = {
   },
   entry: { app: 0.6, web: 0.25, chain: 0.15 },
   nodes: [
-    node("app", "client", "Mobile app", [-1.4, -0.45, 0.3], 20),
-    node("web", "client", "Web portal", [-1.4, 0.5, -0.3], 20),
+    node("app", "client", "Mobile app", [-1.4, -0.56, 0.3], 20),
+    node("web", "client", "Web portal", [-1.4, 0.6, -0.3], 20),
     node("chain", "external", "3 blockchains", [1.5, 0.55, -0.2], 20),
     node("core", "service", "Core services", [-0.4, 0, 0.3], 2.2, 2, 5),
     node("redis", "store", "Redis", [0.35, -0.65, -0.3], 14),
