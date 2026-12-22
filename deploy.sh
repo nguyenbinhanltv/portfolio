@@ -20,9 +20,9 @@ case "$server" in
     [ -n "$SITE_KUBECONFIG" ] || fail "k3s writes 127.0.0.1 as the server. Change it to the address of your server."
     ;;
 esac
-kubectl get --raw /readyz --request-timeout=10s >/dev/null || fail "The cluster does not answer."
-kubectl get ingressclass -o yaml | grep -q 'is-default-class: "true"' ||
-  fail "The cluster has no default ingress class. Set ingressClassName in k8s/ingress.yaml."
+kubectl get namespaces --request-timeout=10s >/dev/null || fail "The cluster does not answer."
+kubectl get ingressclass nginx >/dev/null ||
+  fail "The cluster has no ingress class named nginx. Change ingressClassName in k8s/ingress.yaml."
 [ -z "$(git status --porcelain)" ] || fail "Commit your changes first, so the live site always matches a commit."
 
 pnpm test &
