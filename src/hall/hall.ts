@@ -89,6 +89,8 @@ export class Hall {
   private last = 0;
   private frames = 0;
   private intro: number;
+  /** Share of its capacity the system uses, 0 to 1, eased. */
+  private effort = 0.35;
   private request = 0;
   private lost = false;
 
@@ -259,7 +261,9 @@ export class Hall {
     u.uWave.value = intro > 4.4 ? 60 : smooth(intro, 0.8, 4.4) * 50;
     u.uCool.value.copy(MOON).multiplyScalar(0.35 + 0.65 * smooth(intro, 1.4, 4));
     u.uWarm.value.copy(LAMPS).multiplyScalar(smooth(intro, 3, 4.6) * this.flicker(intro));
-    u.uForm.value = u.uHolo.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
+    u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
+    // The harder the system works, the more light it throws on the hall.
+    u.uHolo.value = u.uForm.value * (0.8 + 0.8 * this.effort);
     if (u.uPulse.value < 60) u.uPulse.value += dt * 17;
     u.uMix.value = Math.min(1, u.uMix.value + dt / 1.7);
   }
@@ -280,6 +284,7 @@ export class Hall {
     // Quicker under the pointer, so the light keeps up with the hand.
     const dim = toward(dt, traced ? 9 : 4);
     const quick = toward(dt, 7);
+    let effort = 0;
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
       const u = uniforms.uN.value[i]!;
@@ -290,12 +295,14 @@ export class Hall {
           : Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
       const overload = isOverloaded(s) ? Math.min(1, 0.4 + s.wait) : 0;
       u.x += (busy - u.x) * quick;
+      effort += busy / world.def.nodes.length;
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       u.z += (overload - u.z) * quick * 0.5;
       u.w += (s.instances - u.w) * quick * 0.5;
       const light = uniforms.uLit.value;
       light[i]! += (lit(n.id) - light[i]!) * dim;
     });
+    this.effort += (effort - this.effort) * toward(dt, 2);
     world.flow.forEach((rate, i) => {
       const f = this.architecture.flow[i]!;
       f.x += (rate - f.x) * quick;
@@ -359,7 +366,9 @@ export class Hall {
     this.labels.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
+      // Shapes grow with their instances, so names move down with the lower edge.
+      const grown = 1 + 0.13 * Math.max(this.uniforms.uN.value[i]!.w - 1, 0);
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout] * grown;
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;

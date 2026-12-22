@@ -154,6 +154,12 @@ vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
   return lightFrom(stored);
 }`;
 
+/** Colour of a node at work: moon blue with room to spare, amber as it nears its limit. */
+export const WORKING = /* glsl */ `
+vec3 working(float busy) {
+  return mix(vec3(.62, .76, 1.), vec3(1., .74, .44), smoothstep(.6, .98, busy));
+}`;
+
 export const DOT_FRAGMENT = /* glsl */ `
 varying vec4 vC;
 void main() {

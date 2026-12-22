@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
-import { HALL, MAX_NODES } from "./shaders";
+import { HALL, MAX_NODES, WORKING } from "./shaders";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import type { Uniforms } from "./uniforms";
 
@@ -78,6 +78,7 @@ void main() {
 
 const fragment = /* glsl */ `
 ${HALL}
+${WORKING}
 varying vec3 vP, vN;
 varying vec4 vPatch, vState;
 varying float vLevel, vShow;
@@ -98,6 +99,7 @@ void main() {
   float fresnel = .05 + .95 * pow(1. - abs(side), 4.);
 
   vec3 skin = mix(vec3(.62, .78, 1.), vec3(1., .55, .16), vState.z);
+  vec3 fill = mix(working(vState.x), skin, vState.z);
   vec3 r = reflect(-v, n);
   // Lamps stand along the wall, so level reflections run warm.
   vec3 c = (overhead(vP, r) + uWarm * pow(1. - abs(r.y), 12.) * .12 + uCool * .03) * fresnel;
@@ -108,7 +110,9 @@ void main() {
 
   // The glass fills up with the share of capacity in use.
   float full = clamp(vState.x, 0., 1.);
-  c += skin * (step(vLevel, full) * .11 + smoothstep(.018, 0., abs(vLevel - full)) * .35 * step(.01, full)) * mix(.4, 1., front);
+  float depth = clamp(full - vLevel, 0., 1.);
+  float body = step(vLevel, full) * mix(.20, .05, smoothstep(0., .8, depth));
+  c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * .45 * step(.01, full)) * mix(.4, 1., front);
 
   c *= mix(.14, 1., vState.w);
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
