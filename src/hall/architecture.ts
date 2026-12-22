@@ -4,7 +4,15 @@ import { AIR_GLSL, type Air } from "./air";
 import type { Quality } from "./quality";
 import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES } from "./shaders";
 import { Shells } from "./shells";
-import { HEIGHT, nodeScale, placeNode, sampleSystem, seededRandom, type Random } from "./shapes";
+import {
+  HEIGHT,
+  nodeScale,
+  placeNode,
+  sampleSystem,
+  seededRandom,
+  type Layout,
+  type Random,
+} from "./shapes";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
 const matterVertex = /* glsl */ `
@@ -224,23 +232,23 @@ export class Architecture {
   }
 
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
-  show(def: SystemDef, portrait: boolean, morph: boolean): void {
+  show(def: SystemDef, layout: Layout, morph: boolean): void {
     if (def.nodes.length > MAX_NODES || def.links.length > MAX_LINKS)
       throw new Error(`${def.slug} is too big for the hall`);
     const to = this.to.array as Float32Array;
     const from = this.from.array as Float32Array;
     if (morph) from.set(to);
-    sampleSystem(def, portrait, this.random, to, this.owner.array as Float32Array);
+    sampleSystem(def, layout, this.random, to, this.owner.array as Float32Array);
     if (!morph) from.set(to);
     this.from.needsUpdate = this.to.needsUpdate = this.owner.needsUpdate = true;
 
-    this.shells.show(def, portrait);
-    const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, portrait)]));
+    this.shells.show(def, layout);
+    const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, layout)]));
     this.uniforms.uCount.value = def.nodes.length;
     def.nodes.forEach((n, i) => {
       this.uniforms.uC.value[i]!.copy(centre.get(n.id)!);
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
-      this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(portrait);
+      this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
     });
     for (let i = 0; i < MAX_LINKS; i++) {
       const link = def.links[i];

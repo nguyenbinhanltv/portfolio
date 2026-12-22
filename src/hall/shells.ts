@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import { HALL, MAX_NODES } from "./shaders";
-import { nodeScale, NODE_TURN, placeNode } from "./shapes";
+import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import type { Uniforms } from "./uniforms";
 
 /** A flat patch knows how far each point is from its border, so the shader can draw a crisp edge. */
@@ -142,7 +142,7 @@ export class Shells {
     this.mesh.frustumCulled = false;
   }
 
-  show(def: SystemDef, portrait: boolean): void {
+  show(def: SystemDef, layout: Layout): void {
     const position: number[] = [];
     const normal: number[] = [];
     const patch: number[] = [];
@@ -155,7 +155,7 @@ export class Shells {
 
     // Nodes far from the visitor first, so near glass is drawn over them.
     const order = def.nodes
-      .map((node, k) => ({ node, k, z: placeNode(node, portrait).z }))
+      .map((node, k) => ({ node, k, z: placeNode(node, layout).z }))
       .sort((a, b) => a.z - b.z);
     for (const { node, k } of order) {
       for (const part of PARTS[node.kind]()) {
@@ -174,7 +174,7 @@ export class Shells {
             p.applyAxisAngle(lying, -Math.PI / 2);
             n.applyAxisAngle(lying, -Math.PI / 2);
           }
-          p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(portrait));
+          p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(layout));
           n.applyAxisAngle(up, NODE_TURN);
           position.push(p.x, p.y, p.z);
           normal.push(n.x, n.y, n.z);

@@ -502,7 +502,7 @@ main::before {
   margin: 0;
   pointer-events: auto;
 }
-@media (min-width: 861px) {
+@media (min-width: 861px) and (min-height: 480px) {
   main::before {
     right: auto;
     width: 68vw;
@@ -531,7 +531,7 @@ main::after {
   height: 30vh;
   background: linear-gradient(0deg, #06080ac0, #06080a00);
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-height: 479px) {
   nav {
     gap: 16px;
   }
@@ -597,6 +597,82 @@ main::after {
   }
   .metrics b {
     font-size: 16px;
+  }
+}
+/* A phone on its side: words on the left, the system on the right, as shots.ts frames it. */
+@media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+  h1 {
+    font-size: 30px;
+  }
+  h2,
+  .work h1 {
+    font-size: 24px;
+  }
+  .live,
+  .slide {
+    padding: 76px var(--edge) 24px;
+  }
+  .live > div,
+  .work > div,
+  .solid[data-view] .wrap {
+    width: 36vw;
+    max-width: none;
+  }
+  .live[data-opening] {
+    padding-bottom: 80px;
+  }
+  .lead {
+    margin-top: 14px;
+    font-size: 16px;
+  }
+  .work {
+    min-height: 100svh;
+  }
+  .work > div {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  /* The words scroll up under the name here, so it gets a shade on that side only. */
+  body:has(.work) nav::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto -16px 0;
+    z-index: -1;
+    width: 50vw;
+    background: linear-gradient(#06080a 70%, #06080a00);
+    mask-image: linear-gradient(90deg, #000 60%, #0000);
+    pointer-events: none;
+  }
+  .step {
+    justify-content: center;
+  }
+  .solid[data-view] {
+    align-items: center;
+  }
+  main::before,
+  .stepping main::before {
+    right: auto;
+    width: 56vw;
+    background: linear-gradient(90deg, #06080ae0 20%, #06080ab0 62%, #06080a00);
+  }
+  main:has(.work)::before {
+    opacity: 1;
+  }
+  #dock {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  #dock [type="range"] {
+    width: 12vw;
+  }
+  .metrics {
+    order: 0;
+    justify-content: flex-end;
+    gap: 16px;
+    width: auto;
+    margin-left: auto;
+    padding: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
