@@ -280,7 +280,7 @@ export class Post {
   /** Every shader once, each into a picture like the one it draws later. */
   passes(renderer: THREE.WebGLRenderer): (() => void)[] {
     const { halve, soft, air, gather, down, up, lens } = this;
-    return [
+    const all = [
       () => this.pass(renderer, halve, this.halved),
       () => this.pass(renderer, soft, this.blurred),
       () => this.pass(renderer, air, this.airLight),
@@ -293,6 +293,12 @@ export class Post {
         renderer.clear();
       },
     ];
+    return all.map((pass) => () => {
+      // After a resize the depth picture has to grow with the main one. If a shader reads it first,
+      // three.js keeps its old size, and nothing can be drawn into the main one any more.
+      renderer.setRenderTarget(this.main);
+      pass();
+    });
   }
 
   resize(width: number, height: number, samples: number): void {

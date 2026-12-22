@@ -37,6 +37,8 @@ export function createUniforms() {
     /** The torch of the visitor in a dark hall: which way it points, how bright it is, and where it is. */
     uTorch: { value: new THREE.Vector4(0, 0, -1, 0) },
     uTorchAt: { value: new THREE.Vector3() },
+    /** Where the hall is only a drawing, because somebody holds it there: a place, and a radius. */
+    uPlan: { value: new THREE.Vector4(0, 0, 0, 0) },
     /**
      * What stands in its way, first come first: the middle of each shape, turned so that they stand
      * straight, and 1 / half its size. Then how many there are.

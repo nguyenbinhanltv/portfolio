@@ -14,6 +14,8 @@ uniform vec2 uRes;
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = paper(vP, vec3(0., 1., 0.), inside); return; }
   vec3 up = vec3(0., 1., 0.), v = normalize(cameraPosition - vP);
   vec2 p = vP.xz;
   float r = length(p), water = step(r, ${(BASIN + 0.05).toFixed(2)});
