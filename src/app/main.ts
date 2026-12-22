@@ -1,5 +1,5 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
-import { findSystem } from "../content/systems";
+import { findSystem, systems } from "../content/systems";
 import type { SystemDef } from "../content/types";
 import type { Hall } from "../hall/hall";
 import { neighbours } from "../hall/pick";
@@ -236,6 +236,8 @@ function mount(): void {
   );
   const slug = passed.at(-1)?.dataset.system;
   if (slug) stand(slug);
+  // The Lab names no system. The hall still needs one: its dust becomes the picture of a project.
+  else if (!world) stand(systems[0]!.slug);
   setDark(sections.some((s) => "dark" in s.dataset));
   follow();
   for (const s of sections) if (stopOf(s)) covered.observe(s);

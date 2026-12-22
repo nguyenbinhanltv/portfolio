@@ -1,0 +1,20 @@
+---
+title: Pixel Kiln
+tag: AI tooling
+kind: tool
+from: 2026
+summary: A local workshop where AI agents draw pixel art for games, and a person decides what is good.
+role: Solo project
+status: building
+built: [Node.js, MCP]
+featured: 2
+published: true
+rights: own
+steps:
+  - name: One file describes the game
+    text: Palette, frame sizes, outline and naming live in one project file. The tool holds no game of its own. It reads yours.
+  - name: Agents make, people decide
+    text: Agents work through 27 MCP tools. None of them can approve, publish or delete, and tests prove it at every permission level.
+  - name: Every frame is checked
+    text: Colours, transparency, outline, size and names are tested on each frame. A fault comes back with its pixel coordinates.
+---

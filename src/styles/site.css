@@ -56,7 +56,8 @@ h1 {
   font-size: clamp(34px, 4.3vw, 60px);
 }
 h2,
-.work h1 {
+.work h1,
+.solid h1 {
   font-size: clamp(28px, 3.1vw, 44px);
 }
 h3 {
@@ -111,7 +112,8 @@ nav a {
   min-height: 44px;
   text-decoration: none;
 }
-nav a:hover {
+nav a:hover,
+nav [aria-current] {
   text-decoration: underline;
 }
 .name {
@@ -467,6 +469,43 @@ main :is(a, button),
   padding-bottom: 24px;
   color: var(--soft);
 }
+.rows {
+  margin-top: 40px;
+}
+.rows a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.rows a:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+.rows small {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--dim);
+  white-space: nowrap;
+}
+/* The headings of the full list are quiet: the names below them are what people look for. */
+.group {
+  margin-top: 28px;
+  font-size: 16px;
+  font-stretch: 100%;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--dim);
+}
+.group + .rows {
+  margin-top: 8px;
+}
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -568,7 +607,8 @@ main::before {
     font-size: 76px;
   }
   h2,
-  .work h1 {
+  .work h1,
+  .solid h1 {
     font-size: 54px;
   }
   .slide > div,
@@ -593,8 +633,12 @@ main::before {
   .metrics b {
     font-size: 22px;
   }
-  .drawers h3 {
+  .drawers h3,
+  .rows a {
     font-size: 20px;
+  }
+  .group {
+    font-size: 17px;
   }
 }
 /* A little shade under the words and the controls. */
@@ -631,6 +675,12 @@ main::after {
     padding: 20px 16px 28px;
     background: #07090bf0;
     pointer-events: auto;
+  }
+  /* A project's words start right under its picture, which shots.ts fits above them. */
+  .work[data-view] {
+    justify-content: flex-start;
+    min-height: 0;
+    padding-top: calc(100svh - 255px);
   }
   /* Steps stand under the system, like the titles on the home page. */
   .step,
@@ -690,7 +740,8 @@ main::after {
     font-size: 30px;
   }
   h2,
-  .work h1 {
+  .work h1,
+  .solid h1 {
     font-size: 24px;
   }
   .live,
@@ -710,15 +761,28 @@ main::after {
     margin-top: 14px;
     font-size: 16px;
   }
-  .solid[data-view] h2 {
+  .solid[data-view] :is(h1, h2) {
     font-size: 21px;
+  }
+  .solid[data-view] .group {
+    margin-top: 14px;
+    font-size: 13px;
   }
   /* The heading starts close to the menu here, so the shade of the menu ends sooner. */
   .reading:not(.covered) nav::before {
     inset: 0 0 -8px;
   }
-  .drawers {
+  .drawers,
+  .rows {
     margin-top: 16px;
+  }
+  .rows a {
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 15px;
+  }
+  .rows small {
+    font-size: 13px;
   }
   .drawers summary {
     gap: 12px;
@@ -732,8 +796,11 @@ main::after {
     font-size: 13px;
     white-space: nowrap;
   }
-  .work {
+  .work,
+  .work[data-view] {
+    justify-content: center;
     min-height: 100svh;
+    padding: 76px var(--edge) 24px;
   }
   .work > div {
     margin: 0;

@@ -1,0 +1,17 @@
+---
+interface Props {
+  /** One line each: where it leads, its name, and one short fact about it. */
+  rows: { href: string; name: string; note: string }[];
+}
+---
+
+<ul class="rows">
+  {Astro.props.rows.map(({ href, name, note }) => (
+    <li>
+      <a href={href}>
+        <span>{name}</span>
+        <small>{note}</small>
+      </a>
+    </li>
+  ))}
+</ul>

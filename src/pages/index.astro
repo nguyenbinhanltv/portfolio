@@ -1,8 +1,16 @@
 ---
-import { experience, lab, profile } from "../content/profile";
+import { getCollection } from "astro:content";
+import { experience, profile } from "../content/profile";
+import { featured, grouped } from "../content/project";
 import { systems } from "../content/systems";
 import Drawers from "../layouts/Drawers.astro";
 import Page from "../layouts/Page.astro";
+import Rows from "../layouts/Rows.astro";
+
+const base = import.meta.env.BASE_URL;
+const projects = await getCollection("lab");
+const chosen = featured(projects);
+const more = grouped(projects).flatMap(([, group]) => group).length > chosen.length;
 ---
 
 <Page description="An Nguyen, solution architect and tech lead in Ho Chi Minh City. Raise the load on real architectures, take a service down, and watch the system recover.">
@@ -18,7 +26,7 @@ import Page from "../layouts/Page.astro";
       <div>
         <p class="tag">{s.tag}</p>
         <h2>
-          <a href={`${import.meta.env.BASE_URL}work/${s.slug}/`}>{s.title}</a>
+          <a href={`${base}work/${s.slug}/`}>{s.title}</a>
         </h2>
       </div>
     </section>
@@ -27,7 +35,18 @@ import Page from "../layouts/Page.astro";
   <section class="solid" id="lab" data-view="lab">
     <div class="wrap">
       <h2>Lab</h2>
-      <Drawers items={lab} group="lab" />
+      <Rows
+        rows={chosen.map(({ id, data }) => ({
+          href: `${base}lab/${id}/`,
+          name: data.title,
+          note: data.tag,
+        }))}
+      />
+      {more && (
+        <p class="actions">
+          <a href={`${base}lab/`}>All projects</a>
+        </p>
+      )}
     </div>
   </section>
 

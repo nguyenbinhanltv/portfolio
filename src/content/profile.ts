@@ -8,14 +8,6 @@ export const profile = {
   ] as [label: string, href: string][],
 };
 
-export const lab: [name: string, tag: string, text: string][] = [
-  [
-    "AAA Studio",
-    "3D authoring",
-    "A browser editor for 3D characters, motion, effects and sound, built on three.js. Seven workspaces share one live stage, backed by a local SQLite asset store.",
-  ],
-];
-
 export const experience: [name: string, when: string, text: string][] = [
   [
     "MetaGRIT",
