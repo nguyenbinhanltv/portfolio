@@ -51,9 +51,58 @@ void main() {
   gl_FragColor = vec4(airLight(eye, ray, min(l, 45.)) * smoothstep(6., 34., uWave), 1.);
 }`;
 
-const lensFragment = /* glsl */ `
+/** How far a point is out of focus, 0 to 1. */
+const FOCUS = /* glsl */ `
+uniform sampler2D tDepth;
+uniform float uFocus, uSoft;
+uniform vec2 uClip; // near and far plane
+float blurAt(vec2 uv) {
+  float z = uClip.x * uClip.y / (uClip.y - texture2D(tDepth, uv).r * (uClip.y - uClip.x));
+  float off = z - uFocus;
+  // The system is about 5 m deep, so 3 m either way stay sharp. Behind that the walls soften slowly.
+  // In front there is only water and floor, which soften faster.
+  return uSoft * (off > 0. ? smoothstep(3., 13., off) : smoothstep(3., 8., -off));
+}
+// Traffic and wires glow without depth. They mark themselves in alpha, dust is too faint to count.
+float free(float alpha) { return 1. - clamp((alpha - 1.06) * 12., 0., 1.); }`;
+
+/** Half size picture for the disc below. Alpha says how much of it may spread, colour is weighted by it. */
+const halfFragment = /* glsl */ `
+${FOCUS}
 varying vec2 vU;
-uniform sampler2D tScene, tBloom, tAirLight;
+uniform sampler2D tScene;
+uniform vec2 uTexel;
+void main() {
+  // The sharpest of four neighbours decides, so light on the edge of a bead does not leak out.
+  float a = min(blurAt(vU + uTexel), blurAt(vU - uTexel));
+  a = min(a, min(blurAt(vU + uTexel * vec2(1, -1)), blurAt(vU + uTexel * vec2(-1, 1))));
+  vec4 c = texture2D(tScene, vU);
+  a *= free(c.a);
+  // Capped, or single lamps on the ring would flicker as they pass between samples.
+  gl_FragColor = vec4(min(c.rgb, vec3(8.)) * a, a);
+}`;
+
+/** A disc of samples. Sharp ones count for nothing, so the system leaves no halo. */
+const softFragment = /* glsl */ `
+#define TAPS 16
+varying vec2 vU;
+uniform sampler2D tHalf;
+uniform vec2 uReach;
+void main() {
+  vec4 sum = texture2D(tHalf, vU);
+  // Pixels on the system gather the background around them, for the full-size edge to blend with.
+  float radius = sum.a > .02 ? sum.a : 1.;
+  for (int i = 0; i < TAPS; i++) {
+    float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / float(TAPS));
+    sum += texture2D(tHalf, vU + vec2(cos(a), sin(a)) * r * radius * uReach);
+  }
+  gl_FragColor = vec4(sum.rgb / max(sum.a, 1e-4), min(sum.a, 1.));
+}`;
+
+const lensFragment = /* glsl */ `
+${FOCUS}
+varying vec2 vU;
+uniform sampler2D tScene, tBloom, tAirLight, tSoft;
 uniform vec2 uAirTexel;
 uniform float uT, uAspect;
 vec3 film(vec3 x) {
@@ -65,6 +114,10 @@ void main() {
   float e = length(q * vec2(min(uAspect, 1.6), 1.));
   vec2 split = q * e * e * .0018;
   vec3 c = vec3(texture2D(tScene, vU + split).r, texture2D(tScene, vU).g, texture2D(tScene, vU - split).b);
+  if (uSoft > 0.) {
+    vec4 soft = texture2D(tSoft, vU);
+    c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(texture2D(tScene, vU).a) * soft.a);
+  }
 
   c += texture2D(tBloom, vU).rgb * .15;
   // Averaging sixteen taps hides the grain of the beam samples.
@@ -92,12 +145,17 @@ const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmen
     depthWrite: false,
   }) as THREE.ShaderMaterial & { uniforms: U };
 
-/** Light in the air, bloom, then one lens pass: fringe, vignette, film curve, grain. */
+/** Radius of the softest blur, as a share of the picture height. About 8 px at 1620. */
+const REACH = 0.005;
+
+/** Light in the air, bloom, soft focus, then one lens pass: fringe, vignette, film curve, grain. */
 export class Post {
   readonly main: THREE.WebGLRenderTarget;
   private readonly downs = list(LEVELS, () => target());
   private readonly ups = list(LEVELS - 1, () => target());
   private readonly airLight = target();
+  private readonly halved = target();
+  private readonly blurred = target();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly down = material(
@@ -117,9 +175,15 @@ export class Post {
     upFragment,
   );
   private readonly air;
+  private readonly halve;
+  private readonly soft;
   private readonly lens;
+  private readonly focus;
 
-  constructor(uniforms: Uniforms, quality: Quality) {
+  constructor(
+    private readonly uniforms: Uniforms,
+    quality: Quality,
+  ) {
     this.main = target({
       depthBuffer: true,
       samples: quality.msaa,
@@ -135,9 +199,29 @@ export class Post {
       airFragment,
     );
     this.quad.frustumCulled = false;
+    this.focus = {
+      tDepth: { value: this.main.depthTexture },
+      uFocus: { value: 12 },
+      uSoft: { value: 0 },
+      uClip: { value: new THREE.Vector2(0.1, 90) },
+    };
+    this.halve = material(
+      {
+        ...this.focus,
+        tScene: { value: this.main.texture },
+        uTexel: { value: new THREE.Vector2() },
+      },
+      halfFragment,
+    );
+    this.soft = material(
+      { tHalf: { value: this.halved.texture }, uReach: { value: new THREE.Vector2() } },
+      softFragment,
+    );
     this.lens = material(
       {
+        ...this.focus,
         tScene: { value: this.main.texture },
+        tSoft: { value: this.blurred.texture },
         tBloom: { value: this.ups[0]!.texture },
         tAirLight: { value: this.airLight.texture },
         uAirTexel: { value: new THREE.Vector2() },
@@ -156,12 +240,31 @@ export class Post {
     const w = Math.max(2, Math.floor(width / 3));
     const h = Math.max(2, Math.floor(height / 3));
     this.airLight.setSize(w, h);
+    for (const t of [this.halved, this.blurred]) t.setSize(half(width, 1), half(height, 1));
+    this.halve.uniforms.uTexel.value.set(1 / width, 1 / height);
+    this.soft.uniforms.uReach.value.set((REACH * height) / width, REACH);
     this.lens.uniforms.uAirTexel.value.set(1 / w, 1 / h);
     this.lens.uniforms.uAspect.value = width / height;
   }
 
-  render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
+  /** `focus` is the distance to the system. With `soft` off, everything stays sharp. */
+  render(
+    renderer: THREE.WebGLRenderer,
+    camera: THREE.PerspectiveCamera,
+    focus: number,
+    soft: boolean,
+  ): void {
     const { down, up, air, lens } = this;
+    this.focus.uClip.value.set(camera.near, camera.far);
+    this.focus.uFocus.value = focus;
+    // The wireframe has no depth to focus on, so the lens settles while the surfaces arrive.
+    this.focus.uSoft.value = soft
+      ? THREE.MathUtils.smoothstep(this.uniforms.uWave.value, 20, 50)
+      : 0;
+    if (this.focus.uSoft.value > 0) {
+      this.pass(renderer, this.halve, this.halved);
+      this.pass(renderer, this.soft, this.blurred);
+    }
     air.uniforms.uUnproject.value.copy(camera.projectionMatrixInverse);
     air.uniforms.uCamera.value.copy(camera.matrixWorld);
     this.pass(renderer, air, this.airLight);

@@ -167,7 +167,7 @@ void main() {
   float a = step(d, uLines) * smoothstep(uWave - 2., uWave + .5, d) * step(uWave, 49.);
   a += smoothstep(uPulse - 3., uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse) * .5;
   float tip = smoothstep(uLines - 1.5, uLines, d);
-  gl_FragColor = vec4(vec3(.22, .36, .72) * (.5 + tip * 2.) * a * exp(-d * .03), 1.);
+  gl_FragColor = vec4(vec3(.22, .36, .72) * (.5 + tip * 2.) * a * exp(-d * .03), a);
 }`;
 
 const skyFragment = /* glsl */ `

@@ -197,7 +197,7 @@ export class Hall {
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
-    this.post.render(renderer, camera);
+    this.post.render(renderer, camera, camera.position.distanceTo(this.target), quality.softFocus);
     this.placeLabels();
   }
 

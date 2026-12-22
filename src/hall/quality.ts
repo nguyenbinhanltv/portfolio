@@ -10,6 +10,8 @@ export interface Quality {
   msaa: number;
   /** Samples along the moon beam. Zero draws it without the shadows of the bars. */
   beamSteps: number;
+  /** Softens what lies far behind the system, or close to the lens. */
+  softFocus: boolean;
 }
 
 export type Tier = "high" | "phone" | "low";
@@ -24,6 +26,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionEvery: 1,
     msaa: 4,
     beamSteps: 12,
+    softFocus: true,
   },
   phone: {
     dpr: 1.4,
@@ -34,6 +37,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionEvery: 3,
     msaa: 0,
     beamSteps: 5,
+    softFocus: false,
   },
   low: {
     dpr: 0.6,
@@ -44,6 +48,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionEvery: 6,
     msaa: 0,
     beamSteps: 0,
+    softFocus: false,
   },
 };
 
@@ -54,6 +59,7 @@ export function pickTier(gpu: string, coarsePointer: boolean): Tier {
 
 /** Cheapest loss first. Particles and labels are never cut: they are the content. */
 const STEPS: ((q: Quality) => void)[] = [
+  (q) => (q.softFocus = false),
   (q) => (q.beamSteps = 0),
   (q) => (q.reflectionEvery = Math.max(q.reflectionEvery, 4)),
   (q) => (q.dpr = Math.min(q.dpr, 1)),
