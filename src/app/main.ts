@@ -12,6 +12,7 @@ import {
   canMend,
   createWorld,
   failOver,
+  fallbackOf,
   hasStandby,
   hasten,
   isOverloaded,
@@ -183,8 +184,8 @@ function reconnect(id: string): void {
 
 /**
  * Clicking where requests start follows one. Clicking a queue leaves it out, to see what it is good
- * for, then puts a circuit breaker in its place, then the queue again. Clicking any other shape takes
- * it down, and a store that is down hands over to its standby.
+ * for, then puts a circuit breaker in its place, then one with a store to fall back on, then the queue
+ * again. Clicking any other shape takes it down, and a store that is down hands over to its standby.
  */
 function press(id: string | undefined): void {
   // What was cannot be changed.
@@ -208,7 +209,8 @@ function sceneNow({ def, nodes }: World): string {
     load: pour.rest ?? controls.load,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
     bypass: which((s) => s.bypassed && !s.breaker),
-    breaker: which((s) => s.breaker),
+    breaker: which((s) => s.breaker && !s.fallback),
+    fallback: which((s) => s.fallback),
     // One that was just brought back is up at the next step.
     down: which((s) => s.down > STEP && s.standby <= 0),
     standby: which((s) => s.standby > 0),
@@ -268,10 +270,13 @@ function play(scene: Scene, seconds = 0): void {
   pour.cancel();
   setControls(scene);
   for (const { id, label } of nodes.filter((n) => n.kind === "queue")) {
-    const breaker = scene.breaker.includes(nameOf(label));
+    const falls = scene.fallback.includes(nameOf(label));
+    const fallback = falls && !!fallbackOf(world.def, id);
+    const breaker = falls || scene.breaker.includes(nameOf(label));
     const bypassed = breaker || scene.bypass.includes(nameOf(label));
     const s = world.nodes[id]!;
-    while (s.bypassed !== bypassed || s.breaker !== breaker) reconnect(id);
+    while (s.bypassed !== bypassed || s.breaker !== breaker || s.fallback !== fallback)
+      reconnect(id);
   }
   const named = (names: string[]) =>
     nodes
@@ -427,8 +432,17 @@ function readout(onPaper = false): void {
         n.kind === "queue"
           ? `${jobs} waiting`
           : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
+    else if (s.served > 0) note = `answers ${Math.max(1, Math.round(s.age))} s old`;
     else if (s.open > 0) note = `open, retry in ${Math.ceil(s.open)} s`;
-    else if (s.breaker) note = traced === n.id ? "put the queue back" : "breaker on";
+    else if (s.breaker)
+      note =
+        traced !== n.id
+          ? s.fallback
+            ? "fallback ready"
+            : "breaker on"
+          : !s.fallback && fallbackOf(def, n.id)
+            ? "add a fallback"
+            : "put the queue back";
     else if (s.bypassed) {
       const again = Math.round(s.again * JOBS_PER_UNIT);
       note = traced === n.id ? "add a breaker" : again > 1 ? `${again} retrying` : "bypassed";
@@ -484,7 +498,9 @@ function readout(onPaper = false): void {
           ? `${n.label} is down. ${hasStandby(world!, n.id) ? "Use the standby" : "Bring it back"}`
           : n.kind === "queue"
             ? s.breaker
-              ? `Put ${n.label} back`
+              ? !s.fallback && fallbackOf(def, n.id)
+                ? `Fall back on the last answers in place of ${n.label}`
+                : `Put ${n.label} back`
               : s.bypassed
                 ? `Add a circuit breaker in place of ${n.label}`
                 : `Bypass ${n.label}`

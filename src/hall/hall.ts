@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import {
   canMend,
+  fallbackOf,
   hasStandby,
   isOverloaded,
   RETRY,
@@ -39,7 +40,7 @@ import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { mendedOf, seenOf, storeysOf } from "./outline";
 import { neighbours, pick, type Target } from "./pick";
-import { Ride, rideAlong } from "./ride";
+import { along, Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
@@ -102,6 +103,10 @@ const STEADY = 0.01;
 const SKY_FRAMES = 600;
 /** Seconds a queue needs to become a cable, and back. */
 const UNROLL = 1.1;
+/** Seconds after which the answers of a store look their oldest. */
+const STALE = 20;
+/** These answers are drawn denser than other traffic, since they are the news. */
+const DETOUR = 2.4;
 /** Seconds of spark before and after a breaker tries a call. */
 const SPARK_SECONDS = 0.22;
 /** How far a label hangs below the middle of its shape. */
@@ -1003,8 +1008,33 @@ export class Hall {
           : lit(from) * lit(to);
       f.z += (goal - f.z) * dim;
     });
+    this.redirect(lit, dt);
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
+  }
+
+  /** Draws the way of the answers that a store gives while a breaker is open. */
+  private redirect(lit: (id: string) => number, dt: number): void {
+    const { world, uniforms } = this;
+    const { nodes } = world.def;
+    const i = nodes.findIndex((n) => world.nodes[n.id]!.fallback);
+    const store = i < 0 ? undefined : fallbackOf(world.def, nodes[i]!.id);
+    if (store === undefined) {
+      const rest = this.architecture.detour(this.scratch, this.scratch, 0);
+      rest.x = rest.z = 0;
+      return;
+    }
+    const { id } = nodes[i]!;
+    const s = world.nodes[id]!;
+    const [before, middle] = [uniforms.uBefore.value[i]!, uniforms.uC.value[i]!];
+    const { x, y } = uniforms.uBreak.value[i]!;
+    // As wide apart as the plates in the shader of the dots.
+    const gap = (0.045 * x + 0.3 * y) / Math.max(before.distanceTo(middle), 0.5);
+    const plate = along(this.scratch, before, middle, 1 - gap);
+    const from = uniforms.uC.value[nodes.findIndex((n) => n.id === store)]!;
+    const flow = this.architecture.detour(from, plate, Math.min(1, s.age / STALE));
+    flow.x += (s.served * DETOUR - flow.x) * toward(dt, 5);
+    flow.z += (Number(s.served > 0) * Math.max(lit(id), lit(store)) - flow.z) * toward(dt, 4);
   }
 
   /** Moves a standby into its place beside the first copy, and back out of the way. */
@@ -1044,7 +1074,7 @@ export class Hall {
   }
 
   /** Moves the plates of a breaker. `b`: how far it is fitted, how far open, and the spark. */
-  private switchBreaker(b: THREE.Vector3, s: NodeState, dt: number): void {
+  private switchBreaker(b: THREE.Vector4, s: NodeState, dt: number): void {
     const open = s.open > 0;
     const still = this.options.reducedMotion;
     b.x += (Number(s.breaker) - b.x) * (still ? 1 : toward(dt, 6));
@@ -1052,6 +1082,7 @@ export class Hall {
     // It jumps when the plates part, and at every call that tries to get through.
     const last = s.open < SPARK_SECONDS || s.open > RETRY - SPARK_SECONDS;
     b.z += (Number(open && last && !still) - b.z) * toward(dt, 14);
+    b.w += (Number(s.served > 0) - b.w) * (still ? 1 : toward(dt, 5));
   }
 
   /** Whether a service that reads from this queue is down or behind. */

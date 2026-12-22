@@ -1,5 +1,5 @@
 import type { SystemDef } from "../content/types";
-import { HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
+import { fallbackOf, HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
 import type { Layout } from "./shapes";
 import type { Pose } from "./shots";
 
@@ -42,7 +42,7 @@ interface Point {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-function along<P extends Point>(out: P, a: Point, b: Point, t: number): P {
+export function along<P extends Point>(out: P, a: Point, b: Point, t: number): P {
   const arc = Math.sin(t * Math.PI);
   out.x = a.x + (b.x - a.x) * t;
   out.y = a.y + (b.y - a.y) * t + arc * 0.22;
@@ -51,11 +51,11 @@ function along<P extends Point>(out: P, a: Point, b: Point, t: number): P {
 }
 
 export class Ride {
-  readonly route: readonly string[];
+  route: readonly string[];
   /** Seconds of simulated time each service took. The page shows them next to the names. */
   readonly spent = new Map<string, number>();
   /** The place in the route of the service that answers. Whatever comes after it is done later. */
-  readonly answers: number;
+  answers: number;
   /** Seconds until the visitor had the answer, and until all the work was done. */
   answered: number | undefined;
   done: number | undefined;
@@ -158,6 +158,15 @@ export class Ride {
     if (blocked && !refused) this.held += dt;
     if (refused ? this.stay >= DWELL : direct && this.held > TIMEOUT) {
       this.spent.set(id, HOP_SECONDS + wait + Math.min(this.held, TIMEOUT));
+      const queue = world.nodes[this.route[this.leg + 1]!]!;
+      const store = queue.fallback ? fallbackOf(world.def, this.route[this.leg + 1]!) : undefined;
+      if (store !== undefined && world.nodes[store]!.down <= 0) {
+        // The last answer is still in a store, so it goes there instead.
+        this.route = [...this.route.slice(0, this.leg + 1), store];
+        this.answers = this.leg + 1;
+        this.way = 1e-6;
+        return;
+      }
       this.failed = this.total(this.leg);
       this.closing = true;
       return;

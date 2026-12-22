@@ -36,8 +36,8 @@ const float REACH = ${REACH.toFixed(1)};
 attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
-uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}], uBreak[${MAX_NODES}];
-uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
+uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
+uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
@@ -108,7 +108,8 @@ void main() {
   // A queue that is left out: its rings are pulled into one hard line between the services on both
   // sides. One ring stays around it as a collar, in the place where the queue was.
   float cable = 0., contact = 0., behind = 0., jump = 0.;
-  vec3 side = vec3(0.), breaker = uBreak[k];
+  vec3 side = vec3(0.);
+  vec4 breaker = uBreak[k];
   if (uCable[k] > 0.) {
     vec3 axis = vec3(${Math.cos(NODE_TURN).toFixed(4)}, 0., ${(-Math.sin(NODE_TURN)).toFixed(4)});
     float q = dot(l, axis) / (uTall[k] * 2.78) + .5, u = clamp(q * .72 + aSeed.y * .28, 0., 1.);
@@ -313,6 +314,8 @@ void main() {
   // Beyond an open breaker the cable carries nothing. Its plates glow, and the spark is blue.
   col *= 1. - .8 * cable * breaker.y * behind;
   col = mix(col, vec3(1., .30, .06) * (.3 + aSeed.x), .85 * cable * contact * breaker.y);
+  // A store answers: the near plate and the cable to the caller carry its blue.
+  col = mix(col, vec3(.16, .46, 1.) * (.5 + 1.6 * aSeed.x), .85 * cable * breaker.w * (1. - behind) * (1. - jump));
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
   // What is on its way back glows.
   col += vec3(.60, .80, 1.) * sin(mend * 3.1416) * (.6 + 2.4 * aSeed.w * aSeed.w);
@@ -370,26 +373,30 @@ const packetVertex = /* glsl */ `
 ${AIR_GLSL}
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
-uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, z lit
+uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, or 2 to 3 for answers that grow old, z lit
 uniform float uT, uMix, uPx, uForm, uAway;
 varying vec4 vC;
 void main() {
   int k = int(aLink + .5);
   vec3 a = uA[k], b = uB[k];
   bool rail = position.x < .42;
-  float t = rail ? position.y : fract(position.y + uT * mix(.42, .24, uF[k].y) * (.8 + .4 * position.z));
+  float stale = step(1.5, uF[k].y), old = clamp(uF[k].y - 2., 0., 1.);
+  float t = rail ? position.y : fract(position.y + uT * mix(.42, .24, min(uF[k].y, 1.)) * (.8 + .4 * position.z));
   vec3 p = mix(a, b, t);
   float arc = sin(t * 3.1416);
-  p.y += arc * .22;
-  p.z += arc * .5;
+  p.y += arc * mix(.22, .5, stale);
+  p.z += arc * mix(.5, .9, stale);
   p += vec3(position.z - .5, fract(position.z * 7.3) - .5, fract(position.z * 13.7) - .5) * (rail ? .012 : .075);
   p.xy += airAt(p) * .8;
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.2, (rail ? .014 : .034) * uPx / -mv.z);
-  float vis = rail ? .13 : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
+  float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b));
-  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z) * smoothstep(0., .05, uF[k].z));
+  vec3 tint = mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z);
+  // Fresh ones are nearly white. They turn a deeper blue with age.
+  tint = mix(tint, mix(vec3(.30, .66, 1.), vec3(.05, .24, 1.), old) * mix(1.6, 2.2, old), stale);
+  vC = vec4(tint, vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z) * smoothstep(0., .05, uF[k].z));
 }`;
 
 const fillRandom = (random: Random, count: number, size: number) =>
@@ -415,6 +422,9 @@ export function points(
   return cloud;
 }
 
+/** Four numbers a dot, from -1 to 1. See places.ts. */
+const placesOf = (numbers: Int16Array) => new THREE.BufferAttribute(numbers, 4, true);
+
 /** Where every dot of a system belongs, and its glass. */
 interface Body {
   layout: Layout;
@@ -433,9 +443,9 @@ export class Architecture {
   /** Four random numbers for every dot. 65535 stands for 1, which none of them reaches. */
   private readonly seeds: Uint16Array;
   private readonly bodies = new Map<string, Body>();
-  private readonly from: THREE.BufferAttribute;
+  /** The dots. What a page may never need gets its memory late: see `show` and `place`. */
+  private readonly dots: THREE.BufferGeometry;
   private readonly to: THREE.BufferAttribute;
-  private readonly places: { rest: THREE.BufferAttribute; facing: THREE.BufferAttribute }[];
   private readonly knobs: [Knob?, Knob?] = [];
   private readonly starts = list(MAX_LINKS, () => new THREE.Vector3());
   private readonly ends = list(MAX_LINKS, () => new THREE.Vector3());
@@ -455,31 +465,25 @@ export class Architecture {
     // A plain loop: `from` takes four times as long, and there are up to half a million of them.
     this.seeds = new Uint16Array(count * 4);
     for (let i = 0; i < count * 4; i++) this.seeds[i] = random() * 65535;
-    const places = () => new THREE.BufferAttribute(new Int16Array(count * 4), 4, true);
-    this.from = places();
-    this.to = places();
+    this.to = placesOf(new Int16Array(count * 4));
     const withAir = { ...uniforms, tAir: { value: air.texture } };
-
-    this.places = [0, 1].map(() => ({
-      rest: places(),
-      facing: new THREE.BufferAttribute(new Int8Array(count * 4), 4),
-    }));
-    const [first, second] = this.places;
 
     const matter = points(
       {
-        aRest0: first!.rest,
-        aFacing0: first!.facing,
-        aRest1: second!.rest,
-        aFacing1: second!.facing,
         position: this.to,
-        aFrom: this.from,
+        // Until a system changes into another, or a form is shown, nobody looks at these.
+        aFrom: this.to,
+        aRest0: this.to,
+        aFacing0: this.to,
+        aRest1: this.to,
+        aFacing1: this.to,
         aSeed: new THREE.BufferAttribute(this.seeds, 4, true),
       },
       matterVertex,
       { ...withAir, uSize: { value: pointSize } },
       true,
     );
+    this.dots = matter.geometry;
     const packets = points(
       {
         position: new THREE.BufferAttribute(fillRandom(random, quality.packets, 3), 3),
@@ -506,14 +510,27 @@ export class Architecture {
 
   /** Puts a form into one of the two places. Its numbers go to the GPU as they are, uncopied. */
   place(slot: 0 | 1, { info, rest, facing }: Cut): void {
-    const place = this.places[slot]!;
-    place.rest.array = rest;
-    place.facing.array = facing;
-    place.rest.needsUpdate = place.facing.needsUpdate = true;
+    this.fill(`aRest${slot}`, rest, placesOf);
+    this.fill(`aFacing${slot}`, facing, (numbers) => new THREE.BufferAttribute(numbers, 4));
     this.knobs[slot] = info.knob;
     this.uniforms.uKnob.value.setComponent(slot, restOf(info.knob));
     this.uniforms.uMotion.value.setComponent(slot, MOTIONS.indexOf(info.motion));
     this.uniforms.uEmber.value.setComponent(slot, info.warm ? info.parts.indexOf(info.warm) : -1);
+  }
+
+  /** Gives the dots these numbers, in memory of their own from the first time on. */
+  private fill<A extends THREE.TypedArray>(
+    name: string,
+    numbers: A,
+    make: (numbers: A) => THREE.BufferAttribute,
+  ): void {
+    const known = this.dots.getAttribute(name) as THREE.BufferAttribute;
+    if (known === this.to) {
+      this.dots.setAttribute(name, make(numbers));
+      return;
+    }
+    known.array = numbers;
+    known.needsUpdate = true;
   }
 
   /** Moves what can be turned on both forms. `held` is the stop a visitor chose for the one in view. */
@@ -523,7 +540,10 @@ export class Architecture {
   }
 
   /** Where the dots are now, stacked by instance, is where they set out from. */
-  private leave(from: Int16Array, to: Int16Array): void {
+  private leave(): void {
+    const to = this.to.array as Int16Array;
+    const known = this.dots.getAttribute("aFrom").array as Int16Array;
+    const from = known === to ? to.slice() : known;
     from.set(to);
     const nodes = this.def!.nodes.length;
     const { uN, uC, uTall } = this.uniforms;
@@ -538,6 +558,7 @@ export class Architecture {
       const [middle, height] = layers[instanceOf(this.seeds[i * 4 + 1]! / 65535, whole)]!;
       from[i * 4 + 1] = pack(y + middle * tall + (unpack(to[i * 4 + 1]!) - y) * height);
     }
+    this.fill("aFrom", from, placesOf);
   }
 
   /** Whether no system has been shown yet. */
@@ -578,6 +599,18 @@ export class Architecture {
     });
   }
 
+  /**
+   * Answers that a store gives in place of a service, on a way of their own from there to `to`. It takes
+   * the last place among the links, which no system uses. `age` goes from 0 to 1.
+   */
+  detour(from: THREE.Vector3, to: THREE.Vector3, age: number): THREE.Vector3 {
+    const last = MAX_LINKS - 1;
+    this.starts[last]!.copy(from);
+    this.ends[last]!.copy(to);
+    this.flow[last]!.y = 2 + age;
+    return this.flow[last]!;
+  }
+
   /** Nothing is drawn while everything stands. */
   set keeping(on: boolean) {
     this.outline.mesh.visible = on;
@@ -585,14 +618,14 @@ export class Architecture {
 
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
   show(def: SystemDef, layout: Layout, morph: boolean): void {
-    if (def.nodes.length > MAX_NODES || def.links.length > MAX_LINKS)
+    // The last place is for a detour.
+    if (def.nodes.length > MAX_NODES || def.links.length >= MAX_LINKS)
       throw new Error(`${def.slug} is too big for the hall`);
     const { to, glass } = this.prepare(def, layout);
-    const from = this.from.array as Int16Array;
-    if (morph) this.leave(from, this.to.array as Int16Array);
-    else from.set(to);
+    // Without `morph` they stand in their new places at once, wherever they came from.
+    if (morph) this.leave();
     this.to.array = to;
-    this.from.needsUpdate = this.to.needsUpdate = true;
+    this.to.needsUpdate = true;
 
     this.shells.show(glass);
     this.outline.mesh.geometry = glass;
@@ -610,7 +643,7 @@ export class Architecture {
       this.uniforms.uCopy.value[i]!.set(this.berths[i]!.x, this.berths[i]!.y, 0, 0);
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
       this.uniforms.uCable.value[i] = 0;
-      this.uniforms.uBreak.value[i]!.set(0, 0, 0);
+      this.uniforms.uBreak.value[i]!.set(0, 0, 0, 0);
       if (n.kind !== "queue") return;
       this.uniforms.uBefore.value[i]!.copy(centre.get(def.links.find((l) => l.to === n.id)!.from)!);
       this.uniforms.uAfter.value[i]!.copy(centre.get(def.links.find((l) => l.from === n.id)!.to)!);
