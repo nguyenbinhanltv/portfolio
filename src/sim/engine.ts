@@ -23,6 +23,10 @@ export interface NodeState {
   open: number;
   /** Seconds the direct calls have been failing. */
   failing: number;
+  /** Failed direct calls that will be tried again. */
+  again: number;
+  /** Times in a row that a service came back and was run over by the calls that had waited for it. */
+  overrun: number;
 }
 
 export interface World {
@@ -60,12 +64,24 @@ export const TIMEOUT = 3;
 export const TRIP = 1;
 /** An open breaker tries one call after this many seconds. */
 export const RETRY = 3;
+/** Seconds after which two in three callers stop trying again. Less each time they are let down. */
+const PATIENCE = [6, 2, 1];
+/** Seconds between two tries of the same call. */
+const TRY_EVERY = 2;
+/** Seconds in which most of the waiting calls reach a service that is back. */
+const RUSH = 0.5;
+/** With this many seconds of work before the door, a service that has just started falls again. */
+const FLOOD = 2;
+/** Seconds until then, and seconds until it is back once more. */
+const HOLDS = 0.7;
+export const OVERRUN_SECONDS = 4;
+const MOST_OVERRUNS = 2;
 /** What a service that is not busy adds to the response time. */
 export const HOP_SECONDS = 0.018;
 const SCALE_UP_AFTER = 1.2;
 const SCALE_DOWN_AFTER = 5;
 
-type Out = { link: SystemLink; index: number }[][];
+type Out = { link: SystemLink; index: number; reader: SystemNode }[][];
 const plans = new WeakMap<SystemDef, Out>();
 
 /** The links that leave each node. */
@@ -73,7 +89,9 @@ function planOf(def: SystemDef): Out {
   let plan = plans.get(def);
   if (!plan) {
     plan = def.nodes.map((n) =>
-      def.links.map((link, index) => ({ link, index })).filter((o) => o.link.from === n.id),
+      def.links
+        .map((link, index) => ({ link, index, reader: def.nodes.find((r) => r.id === link.to)! }))
+        .filter((o) => o.link.from === n.id),
     );
     plans.set(def, plan);
   }
@@ -108,6 +126,8 @@ const freshNode = (n: SystemNode): NodeState => ({
   breaker: false,
   open: 0,
   failing: 0,
+  again: 0,
+  overrun: 0,
 });
 
 export function createWorld(def: SystemDef): World {
@@ -126,7 +146,9 @@ export function createWorld(def: SystemDef): World {
 /** Takes a node down, or brings it back at the next step if it is already down. */
 export function toggleOutage(world: World, id: string): void {
   const node = world.nodes[id];
-  if (node) node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+  if (!node) return;
+  node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+  node.overrun = 0;
 }
 
 /** Leaves a queue out, or puts it back empty. */
@@ -135,7 +157,7 @@ export function toggleBypass(world: World, id: string): void {
   if (!queue) return;
   queue.bypassed = !queue.bypassed;
   queue.breaker = false;
-  queue.queued = queue.open = queue.failing = 0;
+  queue.queued = queue.open = queue.failing = queue.again = 0;
   const without = world.def.nodes.map((n) => n.id).filter((id) => world.nodes[id]!.bypassed);
   Object.assign(world, couple(world.def, new Set(without)));
 }
@@ -164,6 +186,39 @@ function guard(s: NodeState, gone: boolean, dt: number): void {
   if (s.failing < TRIP) return;
   s.open = RETRY;
   s.failing = 0;
+}
+
+/**
+ * Without a breaker every caller whose call failed tries again. While the service is down they pile up
+ * at its door, and once it is back they all come in together. If they are too many, it falls again.
+ */
+function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): void {
+  if (s.breaker) {
+    // Told at once that nobody is there, the callers stop.
+    s.again *= Math.exp(-dt / 0.35);
+    return;
+  }
+  s.again *= Math.exp(-dt / PATIENCE[reader.overrun]!);
+  if (reader.down > 0) {
+    s.again += s.throughput * dt;
+    s.failing = 0;
+    return;
+  }
+  // Seconds since it came back, while the calls still press.
+  s.failing = s.again > 0.1 ? s.failing + dt : 0;
+  const pressing = s.again + reader.queued > FLOOD * reader.instances * capacity;
+  if (pressing && s.failing > HOLDS && reader.overrun < MOST_OVERRUNS) {
+    reader.overrun++;
+    reader.down = OVERRUN_SECONDS;
+    s.again += reader.queued;
+    reader.queued = 0;
+    return;
+  }
+  const room = Math.max(0, SERVICE_LIMIT * 0.9 - reader.queued);
+  const rush = Math.min(room, s.again * (1 - Math.exp(-dt / RUSH)));
+  s.again -= rush;
+  reader.queued += rush;
+  if (s.again <= 0.1) reader.overrun = 0;
 }
 
 /** Takes everything down for good, until `wake`. */
@@ -250,11 +305,14 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
       s.coldFor = 0;
     }
 
-    for (const { link, index } of out) {
+    for (const { link, index, reader } of out) {
       const flow = s.throughput * link.share;
       // An open breaker turns the call away before it leaves the caller.
-      const refused = nodes[link.to]!.open > 0;
-      world.flow[index] = refused ? 0 : flow;
+      const { open, again } = nodes[link.to]!;
+      const refused = open > 0;
+      if (s.bypassed) retry(s, nodes[link.to]!, reader.capacity, dt);
+      // Every try is traffic.
+      world.flow[index] = refused ? 0 : flow + (again + s.again) / TRY_EVERY;
       if (refused) dropped += flow * dt;
       else if (lost && nodes[link.to]!.down > 0) dropped += flow * dt;
       else arriving[link.to]! += flow;

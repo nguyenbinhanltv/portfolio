@@ -201,10 +201,11 @@ describe("a queue that is left out", () => {
     expect(outage(true).before).toBeGreaterThan(outage(false).before + 0.03);
   });
 
-  it("recovers once the workers are back", () => {
+  it("recovers once the callers have got through or given up", () => {
     const { w } = outage(true);
-    run(w, 2, 8);
+    run(w, 2, 12);
     expect(w.success).toBeGreaterThan(0.99);
+    expect(w.nodes.bull!.again).toBeLessThan(0.1);
   });
 
   it("is forgotten when the queue is put back", () => {
@@ -230,6 +231,64 @@ describe("a queue that is left out", () => {
     const waits = w.def.nodes.filter((_, i) => w.sync[i]).map((n) => n.id);
     expect(waits).toContain("core");
     expect(waits).not.toContain("ej");
+  });
+});
+
+describe("callers that try again", () => {
+  /** How often the reader of the queue falls once more after an outage, and whether all is well then. */
+  const storm = (load: number, connect: (w: World) => void, slug = "warranty") => {
+    const w = createWorld(findSystem(slug));
+    const queue = w.def.nodes.find((n) => n.kind === "queue")!.id;
+    const reader = w.nodes[w.def.links.find((l) => l.from === queue)!.to]!;
+    w.nodes[queue]!.again = 0;
+    connect(w);
+    run(w, load, 8);
+    toggleOutage(w, w.def.links.find((l) => l.from === queue)!.to);
+    let falls = 0;
+    let most = 0;
+    for (let i = 0; i < 60 * 26; i++) {
+      const before = reader.overrun;
+      step(w, { load, autoscale: true });
+      if (reader.overrun > before) falls++;
+      most = Math.max(most, w.nodes[queue]!.again);
+    }
+    return { falls, most, w };
+  };
+  const bare = (w: World) => nextConnection(w, w.def.nodes.find((n) => n.kind === "queue")!.id);
+  const guarded = (w: World) => (bare(w), bare(w));
+
+  it("run a service over that is back too soon, and more often under more load", () => {
+    expect([1, 2, 6].map((load) => storm(load, bare).falls)).toEqual([0, 1, 2]);
+  });
+
+  it.each(["warranty", "pinbus", "vitachain"])("%s: get over it by themselves", (slug) => {
+    for (const load of [2, 6, 10]) {
+      const { w } = storm(load, bare, slug);
+      expect(w.success).toBeGreaterThan(0.99);
+      expect(w.def.nodes.every((n) => w.nodes[n.id]!.down === 0)).toBe(true);
+    }
+  });
+
+  it("do not exist behind a queue or a breaker", () => {
+    for (const connect of [() => {}, guarded]) {
+      const { falls, most } = storm(8, connect);
+      expect([falls, most]).toEqual([0, 0]);
+    }
+  });
+
+  it("stop when a breaker is fitted in the middle of it", () => {
+    const w = createWorld(findSystem("warranty"));
+    bare(w);
+    run(w, 6, 4);
+    toggleOutage(w, "work");
+    run(w, 6, 6);
+    expect(w.nodes.bull!.again).toBeGreaterThan(5);
+    bare(w);
+    run(w, 6, 3.5);
+    expect(w.nodes.bull!.again).toBeLessThan(0.05);
+    run(w, 6, 6);
+    expect(w.nodes.work!.overrun).toBe(0);
+    expect(w.nodes.work!.down).toBe(0);
   });
 });
 

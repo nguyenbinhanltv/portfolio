@@ -401,9 +401,8 @@ export class Architecture {
     this.dust = createDust(uniforms, air, quality.dust);
     this.shells = new Shells(uniforms);
     // Order matters: solid dots, then glass over the far ones, then the traffic.
-    this.shells.mesh.renderOrder = 1;
     packets.renderOrder = this.dust.renderOrder = 2;
-    this.group.add(matter, this.shells.mesh, packets, this.dust);
+    this.group.add(matter, ...this.shells.meshes, packets, this.dust);
   }
 
   /** Puts a form into one of the two places. Its numbers go to the GPU as they are, uncopied. */

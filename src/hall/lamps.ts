@@ -88,8 +88,12 @@ export class Lamps {
 
     this.light.forEach((light, i) => {
       let left = 1;
-      let [busy, heat, weight] = [0, 0, 0];
-      this.supplies.forEach((supply, k) => {
+      let busy = 0;
+      let heat = 0;
+      let weight = 0;
+      // A plain loop: this runs for every lamp and service in every frame.
+      for (let k = 0; k < this.supplies.length; k++) {
+        const supply = this.supplies[k]!;
         const away = Math.abs(angleOf(i) - supply.angle);
         left *= 1 - this.outage(supply, away) * (1 - smooth((away - DARK) / (LIT - DARK)));
         const near = 1 / (1 + (away / NEAR) ** 4);
@@ -98,7 +102,7 @@ export class Lamps {
         // Hot once a service is over three quarters busy, hottest when it cannot keep up.
         heat += Math.min(1, Math.max(0, node.z, (node.x - 0.75) * 4)) * near;
         weight += near;
-      });
+      }
       const goal = OFF + (IDLE + (WORK * busy) / weight - OFF) * left;
       light.x += (goal - light.x) * (1 - Math.exp(-dt * 18));
       light.y += ((heat / weight) * left - light.y) * (1 - Math.exp(-dt * 2.5));
