@@ -52,6 +52,8 @@ export function createUniforms() {
     uRise: { value: list(MAX_NODES, () => 1) },
     /** The outline that keeps the place of a fallen shape: how much is seen, the share mended, storeys. */
     uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
+    /** The share of a fallen shape that a hand has put back into its outline. */
+    uMend: { value: list(MAX_NODES, () => 0) },
     /**
      * A standby beside the first copy: how far it stands from there along x and y, how much of the
      * first still lies on the floor, and how far it has moved into its place.

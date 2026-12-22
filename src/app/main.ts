@@ -9,9 +9,11 @@ import { dip, OPENING, type View } from "../hall/shots";
 import { hourOf } from "../hall/sky";
 import {
   advance,
+  canMend,
   createWorld,
   failOver,
   hasStandby,
+  hasten,
   isOverloaded,
   shutDown,
   STEP,
@@ -69,6 +71,7 @@ let near: ReadonlySet<string> = new Set();
 let looked = false;
 let rode = false;
 let poured = false;
+let mended = false;
 /** The load that a visitor makes by holding a screen. */
 const pour = new Pour();
 /** Records what happens, and shows the last outage again. */
@@ -398,6 +401,8 @@ function readout(onPaper = false): void {
   metric("instances", String(instances));
 
   const turnedAway = 1 - (world.share ?? 1);
+  /** On a phone nothing hovers, so what lies on the water says at once what can be done. */
+  const offered = (id: string) => traced === id || (touch && !onPaper);
   const doored = (id: string) => def.links.some((l, i) => l.from === id && world!.doors[i]);
   def.nodes.forEach((n, i) => {
     const button = labels.children[i] as HTMLButtonElement;
@@ -410,11 +415,13 @@ function readout(onPaper = false): void {
       note =
         s.standby > 0
           ? "standby takes over"
-          : (traced === n.id || (touch && !onPaper)) && hasStandby(world!, n.id)
+          : offered(n.id) && hasStandby(world!, n.id)
             ? s.lag > BEHIND
               ? `use standby, ${s.lag.toFixed(1)} s behind`
               : "use the standby"
-            : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
+            : offered(n.id) && !mended && !onPaper && !replay && canMend(s)
+              ? `hold to repair, ${Math.ceil(s.down)} s`
+              : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
     else if (inside === n.id)
       note =
         n.kind === "queue"
@@ -512,6 +519,7 @@ function live(seconds: number): void {
   if (!hall?.pouring) pour.end();
   const load = pour.step(seconds);
   if (load !== undefined && load !== controls.load) setLoad(load);
+  if (hall?.mending) hasten(world, hall.mending, seconds);
   advance(world, controls, seconds);
   const before = tape?.incident;
   tape?.record(seconds, controls);
@@ -822,6 +830,7 @@ const wasHeld = holding(
         readout();
         return true;
       }
+      if (world && canMend(world.nodes[id]!)) return (mended = !!hall?.mend(id));
       if (!hall?.enter(id)) return false;
       looked = true;
       readout();

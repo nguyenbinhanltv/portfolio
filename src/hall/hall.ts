@@ -1,6 +1,13 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
-import { hasStandby, isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
+import {
+  canMend,
+  hasStandby,
+  isOverloaded,
+  RETRY,
+  type NodeState,
+  type World,
+} from "../sim/engine";
 import type { Incident } from "../sim/tape";
 import { Air } from "./air";
 import { arriveAt, arrived, NAMES_WAIT, SPACE } from "./arrival";
@@ -29,6 +36,7 @@ import { Knot } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { settle, type Name } from "./names";
+import { Mend } from "./mend";
 import { mendedOf, seenOf, storeysOf } from "./outline";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
@@ -53,7 +61,8 @@ import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./st
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { Blueprint } from "./blueprint";
-import { createUniforms } from "./uniforms";
+import { MAX_NODES } from "./shaders";
+import { createUniforms, list } from "./uniforms";
 
 export interface Label {
   x: number;
@@ -182,6 +191,10 @@ export class Hall {
   inside: string | undefined;
   /** The screen that the visitor holds to send more and more requests, if any. */
   pouring: string | undefined;
+  /** The fallen service that the visitor helps up, if any. */
+  mending: string | undefined;
+  private readonly mends = list(MAX_NODES, () => new Mend());
+  private sinceRipple = 0;
   /** The service whose outage is shown once more, if any. */
   recalled: string | undefined;
   /** That outage, the moment of it, and whether a hand holds it there. */
@@ -427,6 +440,7 @@ export class Hall {
   show(world: World): void {
     const morph = world.def !== this.world.def && !this.options.reducedMotion;
     this.world = world;
+    for (const mend of this.mends) mend.level = 0;
     this.trace(undefined);
     this.leave();
     this.knot.clear();
@@ -470,8 +484,17 @@ export class Hall {
     return down > 0 || bypassed;
   }
 
+  /** Helps a fallen service up, until `leave`. */
+  mend(id: string): boolean {
+    if (!canMend(this.world.nodes[id]!)) return false;
+    this.leave();
+    this.mending = id;
+    return true;
+  }
+
   leave(): void {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
+    this.mending = undefined;
     this.arrival = undefined;
     this.tempo = 1;
   }
@@ -789,6 +812,7 @@ export class Hall {
       this.uniforms.uFlash.value > 0.03 ||
       this.riding !== undefined ||
       this.inside !== undefined ||
+      this.mending !== undefined ||
       this.recalled !== undefined ||
       this.arrival !== undefined ||
       this.press > 0 ||
@@ -856,10 +880,24 @@ export class Hall {
     water.drop(at.x + Math.sin(turn) * 0.7, at.z + Math.cos(turn) * 0.7, now, this.press * 0.6);
   }
 
+  /** The water stirs where dots are lifted out of it. */
+  private ripple(dt: number, at: THREE.Vector3): void {
+    this.sinceRipple += dt;
+    if (this.sinceRipple < 0.24) return;
+    this.sinceRipple = 0;
+    const now = this.uniforms.uT.value;
+    const turn = now * 3.1;
+    this.floor.water.drop(at.x + Math.sin(turn) * 0.6, at.z + Math.cos(turn) * 0.6, now, 0.5);
+  }
+
   private readWorld(dt: number): void {
     const { world, uniforms, focus, riding, pouring } = this;
     const { traced, near, inside } = this;
+    if (this.mending && world.nodes[this.mending]!.down <= 0) this.mending = undefined;
+    const { mending } = this;
     const lit = (id: string) => {
+      // What lies on the water should shrink, not light up under the hand.
+      if (mending) return 1;
       if (pouring) return id === pouring ? TRACED : 1;
       if (inside) return id === inside ? 1 : BYSTANDER;
       if (riding?.closing) return riding.shines(id) ? TRACED : STRANGER;
@@ -900,6 +938,11 @@ export class Hall {
       const fate = this.options.reducedMotion
         ? undefined
         : this.story?.incident.fateOf(n.id, this.story.at);
+      const mend = this.mends[i]!;
+      // It is back, but the last of its dots are still on their way up to it.
+      const follows =
+        !this.options.reducedMotion && !fate && mend.step(dt, s, mending === n.id, u.y);
+      uniforms.uMend.value[i] = fate ? 0 : mend.level;
       if (fate) {
         // Known to the moment, so that shapes fall and rise both ways, and hang in the air when time
         // stands still. The same curves as below.
@@ -909,17 +952,19 @@ export class Hall {
         rise[i] = up && deep > 0.95 ? Math.min(1, fate.back / RISE) : 1;
         u.y = up ? deep * Math.exp(-3 * fate.back) : deep;
       } else {
-        if (s.down > 0) rise[i] = 1;
+        if (s.down > 0 || mend.level > 0) rise[i] = 1;
         // Back again. One that had hardly begun to fall just returns to its place.
         else if (u.y > 0.95 && rise[i] === 1 && !this.options.reducedMotion) this.surface(i);
         else rise[i] = Math.min(1, rise[i]! + dt / RISE);
-        u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
+        u.y += (Number(s.down > 0 || follows) - u.y) * toward(dt, 3);
       }
       if (!this.options.reducedMotion) this.standBeside(i, s, dt);
       u.z += (overload - u.z) * quick * 0.5;
       // On the floor nobody sees them come and go.
       const lying = s.down > 0 || rise[i] === 0;
-      u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
+      // A hand builds what will be there: as many as a service starts with.
+      if (mend.level > 0 && !fate) u.w = n.min;
+      else u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
       const kept = uniforms.uKept.value[i]!;
       kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w);
       kept.y = mendedOf(s);
@@ -931,6 +976,7 @@ export class Hall {
       open[i]! += (Number(n.id === inside) - open[i]!) * toward(dt, 1 / OPENS);
     });
     this.architecture.keeping = keeping;
+    if (mending && !this.options.reducedMotion) this.ripple(dt, this.place(mending));
     this.effort += (effort - this.effort) * toward(dt, 2);
     const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
     this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);

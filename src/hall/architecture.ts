@@ -40,6 +40,7 @@ uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}], uBre
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
+uniform float uMend[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
 uniform float uSwap, uParts[${MAX_PARTS}];
@@ -96,6 +97,13 @@ void main() {
       there.xz *= 1. - .8 * sin(3.14159 * over);
     }
     l = there;
+  }
+  // A hand puts the shape back into its outline, from the bottom up.
+  float mend = 0.;
+  if (uMend[k] > 0. && !wreck) {
+    float up = (l.y / (uTall[k] > 0. ? uTall[k] : 1.2) + .5) / (1. + .1 * max(s.w - 1., 0.));
+    mend = clamp((uMend[k] * 1.4 - up - aSeed.x * .1) / .3, 0., 1.);
+    s.y *= 1. - smoothstep(0., .3, mend);
   }
   // A queue that is left out: its rings are pulled into one hard line between the services on both
   // sides. One ring stays around it as a collar, in the place where the queue was.
@@ -197,7 +205,15 @@ void main() {
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
   float wet = 0., shed = 1.;
-  if (home > 0.) {
+  if (mend > 0.) {
+    // Out of the water in one turning strand, and from below into its place.
+    float t = mend * mend * (3. - 2. * mend), u = 1. - t, a = aSeed.y * 6.2832 + t * 5.;
+    vec3 neck = c + vec3(cos(a) * .24, -.52 * c.y, sin(a) * .24);
+    vec3 under = c + vec3(rd.x * .8, -.62 * max(tall, 1.), rd.z * .8);
+    vec3 way = ground * (u * u * u) + neck * (3. * u * u * t) + under * (3. * u * t * t) + (c + l) * (t * t * t);
+    p = mix(way, p, max(stands, away));
+    down = u * u * u;
+  } else if (home > 0.) {
     // Out of the water in one strand, over the rim of the standby, and down into its place.
     float t = home * home * (3. - 2. * home), u = 1. - t;
     vec3 up = vec3(mix(first.x, now.x, .35), now.y * .7, mix(first.z, now.z, .35)) + rd * .5;
@@ -298,6 +314,8 @@ void main() {
   col *= 1. - .8 * cable * breaker.y * behind;
   col = mix(col, vec3(1., .30, .06) * (.3 + aSeed.x), .85 * cable * contact * breaker.y);
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
+  // What is on its way back glows.
+  col += vec3(.60, .80, 1.) * sin(mend * 3.1416) * (.6 + 2.4 * aSeed.w * aSeed.w);
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
