@@ -14,8 +14,11 @@ rights: own
 steps:
   - name: One file describes the game
     text: Palette, frame sizes, outline and naming live in one project file. The tool holds no game of its own. It reads yours.
+    parts: [grid]
   - name: Agents make, people decide
     text: Agents work through 27 MCP tools. None of them can approve, publish or delete, and tests prove it at every permission level.
+    parts: [outline, fill]
   - name: Every frame is checked
     text: Colours, transparency, outline, size and names are tested on each frame. A fault comes back with its pixel coordinates.
+    parts: [outline, flame]
 ---

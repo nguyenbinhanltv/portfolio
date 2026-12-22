@@ -9,7 +9,7 @@ const lab = defineCollection({
     pattern: "*/index.md",
     generateId: ({ entry }) => entry.split("/")[0]!,
   }),
-  schema: projectSchema,
+  schema: ({ image }) => projectSchema(image()),
 });
 
 export const collections = { lab };

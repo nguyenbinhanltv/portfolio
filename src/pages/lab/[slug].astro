@@ -1,4 +1,5 @@
 ---
+import { Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
 import { formOf, grouped, STATUS, years } from "../../content/project";
 import Facts from "../../layouts/Facts.astro";
@@ -19,7 +20,8 @@ interface Props {
   next: CollectionEntry<"lab">;
 }
 const { project, next } = Astro.props;
-const { title, summary, role, status, built, credit, links, steps } = project.data;
+const { title, summary, role, status, built, credit, links, steps, pictures, clip, proof } =
+  project.data;
 const facts: [string, string][] = [
   ["Role", role],
   ["Year", years(project.data)],
@@ -47,13 +49,57 @@ if (credit) facts.push(["Credit", credit]);
   </section>
 
   {steps.map((step) => (
-    <section class="live step" data-view="lab" data-form={form}>
+    <section class="live step" data-view="lab" data-form={form} data-parts={step.parts.join(" ")}>
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
       </div>
     </section>
   ))}
+
+  {(clip || pictures.length > 0) && (
+    <section class="live step inside" data-view="lab" data-form={form}>
+      <div>
+        <h2>Inside</h2>
+        {clip && (
+          <video
+            src={clip.src}
+            poster={clip.poster.src}
+            width={clip.poster.width}
+            height={clip.poster.height}
+            aria-label={clip.alt}
+            muted
+            loop
+            playsinline
+            preload="none"
+          />
+        )}
+        {pictures.map(({ file, alt }) => (
+          <Image
+            src={file}
+            alt={alt}
+            widths={[640, 1100, 1600]}
+            sizes="(max-width: 860px) 94vw, 62vw"
+          />
+        ))}
+      </div>
+    </section>
+  )}
+
+  {proof.length > 0 && (
+    <section class="live step" data-view="lab" data-form={form}>
+      <div>
+        <h2>Proof</h2>
+        <ul class="proof">
+          {proof.map(({ text, href }) => (
+            <li>
+              <a href={href}>{text}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
 
   {next.id !== project.id && (
     <section class="live slide next" id="next" data-view="lab" data-form={formOf(next.data)}>

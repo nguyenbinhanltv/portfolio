@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
+import { z } from "astro/zod";
 import { type Entry, featured, grouped, projectSchema } from "./project";
+
+const schema = projectSchema(z.any());
 
 const good = {
   title: "Test bench",
@@ -15,13 +18,13 @@ const good = {
 };
 const entry = (id: string, more: object = {}): Entry => ({
   id,
-  data: projectSchema.parse({ ...good, ...more }),
+  data: schema.parse({ ...good, ...more }),
 });
 const ids = (entries: Entry[]) => entries.map((e) => e.id);
 
 it("accepts a project written in ten lines, and keeps it a draft unless told otherwise", () => {
-  expect(projectSchema.safeParse(good).success).toBe(true);
-  expect(projectSchema.parse({ ...good, published: undefined }).published).toBe(false);
+  expect(schema.safeParse(good).success).toBe(true);
+  expect(schema.parse({ ...good, published: undefined }).published).toBe(false);
 });
 
 it("refuses long copy, unknown fields, open links and work without credit", () => {
@@ -36,11 +39,11 @@ it("refuses long copy, unknown fields, open links and work without credit", () =
     { rights: "reuse" },
     { to: 2023 },
     { featured: 1 },
+    { steps: [{ name: "Fine", text: "Fine.", parts: ["wheels"] }] },
+    { proof: [{ text: "Trust me", href: "http://example.com" }] },
   ])
-    expect(projectSchema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
-  expect(projectSchema.safeParse({ ...good, rights: "team", credit: "With Lan" }).success).toBe(
-    true,
-  );
+    expect(schema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  expect(schema.safeParse({ ...good, rights: "team", credit: "With Lan" }).success).toBe(true);
 });
 
 it("lists published projects by kind, newest first, without empty headings", () => {
