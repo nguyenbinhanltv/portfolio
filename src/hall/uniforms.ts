@@ -1,0 +1,38 @@
+import * as THREE from "three";
+import { MAX_NODES } from "./shaders";
+
+export type Uniforms = ReturnType<typeof createUniforms>;
+
+export const list = <T>(n: number, make: (i: number) => T): T[] =>
+  Array.from({ length: n }, (_, i) => make(i));
+
+/** One set of uniform objects, shared by reference between every material in the hall. */
+export function createUniforms() {
+  return {
+    uT: { value: 0 },
+    /** Radius reached by the wireframe, then by the solid surfaces, during the power-on. */
+    uLines: { value: 0 },
+    uWave: { value: 0 },
+    uPulse: { value: 99 },
+    uSlit: { value: 0 },
+    uHolo: { value: 0 },
+    uGlow: { value: new THREE.Vector3(0.75, 0.88, 1) },
+    uN: { value: list(MAX_NODES, () => new THREE.Vector4()) },
+    uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
+    uCount: { value: 1 },
+    uMix: { value: 1 },
+    uForm: { value: 0 },
+    /** Drawing buffer height, to size points in metres. */
+    uPx: { value: 1 },
+  };
+}
+
+/** Light adds up, so draw order does not matter. */
+export const ADDITIVE = {
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  blendEquation: THREE.AddEquation,
+} as const;

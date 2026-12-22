@@ -1,0 +1,25 @@
+---
+import type { SystemDef } from "../content/types";
+
+interface Props {
+  system: SystemDef;
+  /** Link to the project page. Leave out on that page itself. */
+  more?: boolean;
+}
+const { system, more } = Astro.props;
+const { slug, title, scenario } = system;
+---
+
+<div class="scenario">
+  <p>{scenario.text}</p>
+  <div class="actions">
+    <button type="button" data-scenario={slug}>
+      {scenario.action}
+    </button>
+    {more && (
+      <a href={`/work/${slug}/`} aria-label={`How it is built: ${title}`}>
+        How it is built
+      </a>
+    )}
+  </div>
+</div>

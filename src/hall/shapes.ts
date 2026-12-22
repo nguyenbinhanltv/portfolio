@@ -1,0 +1,104 @@
+import * as THREE from "three";
+import type { NodeKind, SystemDef, SystemNode } from "../content/types";
+
+export type Random = () => number;
+
+/** Seeded, so the same system always condenses into the same dots. */
+export function seededRandom(seed: number): Random {
+  let s = seed;
+  return () => {
+    s = Math.imul(s ^ (s >>> 15), 1 | s);
+    s ^= s + Math.imul(s ^ (s >>> 7), 61 | s);
+    return ((s ^ (s >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Where a node hangs in the hall, in metres. Portrait screens run the flow top to bottom. */
+export function placeNode({ at: [x, y, z] }: SystemNode, portrait: boolean): THREE.Vector3 {
+  return portrait
+    ? new THREE.Vector3(y * 1.75, 3.45 - x * 1.42, z * 0.8)
+    : new THREE.Vector3(x * 2.3, 3 - y * 1.6, z * 1.5);
+}
+
+const TAU = Math.PI * 2;
+/** One of n evenly spaced values from -0.5 to 0.5. */
+const slot = (r: Random, n: number) => Math.floor(r() * n) / (n - 1) - 0.5;
+const spread = (r: Random) => r() - 0.5;
+
+const SHAPES: Record<NodeKind, (r: Random) => [number, number, number]> = {
+  /** A box, drawn heavier along its edges. */
+  service(r) {
+    const across = () => spread(r) * 0.92;
+    const edge = () => (r() < 0.5 ? -0.46 : 0.46);
+    const p = r() < 0.5 ? [edge(), edge(), across()] : [edge(), across(), across()];
+    const turn = Math.floor(r() * 3);
+    return [p[turn]!, p[(turn + 1) % 3]!, p[(turn + 2) % 3]!];
+  },
+  /** Stacked discs. */
+  store(r) {
+    const a = r() * TAU;
+    if (r() < 0.62) {
+      const radius = r() < 0.6 ? 0.5 : Math.sqrt(r()) * 0.5;
+      return [Math.cos(a) * radius, slot(r, 4) * 0.92, Math.sin(a) * radius];
+    }
+    return [Math.cos(a) * 0.5, spread(r) * 0.92, Math.sin(a) * 0.5];
+  },
+  /** A row of rings, lying down. */
+  queue(r) {
+    const a = r() * TAU;
+    const along = (r() < 0.7 ? slot(r, 7) : spread(r)) * 1.5;
+    return [along, Math.cos(a) * 0.27, Math.sin(a) * 0.27];
+  },
+  /** A screen with lines of text. */
+  client(r) {
+    const z = spread(r) * 0.04;
+    if (r() < 0.42) {
+      return r() < 0.5
+        ? [r() < 0.5 ? -0.4 : 0.4, spread(r) * 1.05, z]
+        : [spread(r) * 0.8, r() < 0.5 ? -0.525 : 0.525, z];
+    }
+    return [spread(r) * 0.64, r() < 0.75 ? slot(r, 7) * 0.8 : spread(r) * 1.05, z];
+  },
+  /** Three cabinets. */
+  device(r) {
+    const column = Math.floor(r() * 3) - 1;
+    const y = r() < 0.5 ? slot(r, 6) : spread(r);
+    return [column * 0.36 + spread(r) * 0.26, y, r() < 0.5 ? 0.14 : -0.14];
+  },
+  /** Three crossed rings: something we do not run. */
+  external(r) {
+    const a = r() * TAU;
+    const c = Math.cos(a) * 0.48;
+    const s = Math.sin(a) * 0.48;
+    const rings: [number, number, number][] = [
+      [c, s, 0],
+      [0, c, s],
+      [c, 0, s],
+    ];
+    return rings[Math.floor(r() * 3)]!;
+  },
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Fills `position` (xyz) and `owner` (node index), giving every node an equal share of points. */
+export function sampleSystem(
+  def: SystemDef,
+  portrait: boolean,
+  random: Random,
+  position: Float32Array,
+  owner: Float32Array,
+): void {
+  const centres = def.nodes.map((n) => placeNode(n, portrait));
+  const scale = portrait ? 0.86 : 1;
+  const p = new THREE.Vector3();
+  for (let i = 0; i < owner.length; i++) {
+    const k = i % def.nodes.length;
+    p.set(...SHAPES[def.nodes[k]!.kind](random))
+      .applyAxisAngle(UP, 0.5)
+      .multiplyScalar(scale)
+      .add(centres[k]!);
+    p.toArray(position, i * 3);
+    owner[i] = k;
+  }
+}

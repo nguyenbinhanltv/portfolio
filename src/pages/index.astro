@@ -1,0 +1,62 @@
+---
+import { experience, lab } from "../content/profile";
+import { systems } from "../content/systems";
+import Facts from "../layouts/Facts.astro";
+import Page from "../layouts/Page.astro";
+import Scenario from "../layouts/Scenario.astro";
+---
+
+<Page description="An Nguyen, solution architect and tech lead in Ho Chi Minh City. Raise the load on real architectures, take a service down, and watch the system recover.">
+  <section class="live" id="top" data-system={systems[0]!.slug} data-opening>
+    <div>
+      <h1>I design systems that keep working when parts of them fail.</h1>
+      <p class="lead">
+        An Nguyen, solution architect and tech lead in Ho Chi Minh City. My teams run platforms for
+        100,000+ users in Japan and Vietnam, and for 1,500+ stores.
+      </p>
+      <p class="hint">This one is live. Raise the load, or click a service to take it down.</p>
+    </div>
+  </section>
+
+  {systems.map((s, i) => (
+    <section class="live work" id={i === 0 ? "work" : s.slug} data-system={s.slug}>
+      <div>
+        <h2>{s.title}</h2>
+        <p class="lead">{s.summary}</p>
+        <Facts facts={s.facts} />
+        <Scenario system={s} more />
+      </div>
+    </section>
+  ))}
+
+  <section class="solid" id="lab">
+    <div class="wrap">
+      <h2>Lab: real-time 3D, games and AI</h2>
+      <div class="columns">
+        {lab.map(([name, text]) => (
+          <div>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="solid" id="about">
+    <div class="wrap">
+      <h2>Six years building, four of them leading</h2>
+      <ul class="rows">
+        {experience.map(([name, when, text]) => (
+          <li>
+            <div>
+              <h3>{name}</h3>
+              <span>{when}</span>
+            </div>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Page>

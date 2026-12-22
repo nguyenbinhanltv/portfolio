@@ -1,0 +1,460 @@
+:root {
+  color-scheme: dark;
+  --bg: #06080a;
+  --ink: #eaf0f3;
+  --soft: #cbd5da;
+  --dim: #a3afb7;
+  --line: #ffffff24;
+  --hot: #ffd58a;
+  --down: #ff6a4a;
+  --edge: max(4vw, 16px);
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    16px/1.6 "Archivo Variable",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+h1,
+h2 {
+  font-stretch: 125%;
+  font-weight: 300;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(34px, 4.3vw, 60px);
+}
+h2,
+.work h1 {
+  font-size: clamp(28px, 3.1vw, 44px);
+}
+h3 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+  z-index: 9;
+}
+.skip:focus {
+  left: 16px;
+  top: 16px;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 16px var(--edge);
+  background: linear-gradient(#06080acc, #06080a00);
+}
+.reading nav {
+  background: var(--bg);
+}
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+nav a:hover {
+  text-decoration: underline;
+}
+.name {
+  margin-right: auto;
+  font-weight: 500;
+  font-stretch: 115%;
+}
+.cta,
+.scenario button {
+  padding: 0 18px;
+  border: 1px solid var(--ink);
+  background: none;
+}
+.cta:hover,
+.scenario button:hover {
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+}
+
+/* 100lvh: the hall must not resize each time a phone hides its address bar. */
+#hall,
+#labels {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+}
+#hall {
+  display: block;
+  background: radial-gradient(60% 70% at 62% 45%, #1b252c, #06080a);
+}
+#labels {
+  /* Below the text, which lets clicks through to the labels. */
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  min-width: 60px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  background: radial-gradient(closest-side, #06080a70, #06080a48 50%, #06080a00);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000c,
+    0 0 12px #000a;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#labels button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#labels small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--soft);
+}
+#labels .hot small {
+  color: var(--hot);
+}
+#labels .down,
+#labels .down small {
+  color: var(--down);
+}
+
+#dock {
+  position: fixed;
+  right: var(--edge);
+  bottom: 18px;
+  left: var(--edge);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px 30px;
+  padding: 10px 20px;
+  border: 1px solid var(--line);
+  background: #090d10fa;
+}
+#dock label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+#dock input {
+  accent-color: var(--ink);
+}
+#dock [type="range"] {
+  width: clamp(110px, 15vw, 210px);
+  height: 44px;
+}
+#dock [type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+#dock output,
+.metrics b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+#dock output {
+  min-width: 2.6em;
+}
+.metrics {
+  display: flex;
+  gap: 26px;
+  margin-left: auto;
+}
+.metrics div {
+  display: flex;
+  flex-direction: column;
+  min-width: 74px;
+  line-height: 1.25;
+}
+.metrics span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.metrics b {
+  font-size: 19px;
+}
+.metrics .warn b {
+  color: var(--hot);
+}
+.metrics .bad b {
+  color: var(--down);
+}
+.reading #dock,
+.reading #labels {
+  visibility: hidden;
+}
+.reading #labels button {
+  visibility: hidden !important;
+}
+
+main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+main :is(a, button),
+.solid {
+  pointer-events: auto;
+}
+.live {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 96px var(--edge) 112px;
+  /* These sections run under the nav, so undo the scroll padding. */
+  scroll-margin-top: -72px;
+}
+.live > div {
+  max-width: 460px;
+}
+.lead {
+  margin-top: 20px;
+  font-size: 18px;
+  color: var(--soft);
+}
+.hint {
+  margin-top: 20px;
+  color: var(--dim);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 18px;
+  margin-top: 22px;
+}
+.facts dt {
+  color: var(--dim);
+}
+.scenario {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 14px;
+}
+.actions > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.solid {
+  padding: clamp(56px, 8vw, 110px) var(--edge);
+  border-top: 1px solid var(--line);
+  background: #07090b;
+}
+.wrap {
+  max-width: 1240px;
+  margin: auto;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 36px 48px;
+  margin-top: 40px;
+}
+.columns p,
+.rows p {
+  color: var(--soft);
+}
+.cost {
+  margin-top: 10px;
+}
+.rows {
+  margin-top: 40px;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: 4px 32px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.rows span {
+  color: var(--dim);
+}
+.rows p {
+  max-width: 62ch;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin-top: 28px;
+  font-size: 20px;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+footer {
+  margin-top: 64px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+@media (min-width: 861px) {
+  /* Keeps text readable over the racks. */
+  main::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: 52vw;
+    background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
+  }
+}
+@media (max-width: 860px) {
+  nav {
+    gap: 16px;
+  }
+  .wide {
+    display: none !important;
+  }
+  .live {
+    justify-content: flex-start;
+    min-height: 118svh;
+    padding: 84px 16px 120px;
+  }
+  .live:not(.work) .lead {
+    margin-top: 12px;
+    font-size: 16px;
+  }
+  .hint {
+    display: none;
+  }
+  /* The system gets the top of the screen, then the text slides over it. */
+  .work {
+    min-height: 150svh;
+    padding-top: 62svh;
+    padding-bottom: 0;
+  }
+  .work > div {
+    max-width: none;
+    margin: 0 -16px;
+    padding: 20px 16px 28px;
+    background: #07090bf0;
+    pointer-events: auto;
+  }
+  #labels button {
+    padding: 4px;
+    font-size: 13px;
+  }
+  #dock {
+    flex-wrap: wrap;
+    gap: 0 18px;
+    bottom: 10px;
+    padding: 6px 14px;
+  }
+  body:not(.opening) #dock {
+    visibility: hidden;
+  }
+  #dock label {
+    gap: 8px;
+  }
+  #dock [type="range"] {
+    width: min(27vw, 130px);
+  }
+  .metrics {
+    order: 3;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding-bottom: 4px;
+  }
+  .metrics div {
+    min-width: 0;
+  }
+  .metrics b {
+    font-size: 16px;
+  }
+  .rows li {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

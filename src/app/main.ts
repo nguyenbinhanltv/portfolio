@@ -1,0 +1,203 @@
+/** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
+import { findSystem } from "../content/systems";
+import type { SystemDef } from "../content/types";
+import type { Hall, Shot } from "../hall/hall";
+import {
+  advance,
+  createWorld,
+  isOverloaded,
+  toggleOutage,
+  type Controls,
+  type World,
+} from "../sim/engine";
+
+/** One unit of simulated work stands for ten jobs on screen. */
+const JOBS_PER_UNIT = 10;
+const READOUT_SECONDS = 0.12;
+
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const labels = byId("labels");
+const dock = byId("dock");
+const loadInput = byId<HTMLInputElement>("load");
+const autoscaleInput = byId<HTMLInputElement>("autoscale");
+
+const controls: Controls = { load: Number(loadInput.value), autoscale: autoscaleInput.checked };
+let world: World | undefined;
+let hall: Hall | undefined;
+let sections: HTMLElement[] = [];
+let current: HTMLElement | undefined;
+let sinceReadout = 0;
+
+function setLoad(load: number): void {
+  controls.load = load;
+  loadInput.value = String(load);
+  byId("load-value").textContent = `${load}×`;
+}
+
+function drop(id: string): void {
+  if (!world) return;
+  toggleOutage(world, id);
+  hall?.drop(id);
+  readout();
+}
+
+function drawLabels(def: SystemDef): void {
+  labels.replaceChildren(
+    ...def.nodes.map((n) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.id = n.id;
+      button.append(n.label, document.createElement("small"));
+      return button;
+    }),
+  );
+}
+
+function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): void {
+  const box = byId(id);
+  box.className = level;
+  box.lastElementChild!.textContent = value;
+}
+
+function readout(): void {
+  if (!world) return;
+  const { success, latency, waiting, instances, def, nodes } = world;
+  metric(
+    "success",
+    `${(success * 100).toFixed(success > 0.9995 ? 0 : 1)}%`,
+    success < 0.95 ? "bad" : success < 0.995 ? "warn" : "",
+  );
+  metric(
+    "latency",
+    latency < 1 ? `${Math.round(latency * 1000)} ms` : `${latency.toFixed(1)} s`,
+    latency > 1.5 ? "bad" : latency > 0.4 ? "warn" : "",
+  );
+  metric("waiting", String(Math.round(waiting * JOBS_PER_UNIT)));
+  metric("instances", String(instances));
+
+  def.nodes.forEach((n, i) => {
+    const button = labels.children[i] as HTMLButtonElement;
+    const s = nodes[n.id]!;
+    const hot = isOverloaded(s);
+    const jobs = Math.round(s.queued * JOBS_PER_UNIT);
+    let note = "";
+    if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
+    else if (s.instances > 1) note = `${s.instances} instances`;
+    else if (hot) note = "overloaded";
+    button.className = s.down > 0 ? "down" : hot ? "hot" : "";
+    button.setAttribute(
+      "aria-label",
+      s.down > 0 ? `${n.label} is down. Bring it back` : `Take ${n.label} down`,
+    );
+    button.lastElementChild!.textContent = note;
+  });
+}
+
+function tick(seconds: number): void {
+  if (!world) return;
+  advance(world, controls, seconds);
+  sinceReadout += seconds;
+  if (sinceReadout > READOUT_SECONDS) {
+    sinceReadout = 0;
+    readout();
+  }
+}
+
+const shotOf = (section: HTMLElement): Shot => ({
+  opening: "opening" in section.dataset,
+  index: Math.max(0, sections.indexOf(section)),
+});
+
+/** The section under the reading line decides which system stands in the hall. */
+function follow(): void {
+  const line = innerHeight * (innerWidth <= 860 ? 0.35 : 0.5);
+  const section = sections.find((s) => {
+    const box = s.getBoundingClientRect();
+    return box.top <= line && box.bottom > line;
+  });
+  if (!section || section === current) return;
+  current = section;
+
+  const slug = section.dataset.system;
+  document.body.classList.toggle("reading", !slug);
+  document.body.classList.toggle("opening", "opening" in section.dataset);
+  if (!slug) return;
+  if (slug !== world?.def.slug) {
+    world = createWorld(findSystem(slug));
+    drawLabels(world.def);
+    hall?.show(world);
+    readout();
+  }
+  hall?.aim(shotOf(section));
+}
+
+/** Nothing is drawn while solid sections cover the whole screen. */
+const covered = new IntersectionObserver((entries) => {
+  for (const e of entries) (e.target as HTMLElement).dataset.seen = String(e.isIntersecting);
+  if (sections.some((s) => s.dataset.system && s.dataset.seen === "true")) hall?.resume();
+  else hall?.pause();
+});
+
+function mount(): void {
+  covered.disconnect();
+  sections = [...document.querySelectorAll<HTMLElement>("main > section")];
+  current = undefined;
+  follow();
+  for (const s of sections) if (s.dataset.system) covered.observe(s);
+}
+
+async function openHall(): Promise<void> {
+  if (!world || !current) return;
+  try {
+    const { Hall } = await import("../hall/hall");
+    hall = new Hall({
+      canvas: byId<HTMLCanvasElement>("hall"),
+      coarsePointer: matchMedia("(pointer: coarse)").matches,
+      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      world,
+      shot: shotOf(current),
+      onFrame: tick,
+      onLabels(points, visible) {
+        points.forEach(({ x, y }, i) => {
+          const style = (labels.children[i] as HTMLElement).style;
+          style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`;
+          style.visibility = visible ? "visible" : "hidden";
+        });
+      },
+    });
+    if (import.meta.env.DEV) Object.assign(window, { hall });
+  } catch (error) {
+    // No WebGL: the text, the controls and the numbers still work.
+    console.warn("The 3D hall could not start.", error);
+    labels.hidden = true;
+    let last = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      tick((now - last) / 1000);
+      last = now;
+    }, 100);
+  }
+}
+
+loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
+autoscaleInput.addEventListener("change", () => (controls.autoscale = autoscaleInput.checked));
+labels.addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).closest("button")?.dataset.id;
+  if (id) drop(id);
+});
+document.addEventListener("click", (e) => {
+  const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-scenario]")?.dataset.scenario;
+  if (!slug || slug !== world?.def.slug) return;
+  const { load, drop: id } = world.def.scenario;
+  setLoad(load);
+  controls.autoscale = autoscaleInput.checked = true;
+  if (id && world.nodes[id]!.down <= 0) drop(id);
+});
+addEventListener("scroll", follow, { passive: true });
+document.addEventListener("astro:page-load", () => {
+  mount();
+  dock.hidden = false;
+  if (!hall) void openHall();
+});

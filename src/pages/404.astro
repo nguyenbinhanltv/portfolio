@@ -1,0 +1,15 @@
+---
+import { systems } from "../content/systems";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Not found" description="This page does not exist.">
+  <section class="live" id="top" data-system={systems[0]!.slug} data-opening>
+    <div>
+      <h1>Nothing is running at this address.</h1>
+      <p class="lead">
+        <a href="/">Back to the hall</a>
+      </p>
+    </div>
+  </section>
+</Page>

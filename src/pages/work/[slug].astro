@@ -1,0 +1,71 @@
+---
+import { systems } from "../../content/systems";
+import type { SystemDef } from "../../content/types";
+import Facts from "../../layouts/Facts.astro";
+import Page from "../../layouts/Page.astro";
+import Scenario from "../../layouts/Scenario.astro";
+
+export function getStaticPaths() {
+  return systems.map((system, i) => ({
+    params: { slug: system.slug },
+    props: { system, next: systems[(i + 1) % systems.length]! },
+  }));
+}
+interface Props {
+  system: SystemDef;
+  next: SystemDef;
+}
+const { system, next } = Astro.props;
+---
+
+<Page title={system.title} description={system.summary}>
+  <section class="live work" id="top" data-system={system.slug}>
+    <div>
+      <h1>{system.title}</h1>
+      <p class="lead">{system.summary}</p>
+      <Facts facts={system.facts} />
+      <Scenario system={system} />
+    </div>
+  </section>
+
+  <section class="solid" id="parts">
+    <div class="wrap">
+      <h2>What it is made of</h2>
+      <ul class="rows">
+        {system.parts.map(([name, text]) => (
+          <li>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  {system.decisions.length > 0 && (
+    <section class="solid" id="decisions">
+      <div class="wrap">
+        <h2>Decisions, and what they cost</h2>
+        <div class="columns">
+          {system.decisions.map((d) => (
+            <div>
+              <h3>
+                {d.chose}, not {d.over}
+              </h3>
+              <p>{d.because}</p>
+              <p class="cost">Cost: {d.cost}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="solid" id="next">
+    <div class="wrap">
+      <h2>
+        <a href={`/work/${next.slug}/`}>Next: {next.title}</a>
+      </h2>
+    </div>
+  </section>
+</Page>

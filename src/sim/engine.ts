@@ -1,0 +1,181 @@
+/**
+ * A small queueing model of a system under load. Pure and deterministic: no DOM, no clock, no
+ * randomness, so the hall, the tests and any future tool all see the same behaviour.
+ */
+import type { SystemDef, SystemLink, SystemNode } from "../content/types";
+
+export interface NodeState {
+  queued: number;
+  instances: number;
+  /** Seconds until the node comes back. 0 means it is up. */
+  down: number;
+  /** Seconds a new arrival would wait. */
+  wait: number;
+  /** Work finished per second. */
+  throughput: number;
+  hotFor: number;
+  coldFor: number;
+}
+
+export interface World {
+  def: SystemDef;
+  nodes: Record<string, NodeState>;
+  /** Work per second along each link, in the order of def.links. */
+  flow: number[];
+  /** Smoothed share of work that was not dropped, 0 to 1. */
+  success: number;
+  /** Smoothed response time of the synchronous path, in seconds. */
+  latency: number;
+  waiting: number;
+  instances: number;
+}
+
+export interface Controls {
+  load: number;
+  autoscale: boolean;
+}
+
+export const STEP = 1 / 60;
+export const OUTAGE_SECONDS = 9;
+/** Above this wait a node counts as overloaded. */
+export const OVERLOAD_WAIT = 0.25;
+
+const QUEUE_LIMIT = 200;
+const SERVICE_LIMIT = 8;
+const HOP_SECONDS = 0.018;
+const SCALE_UP_AFTER = 1.2;
+const SCALE_DOWN_AFTER = 5;
+
+interface Plan {
+  out: { link: SystemLink; index: number }[][];
+  sync: boolean[];
+}
+const plans = new WeakMap<SystemDef, Plan>();
+
+function planOf(def: SystemDef): Plan {
+  let plan = plans.get(def);
+  if (!plan) {
+    const reached = new Set(def.links.filter((l) => !l.async).map((l) => l.to));
+    plan = {
+      out: def.nodes.map((n) =>
+        def.links.map((link, index) => ({ link, index })).filter((o) => o.link.from === n.id),
+      ),
+      sync: def.nodes.map((n) => reached.has(n.id) && n.kind !== "client" && n.kind !== "device"),
+    };
+    plans.set(def, plan);
+  }
+  return plan;
+}
+
+const freshNode = (n: SystemNode): NodeState => ({
+  queued: 0,
+  instances: n.min,
+  down: 0,
+  wait: 0,
+  throughput: 0,
+  hotFor: 0,
+  coldFor: 0,
+});
+
+export function createWorld(def: SystemDef): World {
+  return {
+    def,
+    nodes: Object.fromEntries(def.nodes.map((n) => [n.id, freshNode(n)])),
+    flow: def.links.map(() => 0),
+    success: 1,
+    latency: 0,
+    waiting: 0,
+    instances: def.nodes.reduce((sum, n) => sum + n.min, 0),
+  };
+}
+
+/** Takes a node down, or brings it back at the next step if it is already down. */
+export function toggleOutage(world: World, id: string): void {
+  const node = world.nodes[id];
+  if (node) node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+}
+
+export const isOverloaded = (s: NodeState) => s.down <= 0 && s.wait > OVERLOAD_WAIT;
+
+export function step(world: World, { load, autoscale }: Controls, dt = STEP): void {
+  const { def, nodes } = world;
+  const plan = planOf(def);
+  const arriving: Record<string, number> = {};
+  for (const n of def.nodes) arriving[n.id] = (def.entry[n.id] ?? 0) * load;
+
+  let dropped = 0;
+  let latency = 0;
+  let waiting = 0;
+  let instances = 0;
+
+  def.nodes.forEach((n, i) => {
+    const s = nodes[n.id]!;
+    const rate = arriving[n.id]!;
+    const out = plan.out[i]!;
+
+    if (s.down > 0) {
+      s.down -= dt;
+      if (s.down <= 0) {
+        s.down = 0;
+        s.instances = n.min;
+      }
+    }
+
+    // A queue keeps its jobs while whoever reads it is down or behind.
+    const isQueue = n.kind === "queue";
+    const held =
+      isQueue && out.some(({ link }) => nodes[link.to]!.down > 0 || nodes[link.to]!.queued > 1);
+    const capacity = s.down > 0 || held ? 0 : s.instances * n.capacity;
+
+    s.queued += rate * dt;
+    const done = Math.min(s.queued, capacity * dt);
+    s.queued -= done;
+    const limit = isQueue ? QUEUE_LIMIT : SERVICE_LIMIT;
+    if (s.queued > limit) {
+      dropped += s.queued - limit;
+      s.queued = limit;
+    }
+    if (s.queued < 1e-9) s.queued = 0;
+
+    s.throughput = done / dt;
+    if (isQueue) s.wait = s.queued / n.capacity;
+    else if (capacity) s.wait = s.queued / capacity;
+    else s.wait = s.queued ? 3 : 0;
+
+    const utilisation = capacity ? rate / capacity : 1.5;
+    s.hotFor = s.wait > OVERLOAD_WAIT && s.down === 0 ? s.hotFor + dt : 0;
+    s.coldFor = utilisation < 0.35 && s.queued === 0 ? s.coldFor + dt : 0;
+    if (autoscale && s.hotFor > SCALE_UP_AFTER && s.instances < n.max) {
+      s.instances++;
+      s.hotFor = 0;
+    }
+    if (autoscale && s.coldFor > SCALE_DOWN_AFTER && s.instances > n.min) {
+      s.instances--;
+      s.coldFor = 0;
+    }
+
+    for (const { link, index } of out) {
+      const flow = s.throughput * link.share;
+      world.flow[index] = flow;
+      arriving[link.to]! += flow;
+    }
+
+    if (plan.sync[i]) latency += HOP_SECONDS + Math.min(s.wait, 3);
+    waiting += s.queued;
+    if (s.down <= 0) instances += s.instances;
+  });
+
+  const ease = Math.min(1, dt * 1.5);
+  const ok = load > 0 ? 1 - Math.min(1, dropped / (load * dt)) : 1;
+  world.success += (ok - world.success) * ease;
+  world.latency += (latency - world.latency) * ease;
+  world.waiting = waiting;
+  world.instances = instances;
+}
+
+/** Advances by real time in fixed steps, so a slow frame cannot change the outcome. */
+export function advance(world: World, controls: Controls, seconds: number): void {
+  for (let left = Math.min(seconds, 1); left > 1e-4; left -= STEP) {
+    step(world, controls, Math.min(left, STEP));
+  }
+}
