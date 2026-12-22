@@ -31,6 +31,8 @@ export interface HallOptions {
 const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
 const LAMPS = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
 const PORTRAIT_BELOW = 0.85;
+/** In units of ten jobs. */
+const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
 const CAMERA_STIFFNESS = 3.6;
 /** Lean, in radians for each degree a second of turn. A fast scroll leans about one degree. */
@@ -224,7 +226,11 @@ export class Hall {
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
       const u = uniforms.uN.value[i]!;
-      const busy = Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
+      // A queue is as full as the work waiting in it: half at 50 jobs, nearly full at 200.
+      const busy =
+        n.kind === "queue"
+          ? 1 - Math.exp(-s.queued / QUEUE_FILL)
+          : Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
       const overload = isOverloaded(s) ? Math.min(1, 0.4 + s.wait) : 0;
       u.x += (busy - u.x) * quick;
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);

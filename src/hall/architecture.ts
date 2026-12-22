@@ -3,7 +3,8 @@ import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
 import type { Quality } from "./quality";
 import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES } from "./shaders";
-import { placeNode, sampleSystem, seededRandom, type Random } from "./shapes";
+import { Shells } from "./shells";
+import { HEIGHT, nodeScale, placeNode, sampleSystem, seededRandom, type Random } from "./shapes";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
 const matterVertex = /* glsl */ `
@@ -13,6 +14,7 @@ attribute vec3 aFrom;
 attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
+uniform float uTall[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize;
 varying vec4 vC;
 void main() {
@@ -37,6 +39,10 @@ void main() {
   f = 1. - pow(1. - f, 3.);
   p = mix(vec3(rd.x * 13., .2 + aSeed.y * 7., rd.z * 9.), p, f);
 
+  // Dots above the level of the glass are idle: smaller and dimmer.
+  float tall = uTall[k], height = tall > 0. ? (position.y - c.y) / tall + .5 : 0.;
+  float idle = tall > 0. ? smoothstep(-.02, .03, height - s.x) * (1. - s.y) * e * f : .4;
+
   // Node down: the shape falls and lies on the floor.
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
   down *= down;
@@ -51,7 +57,7 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * uPx / -mv.z);
+  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * uPx / -mv.z);
 
   // Each dot is a small lit bead. The cubed offset points at the nearest face of a box.
   vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
@@ -65,6 +71,8 @@ void main() {
   skin = mix(skin, vec3(1., .13, .05), smoothstep(.1, .7, s.y));
   vec3 col = skin * (.045 + key * .85 + s.x * .10) + vec3(1., .62, .30) * lamps * .30 * (1. - s.y);
   col += mix(vec3(.55, .74, 1.), skin, s.y) * rim * .95;
+
+  col *= mix(1.3, .45, idle);
 
   // A few beads shine. More of them while the node is busy, all of them while it is being moved.
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
@@ -143,6 +151,7 @@ export class Architecture {
   readonly group = new THREE.Group();
   readonly dust: THREE.Points;
   readonly flow = list(MAX_LINKS, () => new THREE.Vector2());
+  private readonly shells: Shells;
   private readonly random = seededRandom(7);
   private readonly from: THREE.BufferAttribute;
   private readonly to: THREE.BufferAttribute;
@@ -197,7 +206,11 @@ export class Architecture {
       specks[i + 2] = 11 - specks[i + 2]! * 22;
     }
     this.dust = points({ position: new THREE.BufferAttribute(specks, 3) }, dustVertex, uniforms);
-    this.group.add(matter, packets, this.dust);
+    this.shells = new Shells(uniforms);
+    // Order matters: solid dots, then glass over the far ones, then the traffic.
+    this.shells.mesh.renderOrder = 1;
+    packets.renderOrder = this.dust.renderOrder = 2;
+    this.group.add(matter, this.shells.mesh, packets, this.dust);
   }
 
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
@@ -211,11 +224,13 @@ export class Architecture {
     if (!morph) from.set(to);
     this.from.needsUpdate = this.to.needsUpdate = this.owner.needsUpdate = true;
 
+    this.shells.show(def, portrait);
     const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, portrait)]));
     this.uniforms.uCount.value = def.nodes.length;
     def.nodes.forEach((n, i) => {
       this.uniforms.uC.value[i]!.copy(centre.get(n.id)!);
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
+      this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(portrait);
     });
     for (let i = 0; i < MAX_LINKS; i++) {
       const link = def.links[i];
