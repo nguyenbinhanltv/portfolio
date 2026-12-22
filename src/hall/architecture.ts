@@ -17,6 +17,7 @@ import {
   RISING,
   WORKING,
 } from "./shaders";
+import { IRIS } from "./iris";
 import { Outline } from "./outline";
 import { pack, REACH, unpack } from "./places";
 import { glassFor, Shells } from "./shells";
@@ -32,6 +33,7 @@ ${AIR_GLSL}
 ${WORKING}
 ${RISING}
 ${STACK}
+${IRIS}
 const float REACH = ${REACH.toFixed(1)};
 attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
@@ -294,7 +296,14 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * (1. - .3 * ghost) * (1. - .38 * sear) * shed * uPx / -mv.z);
+  float bead = uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * (1. - .3 * ghost) * (1. - .38 * sear) * shed;
+  // Out of focus a bead turns into a disc. The larger they get, the fewer are left, so that together
+  // they cover no more than before.
+  float disc = spread(-mv.z), grown = 1. + disc / max(bead, .004);
+  float left = clamp((1.1 / (grown * sqrt(grown)) - fract(aSeed.x * 37. + aSeed.y * 11.)) * 10., 0., 1.);
+  float soft = min(disc / .05, 1.);
+  gl_PointSize = max(1.2, (bead + disc) * left * uPx / -mv.z);
+  if (left < .02) gl_Position = vec4(2., 2., 2., 1.);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
@@ -384,12 +393,15 @@ void main() {
     lit += mix(vec3(.62, .78, 1.), vec3(1., .8, .55), min(warm, 1.)) * spark * 1.4;
     col = mix(col, lit, built);
   }
-  vC = vec4(col * smoothstep(.02, .5, rise) * mix(1., .55, down), 1.);
+  // A disc spreads the light of its bead. Bright ones stay visible, as lamps do in the night.
+  col /= mix(1., sqrt(grown), smoothstep(.8, 3., max(col.r, max(col.g, col.b))));
+  vC = vec4(col * smoothstep(.02, .5, rise) * mix(1., .55, down), 1. - soft);
 }`;
 
 /** position holds three random numbers: role and visibility, start along the link, jitter. */
 const packetVertex = /* glsl */ `
 ${AIR_GLSL}
+${IRIS}
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
 uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, or 2 to 3 for answers that grow old, z lit
@@ -409,9 +421,11 @@ void main() {
   p.xy += airAt(p) * .8;
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, (rail ? .014 : .034) * uPx / -mv.z);
+  float own = rail ? .014 : .034, disc = spread(-mv.z) * .7, thin = own / (own + disc);
+  gl_PointSize = max(1.2, (own + disc) * uPx / -mv.z);
   float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
-  vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b));
+  // The same light on a larger disc.
+  vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b)) * mix(thin, thin * thin, .6);
   vec3 tint = mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z);
   // Fresh ones are nearly white. They turn a deeper blue with age.
   tint = mix(tint, mix(vec3(.30, .66, 1.), vec3(.05, .24, 1.), old) * mix(1.6, 2.2, old), stale);

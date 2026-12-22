@@ -4,6 +4,7 @@ import { createWorld, nextConnection, step, toggleOutage } from "../sim/engine";
 import {
   arriveAt,
   arrived,
+  focusOf,
   follow,
   type Next,
   settled,
@@ -64,6 +65,13 @@ describe("the first shot of a shared address", () => {
   });
 });
 
+it("keeps the lens on the first service until the camera leaves it", () => {
+  expect(focusOf("work", 0)).toBe("work");
+  expect(focusOf("work", 2)).toBeUndefined();
+  expect(focusOf("work", 2, { id: "pg", seconds: 0.2, over: 0 })).toBe("work");
+  expect(focusOf("work", 2, { id: "pg", seconds: 1, over: 0 })).toBe("pg");
+});
+
 describe("a second outage after the first one", () => {
   const stories = [
     ["warranty", "bull", "work", "pg", 6],
@@ -105,12 +113,14 @@ describe("a second outage after the first one", () => {
         for (const k of ["turn", "back", "look", "pan"] as const)
           expect(Math.abs(now[k] - near[k]), k).toBeLessThan(0.05);
         expect(subjectOf(first, t, next)).toBe(store);
+        expect(focusOf(first, t, next)).toBe(store);
       }
     }
     expect(fell).toBeGreaterThan(0);
     expect(settled(next!)).toBe(true);
     expect(before.back).toBeCloseTo(whole.back);
     expect(subjectOf(first, 16, next)).toBeUndefined();
+    expect(focusOf(first, 16, next)).toBeUndefined();
   });
 
   it("does not call the camera while the store can bear it", () => {

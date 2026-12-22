@@ -2,8 +2,11 @@ import { globSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { bareGlsl } from "./bare-glsl.mjs";
 import {
+  bareFiles,
+  ownCode,
   STAND_INS,
   withoutBuiltInShaders,
+  withoutUncalled,
   withoutUnusedCore,
   withoutUnusedParts,
 } from "./bare-three.mjs";
@@ -102,4 +105,46 @@ it("takes comments and indents out of shaders, and nothing else", () => {
   const code =
     "const a = /* glsl */ `\n  // why\n  #define X 1\n  float b = ${n}.; // so\n\n`; // stays";
   expect(bareGlsl(code)).toBe("const a = `\n#define X 1\nfloat b = ${n}.;\n`; // stays");
+});
+
+it("leaves out methods only if their names appear nowhere else", () => {
+  const part = `class A {
+	kept() {
+		return this.also();
+	}
+	also() {
+		return 1;
+	}
+	first(a, b = f(1)) {
+		return this.second();
+	}
+	second() {
+		return 2;
+	}
+	named() {
+		return 3;
+	}
+	constructor() {
+		this.x = 1;
+	}
+}`;
+  const [bare] = withoutUncalled([part], `a.kept(); const way = "named";`);
+  const left = [...bare.matchAll(/^\t(\w+)\(/gm)].map((m) => m[1]);
+  // `second` was only needed by `first`.
+  expect(left).toEqual(["kept", "also", "named", "constructor"]);
+});
+
+it("leaves nothing in the build that asks for a missing method", () => {
+  const read = (path) => readFileSync(path, "utf8");
+  const [core, renderer] = bareFiles(read, ownCode());
+  const methods = (code) =>
+    new Set([...code.matchAll(/^\t(?:static )?(\w+)\(/gm)].map((m) => m[1]));
+  const before = methods(withoutUnusedCore(read("node_modules/three/build/three.core.js")));
+  const gone = [...before].filter((name) => !methods(core).has(name));
+  expect(gone.length).toBeGreaterThan(200);
+  const code = `${core}${renderer}${ownCode()}`.replace(/\/\*[^]*?\*\//g, "");
+  const said = new Set(code.replace(/^\s*\/\/.*$/gm, "").match(/\w+/g));
+  expect(gone.filter((name) => said.has(name))).toEqual([]);
+  for (const next of ["class WebGLRenderer", "class Matrix4", "class ShaderMaterial"])
+    expect(core + renderer).toContain(next);
 });

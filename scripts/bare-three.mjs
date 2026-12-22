@@ -1,3 +1,5 @@
+import { globSync, readFileSync } from "node:fs";
+
 /** What the renderer itself puts into every program. The hall has its own film curve, see post.ts. */
 const KEPT = ["colorspace_pars_fragment"];
 
@@ -134,13 +136,63 @@ export function withoutUnusedCore(code) {
   return code;
 }
 
+/** For looking only. In the build they stay: some tell the bundler what it may leave out. */
+const withoutComments = (code) => code.replace(/\/\*[^]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+/** A method of a class, from its name to its closing brace. */
+const METHOD = /^\t(?:static )?(?:async )?(\w+)\((?:[^()]|\([^()]*\))*\) \{\n(?:[^]*?\n)?\t\}\n/gm;
+const NAMES = /^\t(?:static )?(?:async )?\w+(?=\((?:[^()]|\([^()]*\))*\) \{$)/gm;
+
+/**
+ * Methods that nothing calls. A bundler has to keep all methods of a class it needs, in case one is
+ * called by a name it cannot foresee. Here a method only goes if its name appears nowhere else at all, in
+ * three.js or in the hall, not even as a word in a text. What only those needed goes in the next round.
+ */
+export function withoutUncalled(parts, hall) {
+  const words = (code) => code.match(/\w+/g);
+  const known = new Set(words(withoutComments(hall)));
+  for (let left = -1; left !== 0;) {
+    left = 0;
+    const said = new Set(parts.flatMap((part) => words(withoutComments(part).replace(NAMES, ""))));
+    parts = parts.map((part) =>
+      part.replace(METHOD, (method, name) => {
+        if (name === "constructor" || known.has(name) || said.has(name)) return method;
+        left++;
+        return "";
+      }),
+    );
+  }
+  return parts;
+}
+
+const THREE_FILES = ["three.core.js", "three.module.js"].map((f) => `/three/build/${f}`);
+let bare;
+
+/** Both files of three.js as the build gets them. */
+export function bareFiles(read, hall) {
+  const [core, renderer] = THREE_FILES.map((file) => read(`node_modules${file}`));
+  return withoutUncalled(
+    [withoutUnusedCore(core), withoutUnusedParts(withoutBuiltInShaders(renderer))],
+    hall,
+  );
+}
+
+/** All that is written for the site, as one text. */
+export const ownCode = () =>
+  globSync("src/**/*.{ts,astro}")
+    .filter((file) => !file.endsWith(".test.ts"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+
 export const bareThree = {
   name: "bare-three",
   apply: "build",
-  transform(code, id) {
-    if (id.endsWith("/three/build/three.core.js"))
-      return { code: withoutUnusedCore(code), map: null };
-    if (!id.endsWith("/three/build/three.module.js")) return undefined;
-    return { code: withoutUnusedParts(withoutBuiltInShaders(code)), map: null };
+  buildStart() {
+    bare = undefined;
+  },
+  transform(_, id) {
+    const file = THREE_FILES.findIndex((name) => id.endsWith(name));
+    if (file < 0) return undefined;
+    bare ??= bareFiles((path) => readFileSync(path, "utf8"), ownCode());
+    return { code: bare[file], map: null };
   },
 };

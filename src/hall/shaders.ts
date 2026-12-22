@@ -338,12 +338,16 @@ void main() {
   gl_FragColor = vec4(vC.rgb, 1.) * vC.a * a;
 }`;
 
-/** Opaque and depth-tested, so near beads hide far ones and shapes read as solid. */
+/**
+ * Opaque and depth-tested, so near beads hide far ones and shapes read as solid. Alpha of the colour is 1
+ * for a bead in focus and 0 for a disc of light, which is even, brighter at its rim, and lets light through.
+ */
 export const BEAD_FRAGMENT = /* glsl */ `
 varying vec4 vC;
 void main() {
   vec2 q = gl_PointCoord - .5;
   float r = length(q);
   if (r > .5) discard;
-  gl_FragColor = vec4(vC.rgb * (1.1 - r * .9 - q.y * .35), smoothstep(.5, .38, r));
+  float shade = mix(.55 + .45 * smoothstep(.30, .46, r), 1.1 - r * .9 - q.y * .35, vC.a);
+  gl_FragColor = vec4(vC.rgb * shade, smoothstep(.5, .38, r) * mix(.62, 1., vC.a));
 }`;

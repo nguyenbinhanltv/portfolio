@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { AIR_GLSL, type Air } from "./air";
+import { IRIS } from "./iris";
 import { seededRandom } from "./random";
 import { DOT_FRAGMENT, HALL, MAX_NODES, MOON } from "./shaders";
 import { ADDITIVE, type Uniforms } from "./uniforms";
@@ -15,6 +16,7 @@ const vertex = /* glsl */ `
 ${HALL}
 ${MOON}
 ${AIR_GLSL}
+${IRIS}
 uniform vec3 uC[${MAX_NODES}];
 uniform float uPx, uCount, uMix, uAway;
 attribute vec2 aKind; // x where it lives, y its own number
@@ -51,7 +53,9 @@ void main() {
   gl_Position = projectionMatrix * mv;
   // A few large flakes among many small ones.
   float size = .020 + .050 * own * own * own;
-  gl_PointSize = max(1.5, size * (1. + .5 * step(.1, red.x)) * uPx / -mv.z);
+  size *= 1. + .5 * step(.1, red.x);
+  float disc = spread(-mv.z), thin = size / (size + disc);
+  gl_PointSize = max(1.5, (size + disc) * uPx / -mv.z);
   // Flakes turn, and flash when they face the light. More of them do in moving air.
   float flash = pow(.5 + .5 * sin(uT * (.5 + 1.6 * own) + s * 200.), 5.) + min(length(push) * 4., 1.6);
   vec3 light = uCool * .06 + uBeam * moonAt(p) * (.45 + 2.2 * flash) + uGlow * uHolo * .25 * flash * step(1.5, aKind.x) + red;
@@ -61,7 +65,7 @@ void main() {
     float d2 = dot(to, to);
     light += TORCH * cone(-to / sqrt(d2)) * (.35 + 1.8 * flash) * 60. / (d2 + 30.);
   }
-  vC = vec4(light, there * smoothstep(8., 40., uWave) * smoothstep(1., 4., -mv.z));
+  vC = vec4(light, there * smoothstep(8., 40., uWave) * smoothstep(1., 4., -mv.z) * thin * sqrt(thin));
 }`;
 
 /** Places for the specks. Around a service they count from its middle, in the beam from its axis. */
