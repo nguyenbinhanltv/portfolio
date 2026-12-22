@@ -14,11 +14,6 @@ export const lab: [name: string, tag: string, text: string][] = [
     "3D authoring",
     "A browser editor for 3D characters, motion, effects and sound, built on three.js. Seven workspaces share one live stage, backed by a local SQLite asset store.",
   ],
-  [
-    "FitSync 3D",
-    "Health data",
-    "3D body scans beside heart rate, steps and weight from HealthKit, Health Connect and Polar. Flutter, NestJS and PostgreSQL, delivered to Google GKE with ArgoCD.",
-  ],
 ];
 
 export const experience: [name: string, when: string, text: string][] = [
