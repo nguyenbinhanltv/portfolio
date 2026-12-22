@@ -428,6 +428,26 @@ main :is(a, button),
   cursor: pointer;
   list-style: none;
 }
+/* A plus that folds into a minus. */
+.drawers summary::after {
+  flex: none;
+  align-self: center;
+  width: 11px;
+  height: 11px;
+  margin-left: -8px;
+  background:
+    linear-gradient(var(--soft) 0 0) center / 100% 1px no-repeat,
+    linear-gradient(var(--soft) 0 0) center / 1px 100% no-repeat;
+  content: "";
+}
+.drawers [open] summary::after {
+  background-size:
+    100% 1px,
+    1px 0;
+}
+.drawers span {
+  margin-left: auto;
+}
 .drawers summary::-webkit-details-marker {
   display: none;
 }
@@ -677,6 +697,50 @@ main::after {
     width: auto;
     margin-left: auto;
     padding: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .leaving main > section > div {
+    opacity: 0;
+    translate: 0 -10px;
+    transition:
+      opacity 0.2s ease-in,
+      translate 0.2s ease-in;
+  }
+  /* The first words of the new page come up one after another. */
+  .arriving main > section:first-child > div > * {
+    animation: arrive 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .arriving main > section:first-child > div > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .arriving main > section:first-child > div > :nth-child(n + 3) {
+    animation-delay: 0.16s;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+  .drawers {
+    interpolate-size: allow-keywords;
+  }
+  .drawers summary::after {
+    transition: background-size 0.3s;
+  }
+  .drawers details::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 0.3s,
+      content-visibility 0.4s allow-discrete;
+  }
+  .drawers details[open]::details-content {
+    height: auto;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

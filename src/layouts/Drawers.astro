@@ -2,13 +2,15 @@
 interface Props {
   /** The text stays closed until it is asked for. Search engines still read it. */
   items: [name: string, tag: string, text: string][];
+  /** Drawers of one group close each other, so the picture behind stays in view. */
+  group: string;
 }
-const { items } = Astro.props;
+const { items, group } = Astro.props;
 ---
 
 <div class="drawers">
   {items.map(([name, tag, text]) => (
-    <details>
+    <details name={group}>
       <summary>
         <h3>{name}</h3>
         <span>{tag}</span>
