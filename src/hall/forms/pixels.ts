@@ -45,8 +45,8 @@ const pieces: Piece[] = ART.flatMap((line, row) =>
 );
 for (let i = 0; i <= side; i++) {
   const back = -PIXEL * 0.75;
-  pieces.push(rod([x(i), y(side), back], [x(i), y(0), back], 0, 0, 0.16));
-  pieces.push(rod([x(0), y(i), back], [x(side), y(i), back], 0, 0, 0.16));
+  pieces.push(rod([x(i), y(side), back], [x(i), y(0), back], 0, 0, 0.32));
+  pieces.push(rod([x(0), y(i), back], [x(side), y(i), back], 0, 0, 0.32));
 }
 
 export const pixels: Form = {

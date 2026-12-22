@@ -93,6 +93,7 @@ export class Hall {
   private readonly worker = new Worker(new URL("./forms/worker.ts", import.meta.url), {
     type: "module",
   });
+  private lit: readonly string[] = [];
   private readonly relay = new Relay(
     (name) => this.worker.postMessage({ name, count: this.quality.particles } satisfies Order),
     (slot, cut) => {
@@ -220,6 +221,11 @@ export class Hall {
     this.relay.want(form);
   }
 
+  /** Lights some parts of the form and leaves the rest in the dark. None means all of it. */
+  light(parts: readonly string[]): void {
+    this.lit = parts;
+  }
+
   aim(view: View): void {
     this.view = view;
   }
@@ -272,6 +278,11 @@ export class Hall {
     uShown.value += (shown - uShown.value) * ease;
     this.relay.step(dt, this.options.reducedMotion || uShown.value * uAway.value < 0.02);
     uniforms.uSwap.value = this.relay.swap;
+    const names = this.relay.shown?.info.parts ?? [];
+    uniforms.uParts.value.forEach((now, i, all) => {
+      const goal = !this.lit.length ? 1 : this.lit.includes(names[i]!) ? 1.3 : 0;
+      all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
+    });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     this.moveCamera(dt);
 

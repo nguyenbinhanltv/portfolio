@@ -1,4 +1,5 @@
 /** What a Lab project may say, and the order projects appear in. A project that breaks these rules stops the build. */
+import type { ImageMetadata } from "astro";
 import { z } from "astro/zod";
 import { type FormName, FORMS } from "../hall/forms/registry";
 
@@ -24,42 +25,73 @@ export const STATUS = {
   archived: "Archived",
 } as const;
 
-export const projectSchema = z
-  .strictObject({
-    title: words(4),
-    tag: words(2),
-    kind: z.enum(Object.keys(KINDS) as [Kind, ...Kind[]]),
-    /** Years, with `to` only for work that ended in another year. */
-    from: z.number().int().min(2015),
-    to: z.number().int().optional(),
-    summary: words(25),
-    role: words(5),
-    status: z.enum(Object.keys(STATUS) as [keyof typeof STATUS, ...(keyof typeof STATUS)[]]),
-    built: z.array(words(3)).min(1).max(4),
-    /** How it stands in the hall. Each kind has a form of its own, so most projects need none. */
-    form: z.enum(Object.keys(FORMS) as [FormName, ...FormName[]]).optional(),
-    /** Place on the home page. Leave it out for the full list only. */
-    featured: z.number().int().min(1).max(3).optional(),
-    /** Drafts stay off the site until someone says otherwise. */
-    published: z.boolean().default(false),
-    /** Whose work it is. Anything but `own` must credit the others. */
-    rights: z.enum(["own", "team", "reuse"]),
-    credit: words(15).optional(),
-    links: z
-      .array(z.strictObject({ label: words(2), href: z.url({ protocol: /^https$/ }) }))
-      .max(3)
-      .default([]),
-    /** Without steps a project has no page: it opens in the list, with its summary and links. */
-    steps: z
-      .array(z.strictObject({ name: words(6), text: words(35) }))
-      .max(4)
-      .default([]),
-  })
-  .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
-  .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")
-  .refine((p) => !p.to || p.to > p.from, "to must be a later year than from");
+const secure = z.url({ protocol: /^https$/ });
 
-export type Project = z.infer<typeof projectSchema>;
+/** `picture` is the image rule of Astro, which finds the file next to the text. */
+export const projectSchema = <T extends z.ZodType>(picture: T) =>
+  z
+    .strictObject({
+      title: words(4),
+      tag: words(2),
+      kind: z.enum(Object.keys(KINDS) as [Kind, ...Kind[]]),
+      /** Years, with `to` only for work that ended in another year. */
+      from: z.number().int().min(2015),
+      to: z.number().int().optional(),
+      summary: words(25),
+      role: words(5),
+      status: z.enum(Object.keys(STATUS) as [keyof typeof STATUS, ...(keyof typeof STATUS)[]]),
+      built: z.array(words(3)).min(1).max(4),
+      /** How it stands in the hall. Each kind has a form of its own, so most projects need none. */
+      form: z.enum(Object.keys(FORMS) as [FormName, ...FormName[]]).optional(),
+      /** Place on the home page. Leave it out for the full list only. */
+      featured: z.number().int().min(1).max(3).optional(),
+      /** Drafts stay off the site until someone says otherwise. */
+      published: z.boolean().default(false),
+      /** Whose work it is. Anything but `own` must credit the others. */
+      rights: z.enum(["own", "team", "reuse"]),
+      credit: words(15).optional(),
+      links: z
+        .array(z.strictObject({ label: words(2), href: secure }))
+        .max(3)
+        .default([]),
+      /** Without steps a project has no page: it opens in the list, with its summary and links. */
+      steps: z
+        .array(
+          z.strictObject({
+            name: words(6),
+            text: words(35),
+            /** Parts of the form to light. Leave it out to light all of it. */
+            parts: z.array(z.string()).default([]),
+          }),
+        )
+        .max(4)
+        .default([]),
+      /** What it looks like when it runs. Only your own work, or work you may show. */
+      pictures: z
+        .array(z.strictObject({ file: picture, alt: words(20) }))
+        .max(4)
+        .default([]),
+      /** A short silent clip, kept outside this repository because of its size. */
+      clip: z.strictObject({ src: secure, poster: picture, alt: words(20) }).optional(),
+      /** Results a reader can check for themselves. */
+      proof: z
+        .array(z.strictObject({ text: words(14), href: secure }))
+        .max(3)
+        .default([]),
+    })
+    .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
+    .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")
+    .refine((p) => !p.to || p.to > p.from, "to must be a later year than from")
+    .superRefine((p, issue) => {
+      const form = formOf(p);
+      for (const part of p.steps.flatMap((s) => s.parts))
+        if (!(FORMS[form].parts as readonly string[]).includes(part))
+          issue.addIssue(
+            `${form} has no part called ${part}, only ${FORMS[form].parts.join(", ")}`,
+          );
+    });
+
+export type Project = z.infer<ReturnType<typeof projectSchema<z.ZodType<ImageMetadata>>>>;
 /** The part of a content entry these rules need. The id is the name of its folder. */
 export interface Entry {
   id: string;
@@ -72,7 +104,8 @@ const USUAL_FORM: Record<Kind, FormName> = {
   app: "screens",
   experiment: "lattice",
 };
-export const formOf = ({ form, kind }: Project): FormName => form ?? USUAL_FORM[kind];
+export const formOf = ({ form, kind }: Pick<Project, "form" | "kind">): FormName =>
+  form ?? USUAL_FORM[kind];
 
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
 

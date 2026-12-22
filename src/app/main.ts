@@ -146,13 +146,16 @@ const stopOf = (section: HTMLElement) =>
 
 /** What the hall shows for a section: the shot, and the shapes it lights. */
 const pictureOf = ({ dataset }: HTMLElement, stop: string) =>
-  [stop, dataset.form, dataset.focus].join();
+  [stop, dataset.form, dataset.focus, dataset.parts].join();
 
 /** Asks for the project form of a section. Sections without one leave the form as it is. */
 function gather(section: HTMLElement | undefined): void {
   const form = section?.dataset.form;
   if (form) hall?.stage(form as FormName);
 }
+/** The parts of the form that a step explains. */
+const partsOf = ({ dataset }: HTMLElement) => dataset.parts?.split(" ").filter(Boolean) ?? [];
+
 /** On arrival: the form in view, or else the first one further down, so that it is ready in time. */
 const gatherFirst = () =>
   gather(current?.dataset.form ? current : sections.find((s) => s.dataset.form));
@@ -212,7 +215,9 @@ function follow(): void {
   document.body.classList.toggle("opening", "opening" in section.dataset);
   document.body.classList.toggle("stepping", section.matches(".step"));
   focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
+  document.body.classList.toggle("inside", section.matches(".inside"));
   hall?.focusOn(focus);
+  hall?.light(partsOf(section));
   gather(section);
   if (slug) stand(slug);
   readout();
@@ -243,8 +248,24 @@ const covered = new IntersectionObserver((entries) => {
   else hall?.pause();
 });
 
+/** Clips load and play only while someone looks at them. With less motion they wait for a click. */
+const clips = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const clip = target as HTMLVideoElement;
+      if (isIntersecting) clip.play().catch(() => (clip.controls = true));
+      else clip.pause();
+    }
+  },
+  { threshold: 0.3 },
+);
+
 function mount(): void {
   covered.disconnect();
+  clips.disconnect();
+  for (const clip of document.querySelectorAll("video"))
+    if (reducedMotion) clip.controls = true;
+    else clips.observe(clip);
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
   current = undefined;
   lists = sections
@@ -288,6 +309,7 @@ async function openHall(): Promise<void> {
       },
     });
     hall.focusOn(focus);
+    hall.light(partsOf(current));
     gatherFirst();
     if (import.meta.env.DEV) Object.assign(window, { hall });
   } catch (error) {

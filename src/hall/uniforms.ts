@@ -36,7 +36,7 @@ export function createUniforms() {
     uMotion: { value: new THREE.Vector2() },
     uEmber: { value: new THREE.Vector2(-1, -1) },
     uSwap: { value: 0 },
-    /** 1 for the parts of a form in the light. */
+    /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },
     /** The same for the tower of About. */
     uTower: { value: 0 },
