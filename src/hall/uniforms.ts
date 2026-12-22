@@ -58,6 +58,8 @@ export function createUniforms() {
      * of it can be seen, and the share that is still missing.
      */
     uCopy: { value: list(MAX_NODES, () => new THREE.Vector4()) },
+    /** For a standby at work: the share it lacked when it took over, and how much of that is back. */
+    uLost: { value: list(MAX_NODES, () => new THREE.Vector2()) },
     /** 1 for a queue that is left out: it hangs as a bare cable between these two places. */
     uCable: { value: list(MAX_NODES, () => 0) },
     uBefore: { value: list(MAX_NODES, () => new THREE.Vector3()) },

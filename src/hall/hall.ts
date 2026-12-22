@@ -32,13 +32,13 @@ import { settle, type Name } from "./names";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
-import { createRoom } from "./room";
+import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
-import { missingAt, standing, STEP_ASIDE } from "./standby";
+import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { createUniforms } from "./uniforms";
@@ -181,6 +181,7 @@ export class Hall {
   /** How big that crowd is, 0 to 1. */
   private press = 0;
   private sinceDrop = 0;
+  private sinceLeft = 0;
   width = 1;
   height = 1;
   layout: Layout = "wide";
@@ -230,9 +231,10 @@ export class Hall {
   /** Metres a second of the camera. */
   private travel = 0;
   private intro = 0;
-  /** Seconds that the lines have had, and whether the pictures for all that follows are there. */
+  /** Seconds that the lines have had, and whether the pictures and shaders for the rest are there. */
   private drawn = 0;
   private dressed = false;
+  private warm = false;
   /** How often the hall has seen each service being run over. */
   private readonly overruns = new Map<string, number>();
   /** Share of its capacity the system uses, 0 to 1, eased. */
@@ -330,9 +332,10 @@ export class Hall {
     void this.dress();
   }
 
-  /** Whether the opening stands still as lines, because the pictures are still on their way. */
+  /** Whether the opening stands still as lines, because the rest of the hall is not ready. */
   get waiting(): boolean {
-    return !this.dressed && (this.options.reducedMotion || this.intro >= LINES_ONLY);
+    if (this.warm && this.dressed) return false;
+    return this.options.reducedMotion || this.intro >= LINES_ONLY;
   }
 
   private async dress(): Promise<void> {
@@ -341,44 +344,64 @@ export class Hall {
       return breathe();
     });
     this.dressed = true;
-    // Without motion there is no opening: first the lines, then the hall.
-    if (this.options.reducedMotion) this.intro = this.drawn = 9;
+    this.open();
+  }
+
+  /** Without motion there is no opening: first the lines, then the hall. */
+  private open(): void {
+    if (this.options.reducedMotion && !this.waiting) this.intro = this.drawn = 9;
   }
 
   /**
-   * Builds every shader before the first frame. The browser does this on other threads, so the page
-   * scrolls and answers meanwhile. Built on first use, they would block it for seconds.
+   * Builds the shaders. The browser does this on other threads, so the page scrolls and answers
+   * meanwhile. Built on first use, they would block it for seconds. On the first visit of a computer
+   * this takes about two seconds, so the hall begins with its lines as soon as those are ready, and
+   * they stand until the rest is.
    */
   private async build(): Promise<void> {
     const { renderer, scene, camera, post, floor } = this;
-    const { storm, knot, crowd, spark, answer, gates } = this;
-    const rare = [storm, knot, crowd, spark, answer].map((part) => part.mesh);
-    rare.push(gates.iris, gates.sparks);
-    renderer.setRenderTarget(post.main);
-    for (const mesh of rare) mesh.visible = true;
-    const surfaces = renderer.compileAsync(scene, camera);
-    const effects = [post.compile(renderer), floor.water.compile(renderer)];
-    // This thread has nothing to do until the shaders are ready.
-    for (const def of this.options.ahead) {
-      await breathe();
-      this.architecture.prepare(def, this.layout);
-    }
-    await Promise.all([surfaces, ...effects]);
-    // The first use of each shader costs time as well, so they do not all share the first frame.
+    this.warm = false;
+    camera.layers.set(SKETCH);
     const parts: THREE.Object3D[] = [];
     scene.traverse((o) => "material" in o && parts.push(o));
-    for (const part of parts) {
-      renderer.setRenderTarget(post.main);
-      renderer.render(part, camera);
-      await breathe();
-    }
+    const lines = parts.filter((o) => o.layers.test(camera.layers));
+    renderer.setRenderTarget(post.main);
+    const sketch: Promise<unknown>[] = lines.map((o) => renderer.compileAsync(o, camera, scene));
+    const rest: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
+    sketch.push(post.compile(renderer));
+    rest.push(floor.water.compile(renderer));
+    await Promise.all(sketch);
     for (const pass of post.passes(renderer)) {
       pass();
       await breathe();
     }
-    for (const mesh of rare) mesh.visible = false;
     this.ready = true;
     if (this.wanted) this.resume();
+
+    // This thread has nothing to do until the other shaders are ready.
+    for (const def of this.options.ahead) {
+      await breathe();
+      this.architecture.prepare(def, this.layout);
+    }
+    await Promise.all(rest);
+    // The first use of each shader costs time as well, so they do not all share one frame.
+    const everything = camera.clone();
+    everything.layers.enableAll();
+    for (const part of parts) {
+      const { visible } = part;
+      part.visible = true;
+      renderer.setRenderTarget(post.main);
+      renderer.render(part, everything);
+      part.visible = visible;
+      await breathe();
+      part.visible = true;
+      floor.prime(renderer, part, everything);
+      part.visible = visible;
+      await breathe();
+    }
+    camera.layers.enableAll();
+    this.warm = true;
+    this.open();
   }
 
   /** Swaps in another world. A different system morphs, a reset of the same one does not. */
@@ -585,7 +608,7 @@ export class Hall {
       const watched = this.attention.on(now, document.hasFocus());
       if (!this.pace.due(now, this.moving, watched)) return;
       // Slow on purpose is no reason to draw less.
-      if (watched) this.governor.frame(now - this.last);
+      if (watched && this.warm) this.governor.frame(now - this.last);
       this.frame((now - this.last) / 1000);
       this.last = now;
     };
@@ -650,11 +673,12 @@ export class Hall {
       uRain.value += (goal - uRain.value) * toward(dt, opening ? 2.5 : 1 / SET_IN);
       this.rain.fall(uRain.value);
       this.floor.water.rain = uRain.value;
-      this.floor.water.step(renderer, uniforms.uT.value, dt);
+      if (this.warm) this.floor.water.step(renderer, uniforms.uT.value, dt);
       uniforms.uStir.value = this.floor.water.unrest;
     }
 
-    if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {
+    // Lines have no mirror image.
+    if (this.warm && this.frames % quality.reflectionEvery === 0) {
       this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust, this.rain.mesh]);
     }
     renderer.setRenderTarget(this.post.main);
@@ -855,7 +879,20 @@ export class Hall {
     const seen = asked || awaited || hasStandby(this.world, id);
     copy.z += (Number(seen) - copy.z) * toward(dt, seen ? 5 : 3);
     if (copy.z < 0.003 && !seen) copy.z = 0;
-    copy.w += (missingAt(s.lag) - copy.w) * (this.story ? 1 : toward(dt, 6));
+    const { gone, way: home, missing } = returning(s);
+    this.uniforms.uLost.value[i]!.set(gone, home);
+    const short = gone > 0 ? missing : missingAt(s.lag);
+    copy.w += (short - copy.w) * (this.story ? 1 : toward(dt, 6));
+    if (home <= 0 || home > 1 - FLIGHT || this.story) return;
+    // The basin shows where they leave it.
+    this.sinceLeft += dt;
+    if (this.sinceLeft < 0.3) return;
+    this.sinceLeft = 0;
+    const { x, z } = this.uniforms.uC.value[i]!;
+    const turn = this.uniforms.uT.value * 5;
+    const { water } = this.floor;
+    const [dx, dz] = [Math.sin(turn) * 0.7, Math.cos(turn * 1.3) * 0.6];
+    water.drop(x - aside.x + dx, z - NEARER * aside.w + dz, this.uniforms.uT.value, 0.35);
   }
 
   /** Moves the plates of a breaker. `b`: how far it is fitted, how far open, and the spark. */

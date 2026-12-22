@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
 import { FAILOVER_SECONDS, MOST_LAG, OUTAGE_SECONDS, TRANSIT } from "../sim/engine";
 import { HEIGHT, nodeScale, placeNode, type Layout } from "./shapes";
-import { berthOf, missingAt, standing } from "./standby";
+import { berthOf, FLIGHT, missingAt, returning, standing } from "./standby";
 
 describe("where a standby stands", () => {
   const stores = systems.flatMap((def) =>
@@ -45,5 +45,28 @@ describe("what a standby does not have", () => {
     expect(missingAt(1)).toBeLessThan(missingAt(2));
     // Something is always left of the shape.
     expect(missingAt(MOST_LAG)).toBeLessThan(0.7);
+  });
+});
+
+describe("what comes back to a standby", () => {
+  it("is nothing while the first copy cannot be read, and everything at the end", () => {
+    expect(returning({ lag: 3, lost: 3 })).toEqual({
+      gone: missingAt(3),
+      way: 0,
+      missing: missingAt(3),
+    });
+    const end = returning({ lag: TRANSIT, lost: 3 });
+    expect([end.way, end.missing]).toEqual([1, 0]);
+  });
+
+  it("fills the glass only once the first dots have landed", () => {
+    const at = (way: number) => returning({ lag: 3 - way * (3 - TRANSIT), lost: 3 });
+    expect(at(FLIGHT * 0.9).missing).toBe(at(0).missing);
+    expect(at(FLIGHT * 1.2).missing).toBeLessThan(at(0).missing);
+  });
+
+  it("does not exist for a standby that lacked nothing", () => {
+    expect(returning({ lag: TRANSIT, lost: TRANSIT })).toEqual({ gone: 0, way: 0, missing: 0 });
+    expect(returning({ lag: 2, lost: 0 })).toEqual({ gone: 0, way: 0, missing: 0 });
   });
 });

@@ -3,10 +3,13 @@ import { findSystem, systems } from "../content/systems";
 import {
   createWorld,
   failOver,
+  FAILOVER_SECONDS,
+  HANDOVER,
   hasStandby,
   isOverloaded,
   nextConnection,
   OUTAGE_SECONDS,
+  RESTORE,
   RETRY,
   shutDown,
   STEP,
@@ -514,16 +517,33 @@ describe("the copy of a standby", () => {
     for (const n of def.nodes) if (n.kind !== "store") expect(nodes[n.id]!.lag).toBe(0);
   });
 
-  it("stays as it was at the outage, until the first copy is back", () => {
+  it("stays as it was at the outage, until the log of the first copy can be read", () => {
     const world = lagAt(9, 12);
     toggleOutage(world, "pg");
     const { lag } = world.nodes.pg!;
     run(world, 9, 1);
     failOver(world, "pg");
-    run(world, 9, 4);
-    expect(world.nodes.pg).toMatchObject({ down: 0, lag });
+    run(world, 9, 3);
+    expect(world.nodes.pg).toMatchObject({ down: 0, lag, lost: lag });
+    // Then the missing seconds count down evenly, and are gone before the first copy moves back.
+    run(world, 9, world.nodes.pg!.standby - HANDOVER - RESTORE / 2);
+    expect(world.nodes.pg!.lag).toBeCloseTo((lag + TRANSIT) / 2, 1);
+    expect(world.nodes.pg!.lost).toBe(lag);
+    run(world, 9, RESTORE / 2);
+    expect(world.nodes.pg!.standby).toBeGreaterThan(1);
+    expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
     run(world, 2, OUTAGE_SECONDS);
-    expect(world.nodes.pg!.standby).toBe(0);
+    expect(world.nodes.pg).toMatchObject({ standby: 0, lost: 0 });
+    expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
+  });
+
+  it("is whole again as well when the standby came late", () => {
+    const world = lagAt(9, 12);
+    toggleOutage(world, "pg");
+    run(world, 9, OUTAGE_SECONDS - FAILOVER_SECONDS - 0.4);
+    failOver(world, "pg");
+    run(world, 2, 4);
+    expect(world.nodes.pg).toMatchObject({ down: 0, standby: 0, lost: 0 });
     expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
   });
 

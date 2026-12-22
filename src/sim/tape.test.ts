@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { findSystem } from "../content/systems";
-import { advance, createWorld, nextConnection, OUTAGE_SECONDS, step, toggleOutage } from "./engine";
+import {
+  advance,
+  createWorld,
+  failOver,
+  nextConnection,
+  OUTAGE_SECONDS,
+  step,
+  toggleOutage,
+  TRANSIT,
+} from "./engine";
 import { paceAt, Replay } from "./replay";
 import { Bookmark, LEAD, SETTLED, Tape, type Settings } from "./tape";
 
@@ -34,6 +43,26 @@ describe("the tape", () => {
     expect({ ...world, def: 0 }).not.toEqual(before);
     expect(bookmark.restore()).toEqual({ load: 6.5, autoscale: false, limit: true });
     expect({ ...world, def: 0 }).toEqual(before);
+  });
+
+  it("shows a repair behind a standby to its end", () => {
+    const { world, tape, run } = setUp();
+    const busy = { ...usual, load: 9 };
+    run(10, busy);
+    toggleOutage(world, "pg");
+    run(1, busy);
+    failOver(world, "pg");
+    run(6, busy);
+    // All is up, but the first copy is not back yet.
+    expect(world.nodes.pg).toMatchObject({ down: 0 });
+    expect(tape.incident).toBeUndefined();
+    run(2.5, busy);
+    const { seconds } = tape.incident!;
+    tape.incident!.show(LEAD + 4, world);
+    expect(world.nodes.pg!.lag).toBe(world.nodes.pg!.lost);
+    tape.incident!.show(seconds, world);
+    expect(world.nodes.pg).toMatchObject({ standby: 0, lost: 0 });
+    expect(world.nodes.pg!.lag).toBeLessThan(TRANSIT * 4);
   });
 
   it("offers an outage once all has been well for a while", () => {
