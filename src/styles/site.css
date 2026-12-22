@@ -623,6 +623,15 @@ main::after {
     font-size: 16px;
   }
 }
+/* The smallest phones, either way up: names at the usual size would reach the next shape. */
+@media (max-width: 380px), (max-height: 380px) {
+  #labels button {
+    font-size: 12px;
+  }
+  #labels small {
+    font-size: 11px;
+  }
+}
 /* A phone on its side: words on the left, the system on the right, as shots.ts frames it. */
 @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
   h1 {
@@ -648,6 +657,28 @@ main::after {
   .lead {
     margin-top: 14px;
     font-size: 16px;
+  }
+  .solid[data-view] h2 {
+    font-size: 21px;
+  }
+  /* The heading starts close to the menu here, so the shade of the menu ends sooner. */
+  .reading:not(.covered) nav::before {
+    inset: 0 0 -8px;
+  }
+  .drawers {
+    margin-top: 16px;
+  }
+  .drawers summary {
+    gap: 12px;
+    padding: 9px 0;
+  }
+  .drawers h3,
+  .drawers p {
+    font-size: 15px;
+  }
+  .drawers span {
+    font-size: 13px;
+    white-space: nowrap;
   }
   .work {
     min-height: 100svh;

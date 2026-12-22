@@ -143,3 +143,24 @@ it("the dust stands as one picture at a time", () => {
     expect(lab! + about!).toBeCloseTo(1);
   }
 });
+
+it("fits the figure and the tower between the menu and the words on every phone", () => {
+  for (const [width, height] of [
+    [360, 640],
+    [375, 667],
+    [390, 844],
+    [430, 932],
+  ] as const) {
+    for (const name of ["lab", "about"]) {
+      const view = { from: name, to: name, blend: 0, textBeside: false };
+      const pose = poseFor(view, { width, height, layout: "tall" });
+      const scale = height / (2 * pose.back * Math.tan((pose.fov * Math.PI) / 360));
+      const at = (metres: number) => height / 2 + (pose.look - metres) * scale - pose.lift * height;
+      expect(at(4.9)).toBeGreaterThan(80);
+      // The foot may stand behind the heading, never behind the list.
+      expect(at(0.2)).toBeLessThan(height - 250);
+      // Inside the wall of the hall.
+      expect(pose.back).toBeLessThan(14);
+    }
+  }
+});

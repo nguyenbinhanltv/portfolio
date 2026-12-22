@@ -81,6 +81,15 @@ const DISSOLVED = new Set(["lab", "about"]);
 /** Shots without a standing system, so there is nothing to fit on a small screen. */
 const FREE = new Set([...DISSOLVED, "nothing"]);
 
+/**
+ * What the dust stands as, on upright phones: size in metres, and pixels for the words below. The
+ * list of About is long, so the foot of the tower may stand behind its heading.
+ */
+const STATUES: Record<string, { tall: number; wide: number; words: number; fov: number }> = {
+  lab: { tall: 5.3, wide: 3.2, words: 255, fov: 53 },
+  about: { tall: 5.3, wide: 3.4, words: 345, fov: 62 },
+};
+
 /** Phones on their side: the menu, and the share of the width that the words keep on the left. */
 const SIDE_MENU = 68;
 const SIDE_WORDS = 0.41;
@@ -124,11 +133,20 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     pose.turn *= 0.6;
     pose.shift = 0;
+    const statue = STATUES[name];
+    if (statue) {
+      // Step back until it fits between the menu and the words, like a system.
+      const room = frame.height - (frame.hidden ?? 0) - statue.words - MENU;
+      const scale = Math.min(room / statue.tall, (frame.width - 24) / statue.wide);
+      pose.fov = statue.fov;
+      pose.back = frame.height / (2 * scale * Math.tan((pose.fov * Math.PI) / 360));
+      const middle = (pose.look - statue.tall / 2) * scale;
+      pose.lift = 0.5 + (middle - MENU - room / 2) / frame.height;
+      return pose;
+    }
     if (FREE.has(name)) {
-      // No system to fit, so these keep their own height and lens, a little wider.
-      // The list of About is longer, so the tower stands higher and smaller.
-      pose.fov += name === "about" ? 13 : 6;
-      pose.lift = name === "about" ? 0.25 : 0.16;
+      pose.fov += 6;
+      pose.lift = 0.16;
       return pose;
     }
     // Step back until the system fits between the menu and the words.
