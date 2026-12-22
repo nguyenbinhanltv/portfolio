@@ -33,6 +33,7 @@ let sinceReadout = 0;
 function setLoad(load: number): void {
   controls.load = load;
   loadInput.value = String(load);
+  loadInput.style.setProperty("--fill", `${((load - 1) / 9) * 100}%`);
   byId("load-value").textContent = `${load}×`;
 }
 
@@ -108,12 +109,16 @@ function tick(seconds: number): void {
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Narrow screens have no room beside the words, so there the last sections cover the hall. */
+const wide = matchMedia("(min-width: 861px)");
 const stopOf = (section: HTMLElement) =>
-  "opening" in section.dataset ? OPENING : section.dataset.system!;
+  "opening" in section.dataset
+    ? OPENING
+    : (section.dataset.system ?? (wide.matches ? section.dataset.view : undefined));
 
 /** Where the reader stands between two systems. */
 function viewNow(): View {
-  const stops = sections.filter((s) => s.dataset.system);
+  const stops = sections.filter(stopOf);
   const tops = stops.map((s) => s.getBoundingClientRect().top);
   const last = Math.max(
     0,
@@ -123,8 +128,8 @@ function viewNow(): View {
   const way = tops[next]! - tops[last]!;
   const blend = way > 0 ? Math.min(1, Math.max(0, -tops[last]! / way)) : 0;
   return {
-    from: stopOf(stops[last]!),
-    to: stopOf(stops[next]!),
+    from: stopOf(stops[last]!)!,
+    to: stopOf(stops[next]!)!,
     // Without motion the camera cuts from shot to shot.
     blend: reducedMotion ? Math.round(blend) : blend,
     textBeside: stops[last]!.classList.contains("work"),
@@ -142,7 +147,7 @@ function fadeWords(): void {
 
 /** The section under the reading line decides which system stands in the hall. */
 function follow(): void {
-  if (sections.some((s) => s.dataset.system)) hall?.aim(viewNow());
+  if (sections.some(stopOf)) hall?.aim(viewNow());
   if (hall) fadeWords();
   const line = innerHeight * 0.5;
   const section = sections.find((s) => {
@@ -154,8 +159,13 @@ function follow(): void {
 
   const slug = section.dataset.system;
   document.body.classList.toggle("reading", !slug);
+  document.body.classList.toggle("covered", !stopOf(section));
   document.body.classList.toggle("opening", "opening" in section.dataset);
-  if (!slug || slug === world?.def.slug) return;
+  if (slug) stand(slug);
+}
+
+function stand(slug: string): void {
+  if (slug === world?.def.slug) return;
   world = createWorld(findSystem(slug));
   drawLabels(world.def);
   hall?.show(world);
@@ -165,7 +175,7 @@ function follow(): void {
 /** Nothing is drawn while solid sections cover the whole screen. */
 const covered = new IntersectionObserver((entries) => {
   for (const e of entries) (e.target as HTMLElement).dataset.seen = String(e.isIntersecting);
-  if (sections.some((s) => s.dataset.system && s.dataset.seen === "true")) hall?.resume();
+  if (sections.some((s) => stopOf(s) && s.dataset.seen === "true")) hall?.resume();
   else hall?.pause();
 });
 
@@ -173,8 +183,14 @@ function mount(): void {
   covered.disconnect();
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
   current = undefined;
+  // A reload can land below the work, where no section names a system. The last one passed stands.
+  const passed = sections.filter(
+    (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,
+  );
+  const slug = passed.at(-1)?.dataset.system;
+  if (slug) stand(slug);
   follow();
-  for (const s of sections) if (s.dataset.system) covered.observe(s);
+  for (const s of sections) if (stopOf(s)) covered.observe(s);
 }
 
 async function openHall(): Promise<void> {
@@ -228,6 +244,7 @@ document.addEventListener("click", (e) => {
   controls.autoscale = autoscaleInput.checked = true;
   if (id && world.nodes[id]!.down <= 0) drop(id);
 });
+wide.addEventListener("change", mount);
 addEventListener("scroll", follow, { passive: true });
 document.addEventListener("astro:page-load", () => {
   mount();

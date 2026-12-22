@@ -57,7 +57,16 @@ const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
       <div id="labels" role="group" aria-label="Services you can take down"></div>
       <div id="dock" role="group" aria-label="System controls" hidden>
         <label>
-          Load <input id="load" type="range" min="1" max="10" step="0.5" value="2" />
+          Load{" "}
+          <input
+            id="load"
+            type="range"
+            min="1"
+            max="10"
+            step="0.5"
+            value="2"
+            style="--fill: 11.1%"
+          />
           <output id="load-value" for="load">
             2×
           </output>
@@ -88,9 +97,9 @@ const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
 
     <main id="content">
       <slot />
-      <section class="solid" id="contact">
+      <section class="solid" id="contact" data-view="contact">
         <div class="wrap">
-          <h2>Hiring an architect, or stuck on a system that will not scale?</h2>
+          <h2>Hiring an architect?</h2>
           <ul class="links">
             {profile.links.map(([label, href]) => (
               <li>

@@ -15,7 +15,7 @@ attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}];
-uniform float uMix, uPx, uForm, uSize;
+uniform float uMix, uPx, uForm, uSize, uAway;
 varying vec4 vC;
 void main() {
   int k = int(aOwner + .5);
@@ -39,6 +39,11 @@ void main() {
   f = 1. - pow(1. - f, 3.);
   p = mix(vec3(rd.x * 13., .2 + aSeed.y * 7., rd.z * 9.), p, f);
 
+  // Leaving the work behind: the shapes drift apart, and one dot in twelve stays in the air.
+  float away = clamp(uAway * 1.4 - aSeed.w * .4, 0., 1.);
+  away = away * away * (3. - 2. * away);
+  p = mix(p, vec3(rd.x * 15., 1. + aSeed.y * 8., rd.z * 10.) + sin(uT * .2 + aSeed.zxy * 6.) * .3, away);
+
   // Dots above the level of the glass are idle: smaller and dimmer.
   float tall = uTall[k], height = tall > 0. ? (position.y - c.y) / tall + .5 : 0.;
   float idle = tall > 0. ? smoothstep(-.02, .03, height - s.x) * (1. - s.y) * e * f : .4;
@@ -58,6 +63,8 @@ void main() {
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * uPx / -mv.z);
+
+  if (away > .97 && fract(aSeed.z * 57.) > .08) gl_Position = vec4(2., 2., 2., 1.);
 
   // Each dot is a small lit bead. The cubed offset points at the nearest face of a box.
   vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
@@ -79,6 +86,7 @@ void main() {
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .8);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
+  col *= 1. - .45 * away;
   vC = vec4(col * smoothstep(0., .25, uForm) * mix(1., .55, down), 1.);
 }`;
 
@@ -88,7 +96,7 @@ ${AIR_GLSL}
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
 uniform vec2 uF[${MAX_LINKS}]; // x flow, y async
-uniform float uT, uMix, uPx, uForm;
+uniform float uT, uMix, uPx, uForm, uAway;
 varying vec4 vC;
 void main() {
   int k = int(aLink + .5);
@@ -106,7 +114,7 @@ void main() {
   gl_PointSize = max(1.2, (rail ? .014 : .034) * uPx / -mv.z);
   float vis = rail ? .13 : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b));
-  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm));
+  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway));
 }`;
 
 const dustVertex = /* glsl */ `

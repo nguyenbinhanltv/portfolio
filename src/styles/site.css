@@ -102,7 +102,7 @@ nav {
   padding: 16px var(--edge);
   background: linear-gradient(#06080acc, #06080a00);
 }
-.reading nav {
+.covered nav {
   background: var(--bg);
 }
 nav a {
@@ -215,9 +215,46 @@ nav a:hover {
   width: clamp(110px, 15vw, 210px);
   height: 44px;
 }
+/* A hairline with a bar on it, like a fader. The input keeps its full height for touch. */
+#dock [type="range"] {
+  appearance: none;
+  margin: 0;
+  background: linear-gradient(90deg, var(--ink) var(--fill, 0%), #ffffff40 0) center / 100% 1px
+    no-repeat;
+  cursor: pointer;
+}
+#dock ::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 18px;
+  background: var(--ink);
+}
+#dock ::-moz-range-thumb {
+  width: 3px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+#dock [type="range"]:hover::-webkit-slider-thumb {
+  width: 5px;
+}
 #dock [type="checkbox"] {
-  width: 20px;
-  height: 20px;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--dim);
+  cursor: pointer;
+}
+#dock [type="checkbox"]:checked {
+  border-color: var(--ink);
+  background: linear-gradient(var(--ink) 0 0) center / 8px 8px no-repeat;
+}
+@media (forced-colors: active) {
+  #dock input {
+    appearance: auto !important;
+  }
 }
 #dock output,
 .metrics b {
@@ -434,6 +471,46 @@ footer {
     z-index: -1;
     width: 52vw;
     background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
+  }
+  /* The last sections stand in the hall too. The shade comes in with the first of them. */
+  main:not(:has(.work))::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: 68vw;
+    background: linear-gradient(90deg, #06080ae0 10%, #06080ab8 52%, #06080a00);
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .reading main::before {
+    opacity: 1 !important;
+  }
+  /* Words scroll under the name here, so the shade behind it is firmer. */
+  .reading nav {
+    background: none;
+  }
+  .reading nav::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -56px;
+    z-index: -1;
+    background: linear-gradient(#06080af5, #06080ad0 45%, #06080a00);
+    pointer-events: none;
+  }
+  .solid[data-view] {
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    scroll-margin-top: -72px;
+  }
+  .solid[data-view] .wrap {
+    width: min(100%, 520px);
+    margin: 0;
+    pointer-events: auto;
   }
 }
 /* A little shade under the words and the controls. */

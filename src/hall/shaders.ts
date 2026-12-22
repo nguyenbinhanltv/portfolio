@@ -27,7 +27,12 @@ const float OCULUS_R = 5.6;
 const vec3 MOONWARD = vec3(9.3, 8.2, 8.6);
 
 // Baked light comes as cube roots of moonlight, lamps and the glow of the system, in that order.
-vec3 amounts(vec3 stored) { return stored * stored * stored * uLightScale; }
+// Clamped, because multisampling reads past the edge of thin triangles, and the cube turns that
+// into a pixel hundreds of times too bright or too dark.
+vec3 amounts(vec3 stored) {
+  stored = clamp(stored, 0., 1.);
+  return stored * stored * stored * uLightScale;
+}
 vec3 lightFrom(vec3 a) { return uCool * a.x + uWarm * a.y + uGlow * uHolo * a.z; }`;
 
 /** The same, plus what every surface needs: distance haze and the wave that builds the room. */

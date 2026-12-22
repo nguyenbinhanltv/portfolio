@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
+import { dissolved, OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
 
 const desktop: Frame = { width: 1920, height: 1080, portrait: false };
 const phone: Frame = { width: 390, height: 844, portrait: true };
@@ -14,9 +14,18 @@ describe("shots", () => {
   });
 
   it("never turns past the baked part of the wall", () => {
-    for (const s of systems) {
-      expect(Math.abs(poseFor(at(s.slug), desktop).turn)).toBeLessThanOrEqual(35);
+    for (const name of [...systems.map((s) => s.slug), "lab", "about", "contact"]) {
+      expect(Math.abs(poseFor(at(name), desktop).turn)).toBeLessThanOrEqual(35);
     }
+  });
+
+  it("takes the system apart after the work and puts it back at the end", () => {
+    const last = systems.at(-1)!.slug;
+    const way = (from: string, to: string, blend: number) =>
+      dissolved({ from, to, blend, textBeside: false });
+    expect([way(last, "lab", 0), way(last, "lab", 1)]).toEqual([0, 1]);
+    expect(way("lab", "about", 0.5)).toBe(1);
+    expect([way("about", "contact", 0), way("about", "contact", 1)]).toEqual([1, 0]);
   });
 
   it("holds a shot at both ends of the way", () => {
