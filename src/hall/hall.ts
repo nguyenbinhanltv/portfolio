@@ -90,6 +90,7 @@ export class Hall {
   private readonly pointer = new THREE.Vector2();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly scratch = new THREE.Vector3();
   private readonly labels: Label[] = [];
 
@@ -252,8 +253,8 @@ export class Hall {
     if (!node) return;
     const { x, z } = placeNode(node, this.layout);
     const now = this.uniforms.uT.value;
-    this.floor.ripple(x, z, now + 0.35, 1.6);
-    this.floor.ripple(x + 0.4, z + 0.3, now + 0.7, 0.8);
+    this.floor.water.drop(x, z, now + 0.35, 1.6);
+    this.floor.water.drop(x + 0.4, z + 0.3, now + 0.7, 0.8);
   }
 
   pause(): void {
@@ -302,6 +303,10 @@ export class Hall {
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     this.moveCamera(dt);
+    if (!this.options.reducedMotion) {
+      this.floor.water.step(renderer, uniforms.uT.value, dt);
+      uniforms.uStir.value = this.floor.water.unrest;
+    }
 
     if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {
       this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust]);
@@ -470,10 +475,13 @@ export class Hall {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.raycaster.ray.intersectPlane(this.plane, this.scratch);
     if (hit) this.air.point(hit.x, hit.y);
+    const wet = this.raycaster.ray.intersectPlane(this.ground, this.scratch);
+    this.floor.water.touch(wet?.x, wet?.z);
   }
 
   private rest(): void {
     this.air.release();
+    this.floor.water.touch();
     this.mouse.x = this.mouse.y = 0;
   }
 }

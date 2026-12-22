@@ -1,22 +1,22 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
-import { list, type Uniforms } from "./uniforms";
-
-const RIPPLES = 6;
+import { seededRandom } from "./random";
+import type { Uniforms } from "./uniforms";
+import { BASIN, Water, WATER_GLSL } from "./water";
 
 const fragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
+${WATER_GLSL}
 uniform sampler2D tReflection;
 uniform vec2 uRes;
-uniform vec4 uRipple[${RIPPLES}]; // x, z, start time, strength
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
   vec3 up = vec3(0., 1., 0.), v = normalize(cameraPosition - vP);
   vec2 p = vP.xz;
-  float r = length(p), water = step(r, 5.3);
+  float r = length(p), water = step(r, ${(BASIN + 0.05).toFixed(2)});
 
   float tone = texture2D(tTone, p * .21).r - .5;
   vec2 relief = texture2D(tRelief, p * .21).rg - .5;
@@ -27,23 +27,25 @@ void main() {
 
   vec2 n = relief * .030 * (1. - wet);
   n += (vec2(ns(p * 2. + uT * .25), ns(p * 2. - uT * .2)) - .5) * mix(.0025, .006, water);
-  for (int i = 0; i < ${RIPPLES}; i++) {
-    float t = uT - uRipple[i].z;
-    if (t > 0. && t < 4.) {
-      vec2 q = p - uRipple[i].xy;
-      float l = length(q) + 1e-3, front = t * 1.7;
-      n += q / l * sin((l - front) * 16.) * exp(-abs(l - front) * 3.2 - t * 1.1) * uRipple[i].w * .022;
-    }
-  }
+  vec2 slope = water > 0. ? slopeAt(p) : vec2(0.);
+  // From above, the same slope moves the mirror image further.
+  n += slope * mix(.14, .42, clamp(v.y, 0., 1.));
 
   // Rough concrete reads a blurrier mip of the same picture.
   vec3 seen = textureLod(tReflection, gl_FragCoord.xy / uRes + n, rough * 7.).rgb;
-  float fresnel = .04 + .96 * pow(1. - max(v.y, 0.), 5.);
+  // The side of a wave that leans away from the eye mirrors more. That draws its crest.
+  vec3 leaning = normalize(vec3(-slope.x, 1., -slope.y));
+  float facing = dot(leaning, v);
+  float fresnel = .04 + .96 * pow(1. - clamp(facing, 0., 1.), 5.);
   // Little comes back from straight below, so high shots keep a calm, dark basin under the words.
   float k = mix(.16, 1., wet) * (.10 + .90 * fresnel);
   vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
   vec3 c = albedo * relit(bakedAt(vL), up, bumped) + seen * k;
+  // A slope that turns the mirrored view upward catches the light overhead: the moon in the oculus,
+  // and the ring below it in the colour of the system. Calm water turns nothing, so it stays dark.
+  float upward = max(reflect(-v, leaning).y - v.y, 0.);
+  c += (uCool * .17 + uGlow * uHolo * .38) * min(upward, .5) * water;
   c += band(d) * vec3(.18, .30, .60);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
@@ -53,15 +55,14 @@ const MIRROR = new THREE.Matrix4().makeScale(1, -1, 1);
 /** Worn concrete with puddles, and the water in the basin. Both mirror the hall. */
 export class Floor {
   readonly mesh: THREE.Mesh;
+  readonly water = new Water(seededRandom(5));
   private readonly target = new THREE.WebGLRenderTarget(4, 4, {
     type: THREE.HalfFloatType,
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
   private readonly mirror = new THREE.PerspectiveCamera();
-  private readonly ripples = list(RIPPLES, () => new THREE.Vector4(0, 0, -99, 0));
   private readonly resolution = new THREE.Vector2(1, 1);
-  private next = 0;
   private scale = 1;
 
   constructor(
@@ -78,7 +79,7 @@ export class Floor {
           ...assets.textures,
           tReflection: { value: this.target.texture },
           uRes: { value: this.resolution },
-          uRipple: { value: this.ripples },
+          tWater: this.water.surface,
         },
         side: THREE.DoubleSide,
         vertexShader: SURFACE_VERTEX,
@@ -94,10 +95,6 @@ export class Floor {
       Math.max(2, Math.floor(width * scale)),
       Math.max(2, Math.floor(height * scale)),
     );
-  }
-
-  ripple(x: number, z: number, at: number, strength: number): void {
-    this.ripples[this.next++ % RIPPLES]!.set(x, z, at, strength);
   }
 
   /**

@@ -9,6 +9,8 @@ const MIDDLE_Y = 3;
 const CELL = PLANE_W / W;
 /** A fast flick should stir the air, not blast the model apart. */
 const MAX_SPEED = 25;
+/** Metres. Air that moves the dots by less than this has come to rest. */
+const STILL = 0.0004;
 
 export const AIR_GLSL = /* glsl */ `
 uniform sampler2D tAir;
@@ -34,15 +36,22 @@ export class Air {
   private readonly offset = new Float32Array(W * H * 4);
   private pointer: { x: number; y: number } | null = null;
   private last = { x: 0, y: 0 };
+  /** Still air costs nothing: most of a visit nobody touches it. */
+  private atRest = true;
 
   constructor() {
     this.texture = new THREE.DataTexture(this.offset, W, H, THREE.RGBAFormat, THREE.FloatType);
     this.texture.minFilter = this.texture.magFilter = THREE.NearestFilter;
+    // Sent once while still empty, because the air rests until somebody touches it.
+    this.texture.needsUpdate = true;
   }
 
   point(x: number, y: number): void {
     if (!this.pointer) this.last = { x, y };
+    // A pointer that comes back to where it was has not touched the air.
+    if (this.pointer?.x === x && this.pointer.y === y) return;
     this.pointer = { x, y };
+    this.atRest = false;
   }
 
   release(): void {
@@ -50,15 +59,24 @@ export class Air {
   }
 
   step(dt: number): void {
+    if (this.atRest) return;
     this.stir(dt);
     this.carry(dt);
     this.project();
     const fade = Math.exp(-dt * 2.6);
+    let most = 0;
     this.each((i) => {
-      this.offset[i * 4] = (this.offset[i * 4]! + this.vx[i]! * dt) * fade;
-      this.offset[i * 4 + 1] = (this.offset[i * 4 + 1]! + this.vy[i]! * dt) * fade;
+      const x = (this.offset[i * 4] = (this.offset[i * 4]! + this.vx[i]! * dt) * fade);
+      const y = (this.offset[i * 4 + 1] = (this.offset[i * 4 + 1]! + this.vy[i]! * dt) * fade);
+      most = Math.max(most, Math.abs(x), Math.abs(y), Math.abs(this.vx[i]!), Math.abs(this.vy[i]!));
     });
+    if (most < STILL) this.settle();
     this.texture.needsUpdate = true;
+  }
+
+  private settle(): void {
+    for (const cells of [this.vx, this.vy, this.pressure, this.offset]) cells.fill(0);
+    this.atRest = true;
   }
 
   private each(visit: (index: number, x: number, y: number) => void): void {
