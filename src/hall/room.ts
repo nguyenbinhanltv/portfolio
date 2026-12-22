@@ -39,7 +39,7 @@ void main() {
     vec2 cell = vec2(r / .115, a * floor(r / .115 + .5) * 1.2);
     float dot_ = smoothstep(.30, .12, length(fract(cell + .5) - .5));
     float run = .55 + .45 * sin(uT * 1.6 - a * 3. + r * 2.);
-    c += uGlow * uHolo * dot_ * run * 2.4;
+    c += uGlow * uHolo * dot_ * run * 2.4 * mains(vP);
   }
   c += band(d) * vec3(.30, .50, 1.);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
@@ -87,7 +87,7 @@ void main() {
       vec3 lc = mix(mix(vec3(.45, .75, 1.), vec3(1., .72, .38), step(.7, fract(h * 13.))), vec3(1., .55, .16), s.z);
       // Lamps sit in short rows at one end of each unit.
       float place = step(cell.x, 2. + floor(h1(vec2(cell.y, id)) * 3.)) * step(.35, h1(vec2(cell.y * 3.1, id)));
-      c += lc * step(.45, h) * place * (lamp * near * 3. + (1. - near) * .10) * (.12 + .88 * blink) * (.35 + s.x * .8) * (1. - s.y);
+      c += mains(vP) * lc * step(.45, h) * place * (lamp * near * 3. + (1. - near) * .10) * (.12 + .88 * blink) * (.35 + s.x * .8) * (1. - s.y);
       float alarm = step(.975, h1(cell * 1.7 + id)) * s.y * (.55 + .45 * sin(uT * 5.));
       c += vec3(1., .16, .06) * alarm * (lamp * near * 5. + (1. - near) * .4);
     }

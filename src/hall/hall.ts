@@ -453,7 +453,9 @@ export class Hall {
     const node = this.world.def.nodes.find((n) => n.id === id);
     if (!node) return;
     const place = placeNode(node, this.layout);
-    if (this.world.nodes[id]!.down > 1) this.storm.strike(place);
+    const struck = this.world.nodes[id]!.down > 1 && this.storm.strike(place);
+    // What holds the data hangs on the main supply. The system itself runs on a battery.
+    if (struck && node.kind === "store") this.lamps.cut();
     const { x, z } = place;
     const now = this.uniforms.uT.value;
     this.floor.water.drop(x, z, now + 0.35, 1.6);
@@ -538,8 +540,10 @@ export class Hall {
     this.moveCamera(real);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
-      const goal = this.intro > 4.6 ? rainAt(this.options.load()) : 0;
-      uRain.value += (goal - uRain.value) * toward(dt, 1 / SET_IN);
+      // A link may begin with a high load. Then it already pours when the hall lights up.
+      const opening = this.intro < 4.6;
+      const goal = this.intro > 2.6 ? rainAt(this.options.load()) : 0;
+      uRain.value += (goal - uRain.value) * toward(dt, opening ? 2.5 : 1 / SET_IN);
       this.rain.fall(uRain.value);
       this.floor.water.rain = uRain.value;
       this.floor.water.step(renderer, uniforms.uT.value, dt);
@@ -687,6 +691,7 @@ export class Hall {
     this.effort += (effort - this.effort) * toward(dt, 2);
     const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
     this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);
+    uniforms.uMains.value = this.lamps.powered;
     world.flow.forEach((rate, i) => {
       const f = this.architecture.flow[i]!;
       const { from, to } = world.def.links[i]!;

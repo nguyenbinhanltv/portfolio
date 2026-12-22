@@ -41,7 +41,7 @@ describe("lamps", () => {
           shapes.map((_, k) => k === down),
         );
     };
-    return { light, nodes, run };
+    return { light, lamps, nodes, run };
   };
 
   it("keeps normal light at normal load", () => {
@@ -82,5 +82,55 @@ describe("lamps", () => {
     run(4);
     expect(light[9]!.y).toBeGreaterThan(0.8);
     expect(light[4]!.y).toBeLessThan(0.1);
+  });
+
+  describe("in a power cut", () => {
+    it("goes out everywhere, and comes back from the left, lamp by lamp", () => {
+      const { light, lamps, run } = hall();
+      run(3);
+      expect(lamps.powered).toBe(LAMPS);
+      lamps.cut();
+      run(0.1);
+      // The surge.
+      expect(light[7]!.x).toBeGreaterThan(1.3);
+      run(1);
+      expect(lamps.powered).toBe(0);
+      for (const l of light) expect(l.x).toBeLessThan(0.05);
+      run(1.7);
+      expect(light[1]!.x).toBeGreaterThan(0.8);
+      expect(light[12]!.x).toBeLessThan(0.05);
+      expect(lamps.powered).toBeGreaterThan(3);
+      run(4);
+      for (const l of light) expect(l.x).toBeCloseTo(1, 1);
+      for (const l of light) expect(l.y).toBeLessThan(0.1);
+      expect(lamps.powered).toBe(LAMPS);
+    });
+
+    it("lets each lamp dip once, never flash", () => {
+      const { light, lamps, run } = hall();
+      run(3);
+      lamps.cut();
+      run(0.3);
+      let rises = 0;
+      let low = light[6]!.x;
+      let rising = false;
+      for (let t = 0; t < 6; t += FRAME) {
+        run(FRAME / 2);
+        const now = light[6]!.x;
+        if (!rising && now > low + 0.1) [rising, rises] = [true, rises + 1];
+        if (now < low) [rising, low] = [false, now];
+        else if (rising) low = now;
+      }
+      expect(rises).toBeLessThanOrEqual(2);
+    });
+
+    it("leaves the lamps behind the store off while it is down", () => {
+      const { light, lamps, run } = hall();
+      run(3);
+      lamps.cut();
+      run(6, 2);
+      expect(light[8]!.x).toBeLessThan(0.1);
+      expect(light[2]!.x).toBeGreaterThan(0.9);
+    });
   });
 });

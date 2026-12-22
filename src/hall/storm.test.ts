@@ -32,7 +32,7 @@ describe("lightning", () => {
       [1, true],
     ] as const) {
       const { uniforms, storm: s } = storm(rain);
-      s.strike(new THREE.Vector3());
+      expect(s.strike(new THREE.Vector3())).toBe(bright);
       s.step(1 / 60);
       expect(uniforms.uFlash.value > 1).toBe(bright);
     }
