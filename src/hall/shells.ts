@@ -60,7 +60,7 @@ ${STACK}
 attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch;
 uniform vec3 uC[${MAX_NODES}];
-uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}];
+uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}];
 varying vec3 vP, vN;
 varying vec4 vPatch, vState;
 varying float vLevel, vShow;
@@ -71,6 +71,7 @@ void main() {
   vec2 place = storey(aInstance, s.w);
   float later = aInstance - floor(s.w);
   float there = later < 0. ? 1. : later < 1. ? smoothstep(.8, 1., fract(s.w)) : 0.;
+  there *= smoothstep(.25, 0., uCable[k]);
   vP = uC[k] + vec3(position.x, place.x * uTall[k] + position.y * place.y, position.z);
   vP.y -= sunk(k, uC[k].y, uTall[k]);
   vN = normal;

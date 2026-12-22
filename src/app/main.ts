@@ -11,6 +11,7 @@ import {
   createWorld,
   isOverloaded,
   shutDown,
+  toggleBypass,
   toggleOutage,
   wake,
   type Controls,
@@ -65,10 +66,24 @@ function drop(id: string): void {
 const isStart = (id: string | undefined) =>
   world?.def.nodes.some((n) => n.id === id && (n.kind === "client" || n.kind === "device"));
 
-/** Clicking where requests start follows one. Clicking any other shape takes it down. */
+const isQueue = (id: string) =>
+  world?.def.nodes.some((n) => n.id === id && n.kind === "queue" && world!.nodes[id]!.down <= 0);
+
+function bypass(id: string): void {
+  if (!world) return;
+  toggleBypass(world, id);
+  // A request on its way was sent through the other system.
+  hall?.leave();
+}
+
+/**
+ * Clicking where requests start follows one. Clicking a queue leaves it out, to see what it is good
+ * for. Clicking any other shape takes it down.
+ */
 function press(id: string | undefined): void {
   if (!id) hall?.leave();
   else if (hall && isStart(id)) hall.ride(id);
+  else if (isQueue(id)) bypass(id);
   else drop(id);
   readout();
 }
@@ -140,6 +155,7 @@ function readout(): void {
     let note = "";
     const spent = riding?.spent.get(n.id);
     if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    else if (s.bypassed) note = traced === n.id ? "put it back" : "bypassed";
     else if (
       riding?.done !== undefined &&
       riding.answers < riding.route.indexOf(n.id) &&
@@ -149,10 +165,15 @@ function readout(): void {
     else if (spent !== undefined) note = time(spent);
     else if (riding && isStart(n.id))
       note =
-        riding.answered !== undefined && n.id === riding.route[0]
-          ? `answered in ${time(riding.answered)}`
-          : "";
+        n.id !== riding.route[0]
+          ? ""
+          : riding.failed !== undefined
+            ? `failed after ${time(riding.failed)}`
+            : riding.answered !== undefined
+              ? `answered in ${time(riding.answered)}`
+              : "";
     else if (traced === n.id && isStart(n.id)) note = "follow a request";
+    else if (traced === n.id && n.kind === "queue") note = "bypass it";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
@@ -170,7 +191,11 @@ function readout(): void {
         ? `Follow a request from ${n.label}`
         : s.down > 0
           ? `${n.label} is down. Bring it back`
-          : `Take ${n.label} down`,
+          : n.kind === "queue"
+            ? s.bypassed
+              ? `Put ${n.label} back`
+              : `Bypass ${n.label}`
+            : `Take ${n.label} down`,
     );
     put(button.lastElementChild!, "textContent", note);
   });
@@ -430,6 +455,8 @@ document.addEventListener("click", (e) => {
   const { load, drop: id } = world.def.scenario;
   setLoad(load);
   controls.autoscale = autoscaleInput.checked = true;
+  // The drill is about the system as it was built.
+  for (const [queue, state] of Object.entries(world.nodes)) if (state.bypassed) bypass(queue);
   if (id && world.nodes[id]!.down <= 0) drop(id);
 });
 addEventListener(

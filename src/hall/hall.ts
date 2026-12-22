@@ -11,7 +11,15 @@ import type { Cut, Order } from "./forms/worker";
 import { Orbit } from "./orbit";
 import { Pace } from "./pace";
 import { Post } from "./post";
-import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
+import {
+  Governor,
+  pickTier,
+  qualityFor,
+  recallRung,
+  rememberRung,
+  samplesFor,
+  type Quality,
+} from "./quality";
 import { Lamps } from "./lamps";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
@@ -48,6 +56,8 @@ const GOLD = new THREE.Vector3(1, 0.62, 0.22);
 const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
 /** Metres a second. A camera this slow moves the picture by less than a pixel in a second. */
 const STEADY = 0.01;
+/** Seconds a queue needs to become a cable, and back. */
+const UNROLL = 1.1;
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** In units of ten jobs. */
@@ -286,7 +296,7 @@ export class Hall {
 
   /** Sends one request from this node, and follows it with the camera. */
   ride(from: string): void {
-    this.riding = new Ride(this.world.def, from);
+    this.riding = new Ride(this.world, from);
   }
 
   leave(): void {
@@ -473,7 +483,7 @@ export class Hall {
     const { world, uniforms, focus, riding } = this;
     const { traced, near } = this;
     const lit = (id: string) => {
-      if (riding?.closing) return riding.route.includes(id) ? TRACED : STRANGER;
+      if (riding?.closing) return riding.shines(id) ? TRACED : STRANGER;
       if (riding) return id === riding.here ? TRACED : riding.passed(id) ? 1 : STRANGER;
       if (id === traced) return TRACED;
       if (traced) return near.has(id) ? 1 : STRANGER;
@@ -491,7 +501,15 @@ export class Hall {
         n.kind === "queue"
           ? 1 - Math.exp(-s.queued / QUEUE_FILL)
           : Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
-      const overload = isOverloaded(s) ? Math.min(1, 0.4 + s.wait) : 0;
+      const overload = s.bypassed
+        ? // Trouble behind a bare cable comes straight back along it.
+          Number(this.strained(n.id))
+        : isOverloaded(s)
+          ? Math.min(1, 0.4 + s.wait)
+          : 0;
+      const cable = uniforms.uCable.value;
+      const way = this.options.reducedMotion ? 1 : dt / UNROLL;
+      cable[i]! += THREE.MathUtils.clamp(Number(s.bypassed) - cable[i]!, -way, way);
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
       const rise = uniforms.uRise.value;
@@ -527,6 +545,15 @@ export class Hall {
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
+  }
+
+  /** Whether a service that reads from this queue is down or behind. */
+  private strained(queue: string): boolean {
+    const { def, nodes } = this.world;
+    return def.links.some(({ from, to }) => {
+      const reader = nodes[to]!;
+      return from === queue && (reader.down > 0 || isOverloaded(reader));
+    });
   }
 
   /** Phones keep the whole system in frame, so only wide screens lean in. */
@@ -606,7 +633,7 @@ export class Hall {
     const w = Math.max(2, Math.floor(this.width * ratio));
     const h = Math.max(2, Math.floor(this.height * ratio));
     this.renderer.setSize(w, h, false);
-    this.post.resize(w, h);
+    this.post.resize(w, h, samplesFor(this.quality, ratio));
     this.floor.resize(w, h, this.quality.reflectionScale);
     this.uniforms.uPx.value = h;
     this.uniforms.uBeamSteps.value = this.quality.beamSteps;

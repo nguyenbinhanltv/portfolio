@@ -73,6 +73,14 @@ export function qualityFor(tier: Tier, rung = 0): Quality {
   return q;
 }
 
+/**
+ * Samples per pixel. From this many pixels to a point on, steps along an edge are too small to see,
+ * and two samples look like four. They are also half the memory to fill and to read in every frame.
+ */
+const FINE = 1.4;
+export const samplesFor = ({ msaa }: Quality, ratio: number): number =>
+  ratio >= FINE ? Math.min(msaa, 2) : msaa;
+
 const FLOOR_FPS = 45;
 const WINDOW_MS = 2000;
 /** Gaps this long come from a hidden tab, not a slow GPU. */

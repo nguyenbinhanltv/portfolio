@@ -1,5 +1,5 @@
 import type { SystemDef } from "../content/types";
-import { HOP_SECONDS, type World } from "../sim/engine";
+import { HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
 import type { Layout } from "./shapes";
 import type { Pose } from "./shots";
 
@@ -59,6 +59,8 @@ export class Ride {
   /** Seconds until the visitor had the answer, and until all the work was done. */
   answered: number | undefined;
   done: number | undefined;
+  /** Seconds until the caller gave up, if the service behind it was down and no queue in between. */
+  failed: number | undefined;
   /** The request has reached its end. The camera steps back and the whole way lights up. */
   closing = false;
   over = false;
@@ -72,11 +74,12 @@ export class Ride {
   private stay = 0;
   private held = 0;
 
-  constructor(def: SystemDef, from: string) {
-    this.route = routeFrom(def, from);
+  constructor(world: World, from: string) {
+    const { links } = world.def;
+    this.route = routeFrom(world.def, from);
     const { route } = this;
     const later = route.findIndex((id, i) =>
-      def.links.some((l) => l.async && l.from === id && l.to === route[i + 1]),
+      links.some((l, k) => world.later[k] && l.from === id && l.to === route[i + 1]),
     );
     this.answers = later < 0 ? route.length - 1 : later;
   }
@@ -95,10 +98,15 @@ export class Ride {
     return this.way > 0 ? [this.route[this.leg]!, this.route[this.leg + 1]!] : undefined;
   }
 
-  /** Whether the route goes over this connection. */
+  /** Whether the route goes over this connection. A failed request only counts what it crossed. */
   takes(from: string, to: string): boolean {
     const i = this.route.indexOf(from);
-    return i >= 0 && this.route[i + 1] === to;
+    return i >= 0 && this.route[i + 1] === to && (this.failed === undefined || i < this.leg);
+  }
+
+  /** Whether this service lights up at the end. */
+  shines(id: string): boolean {
+    return this.failed === undefined ? this.route.includes(id) : this.passed(id);
   }
 
   /** Whether the answer is on its way back. */
@@ -133,11 +141,25 @@ export class Ride {
     }
     this.stay += dt;
     const id = this.route[this.leg]!;
-    const next = this.route[this.leg + 1];
-    const { wait, down } = world.nodes[id]!;
+    let next = this.route[this.leg + 1];
+    const { wait, down, bypassed } = world.nodes[id]!;
+    if (bypassed) {
+      // Nobody is there to keep it. It goes straight on.
+      this.way = 1e-6;
+      return;
+    }
+    // Without a queue in between, the caller itself waits for the service behind it.
+    const direct = next !== undefined && world.nodes[next]!.bypassed;
+    if (direct) next = this.route[this.leg + 2];
     // Work waits where it is while the next service is down. That is what the queues are for.
     const blocked = down > 0 || (next !== undefined && world.nodes[next]!.down > 0);
     if (blocked) this.held += dt;
+    if (direct && this.held > TIMEOUT) {
+      this.spent.set(id, HOP_SECONDS + wait + TIMEOUT);
+      this.failed = this.total(this.leg);
+      this.closing = true;
+      return;
+    }
     if (this.stay > PATIENCE) this.over = true;
     if (blocked || this.stay < DWELL + Math.min(wait, LONGEST)) return;
     // The visitor's own device is not part of the response time.

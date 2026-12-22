@@ -6,6 +6,8 @@ import {
   OUTAGE_SECONDS,
   shutDown,
   step,
+  TIMEOUT,
+  toggleBypass,
   toggleOutage,
   wake,
   type World,
@@ -170,5 +172,60 @@ describe("scenarios keep their promises", () => {
     run(w, 2, 20);
     expect(w.success).toBeGreaterThan(0.99);
     expect(def.nodes.every((n) => w.nodes[n.id]!.down === 0)).toBe(true);
+  });
+});
+
+describe("a queue that is left out", () => {
+  const outage = (bypassed: boolean) => {
+    const w = createWorld(findSystem("warranty"));
+    if (bypassed) toggleBypass(w, "bull");
+    run(w, 2, 4);
+    const before = w.latency;
+    toggleOutage(w, "work");
+    return { w, before, ...run(w, 2, OUTAGE_SECONDS - 1) };
+  };
+
+  it("makes an outage of the workers an outage for the visitor", () => {
+    const [kept, lost] = [outage(false), outage(true)];
+    expect(kept.worst).toBe(1);
+    expect(kept.slowest).toBeLessThan(0.1);
+    // Two claims in five start a job, and all of those fail.
+    expect(lost.worst).toBeCloseTo(0.6, 1);
+    expect(lost.slowest).toBeGreaterThan(TIMEOUT);
+  });
+
+  it("costs response time on a good day as well", () => {
+    expect(outage(true).before).toBeGreaterThan(outage(false).before + 0.03);
+  });
+
+  it("recovers once the workers are back", () => {
+    const { w } = outage(true);
+    run(w, 2, 8);
+    expect(w.success).toBeGreaterThan(0.99);
+  });
+
+  it("is forgotten when the queue is put back", () => {
+    const w = createWorld(findSystem("pinbus"));
+    const { sync, later } = w;
+    toggleBypass(w, "mqtt");
+    expect(w.later).not.toEqual(later);
+    toggleBypass(w, "mqtt");
+    expect([w.sync, w.later]).toEqual([sync, later]);
+  });
+
+  it("counts the time of a failed call once", () => {
+    const w = createWorld(findSystem("pinbus"));
+    toggleBypass(w, "mqtt");
+    run(w, 2, 2);
+    toggleOutage(w, "core");
+    expect(run(w, 2, OUTAGE_SECONDS - 1).slowest).toBeLessThan(TIMEOUT + 0.2);
+  });
+
+  it("only makes the visitor wait up to the next queue", () => {
+    const w = createWorld(findSystem("pinbus"));
+    toggleBypass(w, "mqtt");
+    const waits = w.def.nodes.filter((_, i) => w.sync[i]).map((n) => n.id);
+    expect(waits).toContain("core");
+    expect(waits).not.toContain("ej");
   });
 });
