@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { systems } from "../content/systems";
+import { FAILOVER_SECONDS, OUTAGE_SECONDS } from "../sim/engine";
+import { HEIGHT, nodeScale, placeNode, type Layout } from "./shapes";
+import { berthOf, standing } from "./standby";
+
+describe("where a standby stands", () => {
+  const stores = systems.flatMap((def) =>
+    def.nodes.filter((n) => n.kind === "store").map((n) => ({ def, n })),
+  );
+  it.each<Layout>(["wide", "tall", "side"])("is beside no other shape on %s screens", (l) => {
+    const size = nodeScale(l) * HEIGHT.store;
+    for (const { def, n } of stores) {
+      const { x, y } = berthOf(def, n.id, l);
+      expect(Math.abs(x)).toBeGreaterThan(size / 2);
+      const at = placeNode(n, l);
+      for (const o of def.nodes.filter((other) => other !== n)) {
+        const place = placeNode(o, l);
+        const apart = Math.max(Math.abs(place.x - at.x - x), Math.abs(place.y - at.y - y));
+        expect(apart, `${def.slug}: ${n.id} at ${o.id}`).toBeGreaterThan(size * 0.9);
+      }
+    }
+  });
+
+  it("follows from the state: over in the failover, back at the end of the repair", () => {
+    const at = (standby: number, down = 0) => standing({ standby, down });
+    expect(at(0)).toEqual({ beside: 0, lying: 0 });
+    // Right after the click nothing has moved, and what lies there goes on lying there.
+    expect(at(8, FAILOVER_SECONDS).beside).toBe(0);
+    expect(at(8, FAILOVER_SECONDS).lying).toBeCloseTo(1 - Math.exp(-3));
+    expect(at(4)).toEqual({ beside: 1, lying: expect.closeTo(1, 5) });
+    expect(at(0.01).beside).toBeLessThan(0.01);
+  });
+
+  it("falls on what is left of the first copy", () => {
+    expect(standing({ standby: -1, down: OUTAGE_SECONDS })).toEqual({ beside: 1, lying: 1 });
+    expect(standing({ standby: -1, down: 5 })).toEqual({ beside: 0, lying: 1 });
+  });
+});

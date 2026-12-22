@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { findSystem, systems } from "../content/systems";
 import {
   createWorld,
+  failOver,
+  hasStandby,
   isOverloaded,
   nextConnection,
   OUTAGE_SECONDS,
   RETRY,
   shutDown,
+  STEP,
   step,
   TIMEOUT,
   toggleBypass,
@@ -428,5 +431,61 @@ describe("a rate limit", () => {
     step(w, { load: 10, autoscale: false });
     expect(w.share).toBeUndefined();
     expect(w.refused.every((r) => r === 0)).toBe(true);
+  });
+});
+
+describe("the standby of a store", () => {
+  const settled = (slug: string, load: number) => {
+    const world = createWorld(findSystem(slug));
+    run(world, load, 20);
+    return world;
+  };
+  /** How long the system does worse than it should, in seconds, after PostgreSQL has failed. */
+  const troubleOf = (saved: boolean) => {
+    const world = settled("warranty", 6);
+    toggleOutage(world, "pg");
+    let seconds = 0;
+    for (let t = 0; t < 30; t += STEP) {
+      if (saved && Math.abs(t - 1) < STEP / 2) failOver(world, "pg");
+      step(world, { load: 6, autoscale: true });
+      if (world.success < 0.995 || world.latency > 0.5) seconds += STEP;
+    }
+    return { seconds, world };
+  };
+
+  it("ends the trouble long before the first copy is repaired", () => {
+    const [without, saved] = [troubleOf(false), troubleOf(true)];
+    expect(without.seconds).toBeGreaterThan(OUTAGE_SECONDS);
+    expect(saved.seconds).toBeLessThan(without.seconds * 0.6);
+    expect(saved.world.nodes.pg).toMatchObject({ down: 0, standby: 0 });
+  });
+
+  it("is there for stores only, and only while they are down", () => {
+    const world = settled("warranty", 2);
+    expect(hasStandby(world, "pg")).toBe(false);
+    for (const id of ["pg", "work"]) toggleOutage(world, id);
+    expect(hasStandby(world, "pg")).toBe(true);
+    expect(hasStandby(world, "work")).toBe(false);
+    failOver(world, "work");
+    expect(world.nodes.work!.down).toBe(OUTAGE_SECONDS);
+  });
+
+  it("is the only one: when it falls as well, both are down until one is repaired", () => {
+    const world = settled("warranty", 2);
+    toggleOutage(world, "pg");
+    failOver(world, "pg");
+    run(world, 2, 2);
+    expect(world.nodes.pg!.down).toBe(0);
+    toggleOutage(world, "pg");
+    expect(hasStandby(world, "pg")).toBe(false);
+    run(world, 2, OUTAGE_SECONDS + 1);
+    toggleOutage(world, "pg");
+    expect(hasStandby(world, "pg")).toBe(true);
+  });
+
+  it("does not wake a page that was shut down", () => {
+    const world = settled("warranty", 2);
+    shutDown(world);
+    expect(hasStandby(world, "pg")).toBe(false);
   });
 });

@@ -15,6 +15,8 @@ export interface Scene {
   breaker: string[];
   /** Names of the services that were taken down. */
   down: string[];
+  /** Names of the stores that were taken down, and whose standby took over. */
+  standby: string[];
 }
 
 /** What an address calls a service: the name on its label, as in `job-queue`. */
@@ -29,6 +31,7 @@ export const STANDARD: Scene = {
   bypass: [],
   breaker: [],
   down: [],
+  standby: [],
 };
 
 /** The same range and steps as the slider. */
@@ -41,7 +44,11 @@ const listOf = (text: string | null) => text?.split(",").filter(Boolean) ?? [];
 /** Returns nothing for an address that only names a section, or nothing at all. */
 export function readScene(hash: string): Scene | undefined {
   const said = new URLSearchParams(hash.replace(/^#/, ""));
-  if (!["load", "autoscale", "limit", "bypass", "breaker", "down"].some((key) => said.has(key)))
+  if (
+    !["load", "autoscale", "limit", "bypass", "breaker", "down", "standby"].some((key) =>
+      said.has(key),
+    )
+  )
     return undefined;
   const [first] = said;
   return {
@@ -52,12 +59,13 @@ export function readScene(hash: string): Scene | undefined {
     bypass: listOf(said.get("bypass")),
     breaker: listOf(said.get("breaker")),
     down: listOf(said.get("down")),
+    standby: listOf(said.get("standby")),
   };
 }
 
 /** The reverse. Empty when everything is as it was. */
 export function writeScene(scene: Scene): string {
-  const { section, load, autoscale, limit, bypass, breaker, down } = scene;
+  const { section, load, autoscale, limit, bypass, breaker, down, standby } = scene;
   const parts = [
     load !== STANDARD.load && `load=${load}`,
     !autoscale && "autoscale=off",
@@ -65,6 +73,7 @@ export function writeScene(scene: Scene): string {
     bypass.length > 0 && `bypass=${bypass.join(",")}`,
     breaker.length > 0 && `breaker=${breaker.join(",")}`,
     down.length > 0 && `down=${down.join(",")}`,
+    standby.length > 0 && `standby=${standby.join(",")}`,
   ].filter(Boolean);
   return parts.length ? `#${[section, ...parts].filter(Boolean).join("&")}` : "";
 }
