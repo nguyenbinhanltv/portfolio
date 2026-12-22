@@ -6,11 +6,12 @@ import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
 import { Crowd } from "./crowd";
 import { Floor } from "./floor";
+import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import type { Cut, Order } from "./forms/worker";
 import { Orbit } from "./orbit";
-import { Pace } from "./pace";
+import { Attention, Pace } from "./pace";
 import { Post } from "./post";
 import {
   Governor,
@@ -131,6 +132,7 @@ export class Hall {
   private readonly storm: Storm;
   private readonly knot: Knot;
   private readonly crowd: Crowd;
+  private readonly gates: Gates;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -190,6 +192,7 @@ export class Hall {
   private last = 0;
   private frames = 0;
   private readonly pace = new Pace();
+  private readonly attention = new Attention();
   private sky = skyAt(0);
   /** Metres a second of the camera. */
   private travel = 0;
@@ -240,6 +243,7 @@ export class Hall {
     this.storm = new Storm(this.uniforms);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
+    this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -255,6 +259,8 @@ export class Hall {
       this.storm.mesh,
       this.knot.mesh,
       this.crowd.mesh,
+      this.gates.iris,
+      this.gates.sparks,
       this.spark.mesh,
       this.answer.mesh,
     );
@@ -265,6 +271,8 @@ export class Hall {
     this.architecture.show(this.world.def, this.layout, false);
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener("pointermove", (e) => this.point(e), { passive: true });
+    for (const sign of ["pointermove", "pointerdown", "keydown", "scroll", "focus"])
+      addEventListener(sign, () => this.attention.notice(performance.now()), { passive: true });
     addEventListener("pointerup", (e) => e.pointerType === "touch" && this.rest());
     addEventListener("pointercancel", () => this.rest());
     document.documentElement.addEventListener("pointerleave", () => this.rest());
@@ -289,8 +297,9 @@ export class Hall {
    */
   private async build(): Promise<void> {
     const { renderer, scene, camera, post, floor } = this;
-    const { storm, knot, crowd, spark, answer } = this;
+    const { storm, knot, crowd, spark, answer, gates } = this;
     const rare = [storm, knot, crowd, spark, answer].map((part) => part.mesh);
+    rare.push(gates.iris, gates.sparks);
     renderer.setRenderTarget(post.main);
     for (const mesh of rare) mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
@@ -325,6 +334,7 @@ export class Hall {
     this.trace(undefined);
     this.leave();
     this.knot.clear();
+    if (morph) this.gates.clear();
     this.overruns.clear();
     this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
@@ -451,10 +461,13 @@ export class Hall {
     this.wanted = true;
     if (this.request || this.lost || !this.ready) return;
     this.last = performance.now();
+    this.attention.notice(this.last);
     const loop = (now: number) => {
       this.request = requestAnimationFrame(loop);
-      if (!this.pace.due(now, this.moving)) return;
-      this.governor.frame(now - this.last);
+      const watched = this.attention.on(now, document.hasFocus());
+      if (!this.pace.due(now, this.moving, watched)) return;
+      // Slow on purpose is no reason to draw less.
+      if (watched) this.governor.frame(now - this.last);
       this.frame((now - this.last) / 1000);
       this.last = now;
     };
@@ -476,6 +489,9 @@ export class Hall {
     this.readWorld(dt);
     this.knot.step(dt, this.world);
     this.gather(dt);
+    this.gates.step(dt, this.world, this.layout, (x, z) =>
+      this.floor.water.drop(x, z, uniforms.uT.value, 0.4),
+    );
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;

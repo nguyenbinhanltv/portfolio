@@ -35,8 +35,17 @@ export interface World {
   /** For each node: does the visitor wait for it? For each link: is it left for later? */
   sync: boolean[];
   later: boolean[];
+  /** The links with a gate for a rate limit: from the visitors straight into a service. */
+  doors: boolean[];
+  /** Work each node gets for one unit of load: what came through a gate, and what did not. */
+  gated: number[];
+  free: number[];
   /** Work per second along each link, in the order of def.links. */
   flow: number[];
+  /** The share of requests that a rate limit lets in. Nothing without one. */
+  share: number | undefined;
+  /** Work per second that the gate of each link turns away. */
+  refused: number[];
   /** Smoothed share of work that was not dropped, 0 to 1. */
   success: number;
   /** Smoothed response time of the synchronous path, in seconds. */
@@ -48,6 +57,8 @@ export interface World {
 export interface Controls {
   load: number;
   autoscale: boolean;
+  /** Turns away what the system cannot take right now. */
+  limit?: boolean;
 }
 
 export const STEP = 1 / 60;
@@ -78,6 +89,8 @@ export const OVERRUN_SECONDS = 4;
 const MOST_OVERRUNS = 2;
 /** What a service that is not busy adds to the response time. */
 export const HOP_SECONDS = 0.018;
+/** A rate limit lets in as much as keeps every service that visitors wait for this busy. */
+const LET_IN = 0.9;
 const SCALE_UP_AFTER = 1.2;
 const SCALE_DOWN_AFTER = 5;
 
@@ -98,8 +111,12 @@ function planOf(def: SystemDef): Out {
   return plan;
 }
 
+const isVisitor = (n: SystemNode | undefined) => n?.kind === "client" || n?.kind === "device";
+
+type Coupling = Pick<World, "sync" | "later" | "doors" | "gated" | "free">;
+
 /** Works out who waits for whom. Without its queue, everything up to the next queue is waited for. */
-function couple(def: SystemDef, without: ReadonlySet<string>): Pick<World, "sync" | "later"> {
+function couple(def: SystemDef, without: ReadonlySet<string>): Coupling {
   const queues = new Set(def.nodes.filter((n) => n.kind === "queue").map((n) => n.id));
   const direct = new Set<string>();
   const later = def.links.map(({ from, to, async }) => {
@@ -108,10 +125,36 @@ function couple(def: SystemDef, without: ReadonlySet<string>): Pick<World, "sync
     return !!async && !waits;
   });
   const reached = new Set(def.links.filter((_, i) => !later[i]).map((l) => l.to));
-  const sync = def.nodes.map(
-    (n) => reached.has(n.id) && !without.has(n.id) && n.kind !== "client" && n.kind !== "device",
+  const sync = def.nodes.map((n) => reached.has(n.id) && !without.has(n.id) && !isVisitor(n));
+
+  const find = (id: string) => def.nodes.findIndex((n) => n.id === id);
+  const doors = def.links.map(
+    ({ from, to }, i) => !later[i] && !queues.has(to) && isVisitor(def.nodes[find(from)]),
   );
-  return { sync, later };
+  const gated = def.nodes.map(() => 0);
+  const free = def.nodes.map((n) => def.entry[n.id] ?? 0);
+  def.nodes.forEach((n, i) =>
+    def.links.forEach(({ from, to, share }, k) => {
+      if (from !== n.id) return;
+      const j = find(to);
+      gated[j]! += (gated[i]! + (doors[k] ? free[i]! : 0)) * share;
+      if (!doors[k]) free[j]! += free[i]! * share;
+    }),
+  );
+  return { sync, later, doors, gated, free };
+}
+
+/** The share of requests that a rate limit lets in at this load. */
+function admitted(world: World, load: number): number {
+  const { def, nodes, sync, gated, free } = world;
+  let share = 1;
+  if (load <= 0) return share;
+  def.nodes.forEach((n, i) => {
+    if (!sync[i] || !gated[i]) return;
+    const room = (LET_IN * nodes[n.id]!.instances * n.capacity) / load - free[i]!;
+    share = Math.min(share, Math.max(0, room / gated[i]!));
+  });
+  return share;
 }
 
 const freshNode = (n: SystemNode): NodeState => ({
@@ -136,6 +179,8 @@ export function createWorld(def: SystemDef): World {
     nodes: Object.fromEntries(def.nodes.map((n) => [n.id, freshNode(n)])),
     ...couple(def, new Set()),
     flow: def.links.map(() => 0),
+    share: undefined,
+    refused: def.links.map(() => 0),
     success: 1,
     latency: 0,
     waiting: 0,
@@ -237,9 +282,11 @@ export function wake(world: World): void {
 
 export const isOverloaded = (s: NodeState) => s.down <= 0 && s.wait > OVERLOAD_WAIT;
 
-export function step(world: World, { load, autoscale }: Controls, dt = STEP): void {
-  const { def, nodes } = world;
+export function step(world: World, { load, autoscale, limit }: Controls, dt = STEP): void {
+  const { def, nodes, doors, sync, gated, free } = world;
   const plan = planOf(def);
+  world.share = limit ? admitted(world, load) : undefined;
+  const share = world.share ?? 1;
   const arriving: Record<string, number> = {};
   for (const n of def.nodes) arriving[n.id] = (def.entry[n.id] ?? 0) * load;
 
@@ -294,7 +341,9 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
     else s.wait = s.queued ? 3 : 0;
 
     const utilisation = capacity ? rate / capacity : 1.5;
-    s.hotFor = s.wait > OVERLOAD_WAIT && s.down === 0 ? s.hotFor + dt : 0;
+    // Behind a gate nothing ever gets hot. What counts is what would have come, or it never scales.
+    const short = share < 1 && sync[i] && load * (gated[i]! + free[i]!) > LET_IN * most;
+    s.hotFor = (short || s.wait > OVERLOAD_WAIT) && s.down === 0 ? s.hotFor + dt : 0;
     s.coldFor = utilisation < 0.35 && s.queued === 0 ? s.coldFor + dt : 0;
     if (autoscale && s.hotFor > SCALE_UP_AFTER && s.instances < n.max) {
       s.instances++;
@@ -305,8 +354,13 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
       s.coldFor = 0;
     }
 
+    // Each request counts once, no matter how many services it would have asked.
+    if (share < 1 && out.some((o) => doors[o.index])) dropped += s.throughput * (1 - share) * dt;
+
     for (const { link, index, reader } of out) {
-      const flow = s.throughput * link.share;
+      const asked = s.throughput * link.share;
+      const flow = doors[index] ? asked * share : asked;
+      world.refused[index] = asked - flow;
       // An open breaker turns the call away before it leaves the caller.
       const { open, again } = nodes[link.to]!;
       const refused = open > 0;
@@ -320,8 +374,7 @@ export function step(world: World, { load, autoscale }: Controls, dt = STEP): vo
 
     if (gone) failing = true;
     if (lost) latency += TIMEOUT;
-    else if (world.sync[i] && !(failing && s.down > 0))
-      latency += HOP_SECONDS + Math.min(s.wait, 3);
+    else if (sync[i] && !(failing && s.down > 0)) latency += HOP_SECONDS + Math.min(s.wait, 3);
     waiting += s.queued;
     if (s.down <= 0 && !s.bypassed) instances += s.instances;
   });
