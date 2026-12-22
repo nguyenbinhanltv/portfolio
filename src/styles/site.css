@@ -679,4 +679,9 @@ main::after {
   html {
     scroll-behavior: auto;
   }
+  /* The camera cuts from shot to shot. The page darkens the picture around each cut. */
+  #hall,
+  #labels {
+    opacity: var(--dip, 1);
+  }
 }

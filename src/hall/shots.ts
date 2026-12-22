@@ -40,6 +40,15 @@ export interface Frame {
 
 export const OPENING = "opening";
 
+/**
+ * How bright the picture is on the way between two shots, for visitors who asked for less motion.
+ * It is dark at the halfway point, where the camera cuts, and full within a fifth of the way.
+ */
+export function dip(blend: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(blend - 0.5) - 0.03) / 0.17));
+  return t * t * (3 - 2 * t);
+}
+
 /*
  * The wall was baked for a camera at the front, 12.9 m out. It has fins up to 117 degrees from the
  * back, so turns stay within 35 degrees and never show where the shell ends.

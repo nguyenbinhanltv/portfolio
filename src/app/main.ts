@@ -3,7 +3,7 @@ import { findSystem } from "../content/systems";
 import type { SystemDef } from "../content/types";
 import type { Hall } from "../hall/hall";
 import { neighbours } from "../hall/pick";
-import { OPENING, type View } from "../hall/shots";
+import { dip, OPENING, type View } from "../hall/shots";
 import {
   advance,
   createWorld,
@@ -19,6 +19,7 @@ const READOUT_SECONDS = 0.12;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const stage = byId("stage");
 const canvas = byId<HTMLCanvasElement>("hall");
 const labels = byId("labels");
 const dock = byId("dock");
@@ -138,6 +139,9 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stopOf = (section: HTMLElement) =>
   "opening" in section.dataset ? OPENING : (section.dataset.system ?? section.dataset.view);
 
+/** What the hall shows for a section: the shot, and the shapes it lights. */
+const pictureOf = (section: HTMLElement) => `${stopOf(section)} ${section.dataset.focus ?? ""}`;
+
 /** Where the reader stands between two systems. */
 function viewNow(): View {
   const stops = sections.filter(stopOf);
@@ -149,6 +153,11 @@ function viewNow(): View {
   const next = Math.min(stops.length - 1, last + 1);
   const way = tops[next]! - tops[last]!;
   const blend = way > 0 ? Math.min(1, Math.max(0, -tops[last]! / way)) : 0;
+  if (reducedMotion) {
+    // The cut hides in the dark. Two sections that share a picture need none.
+    const same = pictureOf(stops[last]!) === pictureOf(stops[next]!);
+    stage.style.setProperty("--dip", String(same ? 1 : dip(blend)));
+  }
   return {
     from: stopOf(stops[last]!)!,
     to: stopOf(stops[next]!)!,
