@@ -65,6 +65,16 @@ describe("shots", () => {
     }
   });
 
+  it("lands on the contact shot without a jump, wherever the visitor comes from", () => {
+    const last = systems.at(-1)!.slug;
+    for (const frame of [desktop, phone]) {
+      const arriving = { from: last, to: "contact", blend: 1, textBeside: true };
+      const there = poseFor(at("contact"), frame);
+      for (const [key, value] of Object.entries(poseFor(arriving, frame)))
+        expect(value, key).toBeCloseTo(there[key as keyof typeof there], 6);
+    }
+  });
+
   it("travels from one shot to the next", () => {
     const [a, b] = systems.map((s) => s.slug) as [string, string];
     for (const frame of [desktop, phone]) {

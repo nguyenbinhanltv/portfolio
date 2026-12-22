@@ -113,7 +113,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
       return pose;
     }
     // Step back until the system fits between the menu and the words.
-    const words = textBeside ? frame.height * 0.4 : (WORDS[name] ?? WORDS.project!);
+    const words = WORDS[name] ?? (textBeside ? frame.height * 0.4 : WORDS.project!);
     const room = frame.height - (frame.hidden ?? 0) - words - MENU;
     const scale = Math.min(room / SYSTEM_TALL, (frame.width - 24) / SYSTEM_WIDE);
     pose.fov = 44;
@@ -142,7 +142,8 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   }
   // Squarer windows cut the sides off, so step back.
   pose.back += Math.max(0, 1.6 - frame.width / frame.height) * 5;
-  if (textBeside) {
+  // The last sections make their own room for words.
+  if (textBeside && pose.shift === 0) {
     pose.fov += 4;
     pose.shift = frame.width > 1000 ? 0.15 : 0.13;
     pose.lift = 0.03;

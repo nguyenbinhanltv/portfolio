@@ -132,7 +132,7 @@ function viewNow(): View {
     to: stopOf(stops[next]!)!,
     // Without motion the camera cuts from shot to shot.
     blend: reducedMotion ? Math.round(blend) : blend,
-    textBeside: stops[last]!.matches(".work, .step"),
+    textBeside: stops[last]!.matches(".work, .step, .next"),
   };
 }
 

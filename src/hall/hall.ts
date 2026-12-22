@@ -319,7 +319,9 @@ export class Hall {
       label.x = (p.x * 0.5 + 0.5) * this.width;
       label.y = (0.5 - p.y * 0.5) * this.height;
     });
-    this.options.onLabels(this.labels, this.uniforms.uForm.value > 0.85);
+    // Names wait until the dots have landed, on arrival and when one system turns into another.
+    const { uForm, uMix } = this.uniforms;
+    this.options.onLabels(this.labels, uForm.value > 0.85 && uMix.value > 0.85);
   }
 
   private resize(): void {
