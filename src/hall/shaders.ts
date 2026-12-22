@@ -2,17 +2,9 @@
 export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
 
-export const PLAIN_VERTEX = /* glsl */ `
-varying vec3 vP, vN;
-void main() {
-  vP = position;
-  vN = normal;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
-}`;
-
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uSlit, uHolo;
-uniform vec3 uGlow;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps;
+uniform vec3 uGlow, uCool, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 
 float h1(vec2 p) {
@@ -30,30 +22,19 @@ float fbm(vec2 p) {
 }
 
 const vec3 CENTRE = vec3(0., 2., 0.);
-const vec3 SLIT = vec3(0., 4.2, -33.);
+const vec3 OCULUS = vec3(0., 12.9, -1.5);
+const float OCULUS_R = 5.6;
+const vec3 MOONWARD = vec3(9.3, 8.2, 8.6);
 
-// The tall door at the far end, treated as a vertical line light.
-vec3 doorLight(vec3 p, vec3 n) {
-  vec3 d = vec3(0., clamp(p.y, .2, 8.4), -33.) - p;
-  float l = length(d);
-  d /= l;
-  return vec3(.72, .86, 1.) * uSlit * max(dot(n, d) * .85 + .15, 0.) * 26. / (6. + l * l * .16);
-}
-// What the particles throw back onto the room.
-vec3 modelLight(vec3 p, vec3 n) {
-  vec3 d = vec3(clamp(p.x, -3.5, 3.5), 2.8, 0.) - p;
-  float l = length(d);
-  d /= l;
-  return uGlow * uHolo * max(dot(n, d) * .7 + .3, 0.) * 2.2 / (2. + l * l);
-}
-// Fog glows toward the door and pools near the floor.
+// Baked light comes as cube roots of moonlight, lamps and the glow of the system, in that order.
+vec3 amounts(vec3 stored) { return stored * stored * stored * uLightScale; }
+vec3 lightFrom(vec3 a) { return uCool * a.x + uWarm * a.y + uGlow * uHolo * a.z; }`;
+
+/** The same, plus what every surface needs: distance haze and the wave that builds the room. */
+export const HALL_FRAGMENT = /* glsl */ `
+${HALL}
 vec3 fog(vec3 c, vec3 p, vec3 eye) {
-  vec3 r = p - eye;
-  float l = length(r);
-  float toward = pow(max(dot(r / l, normalize(SLIT - eye)), 0.), 22.);
-  float low = exp(-max(p.y, 0.) * .8) * (.5 + fbm(p.xz * .22 + vec2(uT * .03, uT * .05)));
-  float a = 1. - exp(-l * (.0125 + .02 * low));
-  return mix(c, vec3(.006, .012, .016) + vec3(.060, .112, .135) * toward * uSlit, a);
+  return mix(uCool * .012, c, exp(-length(p - eye) * .013));
 }
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
@@ -62,9 +43,99 @@ float band(float d) {
   return a * 1.2 + b * .35;
 }`;
 
+/** Light hanging in the air: the moon beam and the glow around the system. Drawn once, small. */
+export const AIR_LIGHT = /* glsl */ `
+${HALL}
+// Moonlight at a point in the air, with the shadows of the bars across the oculus.
+float moonAt(vec3 p) {
+  vec2 q = p.xz - OCULUS.xz + MOONWARD.xz / MOONWARD.y * (OCULUS.y - p.y);
+  float edge = smoothstep(OCULUS_R, OCULUS_R - .5, length(q));
+  vec2 g = abs(vec2(mod(q.x, 2.2), mod(q.y + 1.5, 3.)) - vec2(1.1, 1.5));
+  return edge * smoothstep(.16, .42, g.x) * smoothstep(.16, .42, g.y);
+}
+float beam(vec3 eye, vec3 ray, float far) {
+  // In coordinates sheared along the moonlight, the beam is an upright cylinder.
+  vec2 k = MOONWARD.xz / MOONWARD.y;
+  vec2 o = eye.xz - OCULUS.xz + k * (OCULUS.y - eye.y), d = ray.xz - k * ray.y;
+  float a = dot(d, d), b = dot(o, d), c = dot(o, o) - OCULUS_R * OCULUS_R, h = b * b - a * c;
+  if (h <= 0.) return 0.;
+  h = sqrt(h);
+  float from = max((-b - h) / a, 0.), to = min((-b + h) / a, far);
+  if (to <= from) return 0.;
+  if (uBeamSteps < 1.) return (to - from) * .5;
+  float dt = (to - from) / uBeamSteps, sum = 0.;
+  float t = from + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + floor(uT * 24.)) * 43758.5);
+  for (float i = 0.; i < uBeamSteps; i++, t += dt) sum += moonAt(eye + ray * t);
+  return sum * dt;
+}
+vec3 airLight(vec3 eye, vec3 r, float l) {
+  vec3 c = uCool * beam(eye, r, l) * .018;
+  vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
+  float along = dot(m, r), away = max(length(m - r * along), .5);
+  c += uGlow * uHolo * (atan((l - along) / away) + atan(along / away)) / away * .017;
+  // Mist over the water, drifting.
+  vec3 p = eye + r * l;
+  float mist = exp(-max(p.y, 0.) * 1.1) * smoothstep(9., 3., length(p.xz)) * fbm(p.xz * .5 + vec2(uT * .05, uT * .03));
+  return c + (uCool * .012 + uGlow * uHolo * .010) * mist;
+}`;
+
+/** For meshes with a lightmap. */
+export const SURFACE_VERTEX = /* glsl */ `
+attribute vec2 aLight;
+varying vec3 vP, vN;
+varying vec2 vL;
+void main() {
+  vP = position;
+  vN = normal;
+  vL = aLight;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+}`;
+
+export const SURFACE = /* glsl */ `
+uniform sampler2D tCool, tWarm, tHolo, tTone, tRelief;
+varying vec3 vP, vN;
+varying vec2 vL;
+
+vec3 bakedAt(vec2 uv) { return amounts(vec3(texture2D(tCool, uv).r, texture2D(tWarm, uv).r, texture2D(tHolo, uv).r)); }
+
+// How much a small tilt of the surface catches a light, against the flat surface that was baked.
+float tilt(vec3 flat_, vec3 bumped, vec3 to) {
+  to = normalize(to);
+  return clamp((max(dot(bumped, to), 0.) + .22) / (max(dot(flat_, to), 0.) + .22), .3, 2.2);
+}
+// The lamps stand in a ring, one at the foot of every fin, so the nearest one is easy to find.
+vec3 lampNear(vec3 p) {
+  float a = atan(p.x, -p.z), s = .314159;
+  a = (floor(a / s) + .5) * s;
+  return vec3(12.1 * sin(a), .4, -12.1 * cos(a));
+}
+// Metres along the surface, for the tiling concrete.
+vec2 across(vec3 p, vec3 n, out vec3 u, out vec3 v) {
+  if (abs(n.y) > .7) { u = vec3(1., 0., 0.); v = vec3(0., 0., 1.); return p.xz; }
+  u = normalize(cross(vec3(0., 1., 0.), n));
+  v = cross(n, u);
+  return vec2(dot(p, u), p.y / max(v.y, .3));
+}
+vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
+  stored.x *= tilt(n, bumped, OCULUS - vP);
+  stored.y *= tilt(n, bumped, lampNear(vP) - vP);
+  stored.z *= tilt(n, bumped, vec3(clamp(vP.x, -3., 3.), 3., 0.) - vP);
+  return lightFrom(stored);
+}`;
+
 export const DOT_FRAGMENT = /* glsl */ `
 varying vec4 vC;
 void main() {
   float a = smoothstep(.5, .12, length(gl_PointCoord - .5));
   gl_FragColor = vec4(vC.rgb * vC.a * a, 1.);
+}`;
+
+/** Opaque and depth-tested, so near beads hide far ones and shapes read as solid. */
+export const BEAD_FRAGMENT = /* glsl */ `
+varying vec4 vC;
+void main() {
+  vec2 q = gl_PointCoord - .5;
+  float r = length(q);
+  if (r > .5) discard;
+  gl_FragColor = vec4(vC.rgb * (1.1 - r * .9 - q.y * .35), smoothstep(.5, .38, r));
 }`;

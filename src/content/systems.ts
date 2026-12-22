@@ -42,7 +42,7 @@ const warranty: SystemDef = {
     node("portal", "client", "Dealer portal", [-1.4, 0, 0.1], 20),
     node("api", "service", "Claims API", [-0.5, -0.38, 0.5], 2.2, 2, 5),
     node("sock", "service", "Live chat", [-0.5, 0.62, -0.5], 3, 1, 2),
-    node("bull", "queue", "Job queue", [0.38, 0.3, 0.4], 20),
+    node("bull", "queue", "Job queue", [0.38, 0.38, 0.4], 20),
     node("work", "service", "Workers", [1.05, 0.72, -0.2], 1.2, 1, 4),
     node("pg", "store", "PostgreSQL", [0.72, -0.6, -0.5], 11),
     node("s3", "store", "File store", [1.5, -0.02, 0.4], 20),

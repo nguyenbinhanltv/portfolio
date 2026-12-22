@@ -1,0 +1,105 @@
+"""Bakes every light group. blender -b <out>/hall.blend -P art/bake.py -- <out> [size] [samples]
+
+Writes light-<group>.exr (denoised atlas) and <out>/baked.npz with light for thin and leafy things.
+"""
+import ast, os, sys, time
+import bpy
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lights, plants
+
+args = sys.argv[sys.argv.index("--") + 1:]
+OUT = os.path.abspath(args[0])
+SIZE, SAMPLES = int(args[1]) if len(args) > 1 else 2048, int(args[2]) if len(args) > 2 else 256
+scene = bpy.context.scene
+objects = {n: bpy.data.objects[n] for n in ("room", "rig", "floor", "racks", "metal")}
+
+lights.build()
+lights.use_gpu(SAMPLES)
+green, cards = plants.build(ast.literal_eval(scene["beds"]), os.path.join(OUT, "leaves.png"))
+for name, points in (("plants", cards.v), ("metal", [v.co.copy() for v in objects["metal"].data.vertices])):
+    objects["probe-" + name] = plants.probes("probe-" + name, points)
+
+atlas = bpy.data.images.new("atlas", SIZE, SIZE, float_buffer=True, alpha=False)
+atlas.colorspace_settings.name = "Non-Color"
+SURFACES = ["room", "rig", "floor", "racks"]
+# One white material on every baked surface keeps the bake to pure light.
+for name in SURFACES + ["probe-plants", "probe-metal"]:
+    ob = objects[name]
+    if not ob.data.materials:
+        ob.data.materials.append(bpy.data.materials["concrete"])
+    for m in ob.data.materials:
+        tree = m.node_tree
+        node = tree.nodes.get("atlas") or tree.nodes.new("ShaderNodeTexImage")
+        node.name, node.image = "atlas", atlas
+        tree.nodes.active = node
+
+bake = scene.render.bake
+bake.margin, bake.use_clear = 6, True
+LIGHT = {"DIRECT", "INDIRECT"}
+
+
+def select(names):
+    bpy.ops.object.select_all(action="DESELECT")
+    for n in names:
+        objects[n].hide_set(False)
+        objects[n].select_set(True)
+    bpy.context.view_layer.objects.active = objects[names[0]]
+
+
+def denoise(group):
+    """Draws the atlas on a flat sheet, so Cycles' own denoiser cleans it."""
+    s = bpy.data.scenes.new("sheet")
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    sheet = bpy.context.object
+    scene.collection.objects.unlink(sheet)
+    s.collection.objects.link(sheet)
+    m = bpy.data.materials.new("sheet")
+    m.use_nodes = True
+    n = m.node_tree.nodes
+    n.clear()
+    t, e, o = n.new("ShaderNodeTexImage"), n.new("ShaderNodeEmission"), n.new("ShaderNodeOutputMaterial")
+    t.image, t.interpolation = atlas, "Closest"
+    m.node_tree.links.new(t.outputs[0], e.inputs[0])
+    m.node_tree.links.new(e.outputs[0], o.inputs[0])
+    sheet.data.materials.clear()
+    sheet.data.materials.append(m)
+    cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+    cam.data.type, cam.data.ortho_scale, cam.location = "ORTHO", 1, (0, 0, 1)
+    s.collection.objects.link(cam)
+    s.camera = cam
+    s.render.engine = "CYCLES"
+    s.cycles.samples, s.cycles.use_denoising, s.cycles.pixel_filter_type = 1, True, "BOX"
+    s.cycles.denoiser = "OPENIMAGEDENOISE"
+    s.render.resolution_x = s.render.resolution_y = SIZE
+    s.view_settings.view_transform = "Raw"
+    s.render.image_settings.file_format = "OPEN_EXR"
+    s.render.filepath = os.path.join(OUT, f"light-{group}.exr")
+    bpy.ops.render.render(write_still=True, scene=s.name)
+    bpy.data.scenes.remove(s)
+
+
+result = {"plants_tone": np.array(cards.tone, np.float32), "plants_sway": np.array(cards.sway, np.float32)}
+for group in ("cool", "warm", "holo"):
+    t0 = time.time()
+    lights.only((group,))
+    scene.cycles.samples = SAMPLES
+    bake.target = "IMAGE_TEXTURES"
+    select(SURFACES)
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter=LIGHT)
+    denoise(group)
+    bake.target = "VERTEX_COLORS"
+    scene.cycles.samples = 64
+    for name in ("plants", "metal"):
+        select(["probe-" + name])
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter=LIGHT)
+        data = objects["probe-" + name].data.color_attributes["light"].data
+        px = np.empty(len(data) * 4, np.float32)
+        data.foreach_get("color", px)
+        result[f"{name}_{group}"] = px.reshape(-1, 24, 4)[..., 0].mean(1)
+    print("BAKED", group, round(time.time() - t0, 1), "s", {k: float(np.median(v)) for k, v in result.items() if k.endswith(group)}, flush=True)
+np.savez(os.path.join(OUT, "baked.npz"), **result)
+for name in ("probe-plants", "probe-metal"):
+    bpy.data.objects.remove(objects[name], do_unlink=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "baked.blend"))

@@ -4,3 +4,6 @@ dist/
 .env
 .env.*
 .DS_Store
+.claude/
+art/out/
+__pycache__/

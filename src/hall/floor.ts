@@ -1,27 +1,32 @@
 import * as THREE from "three";
-import { HALL, PLAIN_VERTEX } from "./shaders";
+import type { HallAssets } from "./assets";
+import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
 import { list, type Uniforms } from "./uniforms";
 
 const RIPPLES = 6;
 
 const fragment = /* glsl */ `
-${HALL}
-varying vec3 vP, vN;
+${HALL_FRAGMENT}
+${SURFACE}
 uniform sampler2D tReflection;
 uniform vec2 uRes;
 uniform vec4 uRipple[${RIPPLES}]; // x, z, start time, strength
 void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
-  vec3 v = normalize(cameraPosition - vP);
+  vec3 up = vec3(0., 1., 0.), v = normalize(cameraPosition - vP);
   vec2 p = vP.xz;
-  vec2 g = abs(fract(p / 2.4 + .5) - .5) * 2.4;
-  float joint = 1. - smoothstep(.0, .028, min(g.x, g.y));
-  float wet = smoothstep(.30, .62, fbm(p * .42 + 3.) + .12 * fbm(p * 3.));
-  float rough = mix(.62, .05, wet) + .12 * ns(p * 9.) * (1. - wet);
+  float r = length(p), water = step(r, 5.3);
 
-  vec2 n = (vec2(ns(p * 5.), ns(p * 5. + 7.)) - .5) * .010 * (1. - wet);
-  n += (vec2(ns(p * 2. + uT * .25), ns(p * 2. - uT * .2)) - .5) * .0035;
+  float tone = texture2D(tTone, p * .21).r - .5;
+  vec2 relief = texture2D(tRelief, p * .21).rg - .5;
+  // Puddles lie in the wide, low parts and leave the worn parts dry.
+  float puddle = fbm(p * .38 + 3.) + .16 * fbm(p * 2.6) + tone * .25;
+  float wet = max(smoothstep(.40, .56, puddle), water);
+  float rough = mix(.60, .06, wet);
+
+  vec2 n = relief * .030 * (1. - wet);
+  n += (vec2(ns(p * 2. + uT * .25), ns(p * 2. - uT * .2)) - .5) * mix(.0025, .006, water);
   for (int i = 0; i < ${RIPPLES}; i++) {
     float t = uT - uRipple[i].z;
     if (t > 0. && t < 4.) {
@@ -34,16 +39,17 @@ void main() {
   // Rough concrete reads a blurrier mip of the same picture.
   vec3 seen = textureLod(tReflection, gl_FragCoord.xy / uRes + n, rough * 7.).rgb;
   float fresnel = .04 + .96 * pow(1. - max(v.y, 0.), 5.);
-  float k = mix(.10, .95, wet) * (.30 + .70 * fresnel) * (1. - joint * .8);
-  vec3 up = vec3(0., 1., 0.);
-  vec3 c = vec3(.030, .033, .036) * (.6 + .8 * fbm(p * 2.2)) * (1. - wet * .6) * (doorLight(vP, up) + modelLight(vP, up));
-  c += seen * k + band(d) * vec3(.33, .48, .6);
+  float k = mix(.16, 1., wet) * (.22 + .78 * fresnel);
+  vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
+  vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
+  vec3 c = albedo * relit(bakedAt(vL), up, bumped) + seen * k;
+  c += band(d) * vec3(.18, .30, .60);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
 const MIRROR = new THREE.Matrix4().makeScale(1, -1, 1);
 
-/** A wet floor with almost no colour of its own. What you see is the reflection. */
+/** Worn concrete with puddles, and the water in the basin. Both mirror the hall. */
 export class Floor {
   readonly mesh: THREE.Mesh;
   private readonly target = new THREE.WebGLRenderTarget(4, 4, {
@@ -57,19 +63,24 @@ export class Floor {
   private next = 0;
   private scale = 1;
 
-  constructor(private readonly uniforms: Uniforms) {
+  constructor(
+    private readonly uniforms: Uniforms,
+    assets: HallAssets,
+  ) {
     this.mirror.matrixAutoUpdate = false;
     this.mirror.matrixWorldAutoUpdate = false;
     this.mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(27, 60).rotateX(-Math.PI / 2).translate(0, 0, -9),
+      assets.parts.floor,
       new THREE.ShaderMaterial({
         uniforms: {
           ...uniforms,
+          ...assets.textures,
           tReflection: { value: this.target.texture },
           uRes: { value: this.resolution },
           uRipple: { value: this.ripples },
         },
-        vertexShader: PLAIN_VERTEX,
+        side: THREE.DoubleSide,
+        vertexShader: SURFACE_VERTEX,
         fragmentShader: fragment,
       }),
     );

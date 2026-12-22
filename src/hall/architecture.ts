@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
 import type { Quality } from "./quality";
-import { DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES } from "./shaders";
+import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES } from "./shaders";
 import { placeNode, sampleSystem, seededRandom, type Random } from "./shapes";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
@@ -53,14 +53,20 @@ void main() {
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * uPx / -mv.z);
 
-  vec3 col = mix(vec3(.60, .82, 1.), vec3(1., .55, .16), s.z);
-  col = mix(col, vec3(1., .13, .05), smoothstep(.1, .7, s.y));
-  col = mix(col, vec3(1.), clamp(moved * 1.6 + mid * .5, 0., .75));
-  float twinkle = .55 + .45 * step(.93, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
-  vec3 n = normalize(l + 1e-3);
-  float lit = .16 + .30 * max(n.y, 0.) + .26 * max(-n.z, 0.) + .10 * max(n.x, 0.);
-  lit += .80 * pow(aSeed.w, 4.) * twinkle + moved * 1.2 + mid * .35 + s.x * .16;
-  vC = vec4(col, lit * mix(1., .45, down) * smoothstep(0., .25, uForm) * .62);
+  // Each dot is a small lit bead. The cubed offset points at the nearest face of a box.
+  vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
+  float key = max(n.y, 0.) * 1.05 + pow(max(dot(n, vec3(-.62, .40, .67)), 0.), 2.) * .60;
+  float lamps = max(dot(n, vec3(.62, -.62, .48)), 0.);
+  vec3 skin = mix(vec3(.62, .74, .95), vec3(1., .55, .16), s.z);
+  skin = mix(skin, vec3(1., .13, .05), smoothstep(.1, .7, s.y));
+  vec3 col = skin * (.045 + key * .85 + s.x * .10) + vec3(1., .62, .30) * lamps * .30 * (1. - s.y);
+
+  // A few beads shine. More of them while the node is busy, all of them while it is being moved.
+  float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
+  float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
+  col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .8);
+  col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
+  vC = vec4(col * smoothstep(0., .25, uForm) * mix(1., .55, down), 1.);
 }`;
 
 /** position holds three random numbers: role and visibility, start along the link, jitter. */
@@ -91,16 +97,17 @@ void main() {
 }`;
 
 const dustVertex = /* glsl */ `
-uniform float uT, uPx, uSlit;
+uniform float uT, uPx, uWave;
+uniform vec3 uCool;
 varying vec4 vC;
 void main() {
   vec3 p = position;
   p.x += sin(uT * .13 + p.z) * .5;
-  p.y = mod(p.y - uT * .05, 8.);
+  p.y = mod(p.y - uT * .05, 10.);
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1., .022 * uPx / -mv.z);
-  vC = vec4(.75, .88, 1., exp(-p.x * p.x * .09) * .34 * uSlit * smoothstep(1., 4., -mv.z));
+  vC = vec4(uCool, .07 * smoothstep(8., 40., uWave) * smoothstep(1., 4., -mv.z));
 }`;
 
 const fillRandom = (random: Random, count: number, size: number) =>
@@ -110,15 +117,16 @@ function points(
   attributes: Record<string, THREE.BufferAttribute>,
   vertexShader: string,
   uniforms: THREE.ShaderMaterialParameters["uniforms"],
+  solid = false,
 ) {
   const geometry = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(attributes))
     geometry.setAttribute(name, attribute);
   const material = new THREE.ShaderMaterial({
-    ...ADDITIVE,
+    ...(solid ? { alphaToCoverage: true } : ADDITIVE),
     uniforms,
     vertexShader,
-    fragmentShader: DOT_FRAGMENT,
+    fragmentShader: solid ? BEAD_FRAGMENT : DOT_FRAGMENT,
   });
   const cloud = new THREE.Points(geometry, material);
   cloud.frustumCulled = false;
@@ -159,6 +167,7 @@ export class Architecture {
       },
       matterVertex,
       { ...withAir, uSize: { value: pointSize } },
+      true,
     );
     const packets = points(
       {
@@ -178,9 +187,9 @@ export class Architecture {
     );
     const specks = fillRandom(random, quality.dust, 3);
     for (let i = 0; i < specks.length; i += 3) {
-      specks[i] = (specks[i]! - 0.5) * 13;
-      specks[i + 1]! *= 8;
-      specks[i + 2] = 12 - specks[i + 2]! * 42;
+      specks[i] = (specks[i]! - 0.5) * 20;
+      specks[i + 1]! *= 10;
+      specks[i + 2] = 11 - specks[i + 2]! * 22;
     }
     this.dust = points({ position: new THREE.BufferAttribute(specks, 3) }, dustVertex, uniforms);
     this.group.add(matter, packets, this.dust);

@@ -3,13 +3,15 @@ import type { NodeKind, SystemDef, SystemNode } from "../content/types";
 
 export type Random = () => number;
 
-/** Seeded, so the same system always condenses into the same dots. */
+/** Mulberry32. Seeded, so the same system always condenses into the same dots. */
 export function seededRandom(seed: number): Random {
-  let s = seed;
+  let s = seed | 0;
   return () => {
-    s = Math.imul(s ^ (s >>> 15), 1 | s);
-    s ^= s + Math.imul(s ^ (s >>> 7), 61 | s);
-    return ((s ^ (s >>> 14)) >>> 0) / 4294967296;
+    // The state only ever counts up, so it cannot fall into a short loop.
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -17,7 +19,7 @@ export function seededRandom(seed: number): Random {
 export function placeNode({ at: [x, y, z] }: SystemNode, portrait: boolean): THREE.Vector3 {
   return portrait
     ? new THREE.Vector3(y * 1.75, 3.45 - x * 1.42, z * 0.8)
-    : new THREE.Vector3(x * 2.3, 3 - y * 1.6, z * 1.5);
+    : new THREE.Vector3(x * 2.7, 3.35 - y * 1.95, z * 1.7);
 }
 
 const TAU = Math.PI * 2;
@@ -26,11 +28,11 @@ const slot = (r: Random, n: number) => Math.floor(r() * n) / (n - 1) - 0.5;
 const spread = (r: Random) => r() - 0.5;
 
 const SHAPES: Record<NodeKind, (r: Random) => [number, number, number]> = {
-  /** A box, drawn heavier along its edges. */
+  /** A box, drawn a little heavier along its edges. */
   service(r) {
     const across = () => spread(r) * 0.92;
     const edge = () => (r() < 0.5 ? -0.46 : 0.46);
-    const p = r() < 0.5 ? [edge(), edge(), across()] : [edge(), across(), across()];
+    const p = r() < 0.16 ? [edge(), edge(), across()] : [edge(), across(), across()];
     const turn = Math.floor(r() * 3);
     return [p[turn]!, p[(turn + 1) % 3]!, p[(turn + 2) % 3]!];
   },
@@ -90,7 +92,7 @@ export function sampleSystem(
   owner: Float32Array,
 ): void {
   const centres = def.nodes.map((n) => placeNode(n, portrait));
-  const scale = portrait ? 0.86 : 1;
+  const scale = portrait ? 0.76 : 1.22;
   const p = new THREE.Vector3();
   for (let i = 0; i < owner.length; i++) {
     const k = i % def.nodes.length;

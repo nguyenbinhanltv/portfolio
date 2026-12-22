@@ -200,7 +200,7 @@ nav a:hover {
   gap: 14px 30px;
   padding: 10px 20px;
   border: 1px solid var(--line);
-  background: #090d10fa;
+  background: #06080ab0;
 }
 #dock label {
   display: flex;
@@ -382,9 +382,59 @@ footer {
     z-index: -1;
     width: 52vw;
     background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
+    transition: opacity 0.6s;
+  }
+  .opening main::before {
+    opacity: 0;
+  }
+  main::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    z-index: -1;
+    height: 40vh;
+    background: linear-gradient(0deg, #06080ac8, #06080a78 55%, #06080a00);
+    transition: opacity 0.6s;
+    opacity: 0;
+  }
+  .opening main::after {
+    opacity: 1;
+  }
+  /* The opening leaves the middle of the screen to the hall. The words stand on its dark floor. */
+  .live[data-opening] {
+    justify-content: flex-end;
+  }
+  .live[data-opening] > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 0 max(5vw, 32px);
+    max-width: none;
+  }
+  .live[data-opening] h1 {
+    grid-row: span 2;
+    max-width: 17em;
+    font-size: clamp(30px, 3vw, 46px);
+  }
+  .live[data-opening] .lead {
+    margin: 0;
+    font-size: 16px;
+  }
+  .live[data-opening] .hint {
+    margin-top: 8px;
+    font-size: 16px;
   }
 }
 @media (max-width: 860px) {
+  /* The headline runs over the lit ring, so it gets its own shade. */
+  .live[data-opening]::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 64svh;
+    background: linear-gradient(#06080af2 58%, #06080a00);
+  }
   nav {
     gap: 16px;
   }

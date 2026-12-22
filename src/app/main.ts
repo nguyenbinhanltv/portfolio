@@ -151,11 +151,15 @@ function mount(): void {
 async function openHall(): Promise<void> {
   if (!world || !current) return;
   try {
-    const { Hall } = await import("../hall/hall");
+    const [{ Hall }, assets] = await Promise.all([
+      import("../hall/hall"),
+      import("../hall/assets").then((m) => m.loadHall(`${import.meta.env.BASE_URL}hall`)),
+    ]);
     hall = new Hall({
       canvas: byId<HTMLCanvasElement>("hall"),
       coarsePointer: matchMedia("(pointer: coarse)").matches,
       reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      assets,
       world,
       shot: shotOf(current),
       onFrame: tick,

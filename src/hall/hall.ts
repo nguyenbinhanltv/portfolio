@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { isOverloaded, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
+import type { HallAssets } from "./assets";
 import { Floor } from "./floor";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
@@ -25,6 +26,7 @@ export interface HallOptions {
   canvas: HTMLCanvasElement;
   coarsePointer: boolean;
   reducedMotion: boolean;
+  assets: HallAssets;
   world: World;
   shot: Shot;
   /** Called once a frame before drawing. Advance the simulation here. */
@@ -32,7 +34,9 @@ export interface HallOptions {
   onLabels(labels: Label[], visible: boolean): void;
 }
 
-const LOOK = new THREE.Vector3(0, 2.9, 0);
+const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
+const LAMPS = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
+const LOOK = new THREE.Vector3(0, 3.5, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const SIDE_STEPS = [0, -0.9, 0.8, -0.6, 0.9];
 const PORTRAIT_BELOW = 0.85;
@@ -104,15 +108,20 @@ export class Hall {
       this.resize();
     });
 
-    this.floor = new Floor(this.uniforms);
+    this.uniforms.uLightScale.value.copy(options.assets.lightScale);
+    this.floor = new Floor(this.uniforms, options.assets);
     this.architecture = new Architecture(
       this.uniforms,
       this.air,
       this.quality,
-      coarsePointer ? 0.026 : 0.0215,
+      coarsePointer ? 0.03 : 0.0215,
     );
     this.post = new Post(this.uniforms, this.quality);
-    this.scene.add(createRoom(this.uniforms), this.floor.mesh, this.architecture.group);
+    this.scene.add(
+      createRoom(this.uniforms, options.assets),
+      this.floor.mesh,
+      this.architecture.group,
+    );
 
     this.resize();
     this.architecture.show(this.world.def, this.portrait, false);
@@ -182,19 +191,25 @@ export class Hall {
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
-    this.post.render(renderer, camera, quality.rays, this.frames);
+    this.post.render(renderer, camera);
     this.placeLabels();
   }
 
-  /** Lines first, then surfaces, then the door, then matter. */
+  /** Lines first, then surfaces under the moon, then the lamps, then matter. */
   private powerOn(dt: number): void {
     const { uniforms: u, intro } = this;
     u.uLines.value = smooth(intro, 0, 2.4) * 52;
     u.uWave.value = intro > 4.4 ? 60 : smooth(intro, 0.8, 4.4) * 50;
-    u.uSlit.value = 0.12 + 0.88 * smooth(intro, 1.6, 4.6);
+    u.uCool.value.copy(MOON).multiplyScalar(0.35 + 0.65 * smooth(intro, 1.4, 4));
+    u.uWarm.value.copy(LAMPS).multiplyScalar(smooth(intro, 3, 4.6) * this.flicker(intro));
     u.uForm.value = u.uHolo.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
     if (u.uPulse.value < 60) u.uPulse.value += dt * 17;
     u.uMix.value = Math.min(1, u.uMix.value + dt / 1.7);
+  }
+
+  /** Old lamps stutter twice before they hold. */
+  private flicker(intro: number): number {
+    return intro > 4.2 || Math.sin(intro * 41) > -0.35 ? 1 : 0.25;
   }
 
   private readWorld(dt: number): void {
@@ -222,12 +237,15 @@ export class Hall {
     const { shot, eye, eyeGoal, lens, lensGoal, mouse, camera, options } = this;
     const aspect = this.width / this.height;
     if (this.portrait) {
-      eyeGoal.set(0, 2.6, shot.opening ? 17.5 : 14.5);
-      Object.assign(lensGoal, { fov: 44, shift: 0, lift: shot.opening ? -0.125 : 0.1 });
+      eyeGoal.set(0, 2.6, shot.opening ? 17.5 : 15.6);
+      Object.assign(lensGoal, { fov: 44, shift: 0, lift: shot.opening ? -0.125 : 0.13 });
     } else {
-      const side = SIDE_STEPS[shot.index % SIDE_STEPS.length]!;
-      eyeGoal.set(side, 1.75 + (shot.index % 2) * 0.35, 12.9 + Math.max(0, 1.65 - aspect) * 9);
-      Object.assign(lensGoal, { fov: 36, shift: this.width > 1000 ? 0.185 : 0.16, lift: 0.035 });
+      // The hall is round, so walking sideways turns the whole room.
+      const side = shot.opening ? 0 : SIDE_STEPS[shot.index % SIDE_STEPS.length]! * 2.6;
+      const back = 12.6 + Math.max(0, 1.6 - aspect) * 5;
+      eyeGoal.set(side, 1.9 + (shot.index % 2) * 0.5, back);
+      if (shot.opening) Object.assign(lensGoal, { fov: 53, shift: 0, lift: 0.045 });
+      else Object.assign(lensGoal, { fov: 48, shift: this.width > 1000 ? 0.15 : 0.13, lift: 0.03 });
     }
     const k = options.reducedMotion ? 1 : toward(dt, 2.2);
     eye.lerp(eyeGoal, k);
@@ -266,7 +284,7 @@ export class Hall {
     this.labels.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * (this.portrait ? 0.92 : 1);
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * (this.portrait ? 0.74 : 1.14);
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;
@@ -286,6 +304,7 @@ export class Hall {
     this.post.resize(w, h);
     this.floor.resize(w, h, this.quality.reflectionScale);
     this.uniforms.uPx.value = h;
+    this.uniforms.uBeamSteps.value = this.quality.beamSteps;
     this.camera.aspect = this.width / this.height;
     const portrait = this.camera.aspect < PORTRAIT_BELOW;
     if (portrait !== this.portrait) {

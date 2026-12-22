@@ -8,7 +8,8 @@ export interface Quality {
   /** Redraw the floor reflection every n frames. */
   reflectionEvery: number;
   msaa: number;
-  rays: boolean;
+  /** Samples along the moon beam. Zero draws it without the shadows of the bars. */
+  beamSteps: number;
 }
 
 export type Tier = "high" | "phone" | "low";
@@ -22,7 +23,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionScale: 0.34,
     reflectionEvery: 1,
     msaa: 4,
-    rays: true,
+    beamSteps: 12,
   },
   phone: {
     dpr: 1.4,
@@ -32,7 +33,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionScale: 0.3,
     reflectionEvery: 3,
     msaa: 0,
-    rays: true,
+    beamSteps: 5,
   },
   low: {
     dpr: 0.6,
@@ -42,7 +43,7 @@ const TIERS: Record<Tier, Quality> = {
     reflectionScale: 0.25,
     reflectionEvery: 6,
     msaa: 0,
-    rays: false,
+    beamSteps: 0,
   },
 };
 
@@ -53,7 +54,7 @@ export function pickTier(gpu: string, coarsePointer: boolean): Tier {
 
 /** Cheapest loss first. Particles and labels are never cut: they are the content. */
 const STEPS: ((q: Quality) => void)[] = [
-  (q) => (q.rays = false),
+  (q) => (q.beamSteps = 0),
   (q) => (q.reflectionEvery = Math.max(q.reflectionEvery, 4)),
   (q) => (q.dpr = Math.min(q.dpr, 1)),
   (q) => (q.dpr = Math.min(q.dpr, 0.75)),

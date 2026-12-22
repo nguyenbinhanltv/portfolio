@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import type { Quality } from "./quality";
+import { AIR_LIGHT } from "./shaders";
 import { list, type Uniforms } from "./uniforms";
 
 const LEVELS = 5;
-const DOOR_TOP = new THREE.Vector3(0, 4.2, -33.6);
 
 const vertexShader = /* glsl */ `
 varying vec2 vU;
@@ -37,29 +37,25 @@ void main() {
   gl_FragColor = vec4(c / 16. * .85 + texture2D(tBase, vU).rgb, 1.);
 }`;
 
-const raysFragment = /* glsl */ `
+const airFragment = /* glsl */ `
+${AIR_LIGHT}
 varying vec2 vU;
-uniform sampler2D tSource;
-uniform vec2 uCentre;
-uniform float uJitter;
+uniform sampler2D tDepth;
+uniform mat4 uUnproject, uCamera;
 void main() {
-  vec2 d = (uCentre - vU) / 26.;
-  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uJitter) * 43758.5);
-  vec2 p = vU + d * n;
-  vec3 sum = vec3(0.);
-  float w = 1.;
-  for (int i = 0; i < 24; i++) {
-    sum += min(texture2D(tSource, p).rgb, vec3(3.)) * w;
-    w *= .955;
-    p += d;
-  }
-  gl_FragColor = vec4(sum / 24., 1.);
+  vec4 q = uUnproject * vec4(vec3(vU, texture2D(tDepth, vU).r) * 2. - 1., 1.);
+  vec3 p = q.xyz / q.w;
+  float l = length(p);
+  vec3 eye = uCamera[3].xyz, ray = mat3(uCamera) * (p / l);
+  // The air lights up with the room.
+  gl_FragColor = vec4(airLight(eye, ray, min(l, 45.)) * smoothstep(6., 34., uWave), 1.);
 }`;
 
 const lensFragment = /* glsl */ `
 varying vec2 vU;
-uniform sampler2D tScene, tBloom, tRays;
-uniform float uT, uAspect, uRays;
+uniform sampler2D tScene, tBloom, tAirLight;
+uniform vec2 uAirTexel;
+uniform float uT, uAspect;
 vec3 film(vec3 x) {
   x *= .92;
   return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.);
@@ -67,16 +63,17 @@ vec3 film(vec3 x) {
 void main() {
   vec2 q = vU - .5;
   float e = length(q * vec2(min(uAspect, 1.6), 1.));
-  vec2 split = q * e * e * .0045;
+  vec2 split = q * e * e * .0018;
   vec3 c = vec3(texture2D(tScene, vU + split).r, texture2D(tScene, vU).g, texture2D(tScene, vU - split).b);
 
-  vec2 o = vec2(.0032 / uAspect, .0032);
-  vec3 rays = texture2D(tRays, vU + o).rgb + texture2D(tRays, vU - o).rgb;
-  rays += texture2D(tRays, vU + o * vec2(1, -1)).rgb + texture2D(tRays, vU + o * vec2(-1, 1)).rgb;
-  c += texture2D(tBloom, vU).rgb * .16 + rays * .25 * vec3(.72, .95, 1.05) * .20 * uRays;
-
+  c += texture2D(tBloom, vU).rgb * .15;
+  // Averaging sixteen taps hides the grain of the beam samples.
+  vec3 air = vec3(0.);
+  for (float x = -1.5; x < 2.; x++) for (float y = -1.5; y < 2.; y++)
+    air += texture2D(tAirLight, vU + vec2(x, y) * uAirTexel).rgb;
+  c += air / 16.;
   c *= 1. - smoothstep(.35, 1.05, e) * .72;
-  c = film(c * 1.25);
+  c = film(c * 1.12);
   c = mix(c, c * c * (3. - 2. * c), .35);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233)) + floor(uT * 24.) * 3.7) * 43758.5453) - .5;
@@ -95,15 +92,14 @@ const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmen
     depthWrite: false,
   }) as THREE.ShaderMaterial & { uniforms: U };
 
-/** Bloom, light rays from the door, then one lens pass: fringe, vignette, film curve, grain. */
+/** Light in the air, bloom, then one lens pass: fringe, vignette, film curve, grain. */
 export class Post {
   readonly main: THREE.WebGLRenderTarget;
   private readonly downs = list(LEVELS, () => target());
   private readonly ups = list(LEVELS - 1, () => target());
-  private readonly rays = target();
+  private readonly airLight = target();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private readonly door = new THREE.Vector3();
   private readonly down = material(
     {
       tSource: { value: null as THREE.Texture | null },
@@ -120,27 +116,33 @@ export class Post {
     },
     upFragment,
   );
-  private readonly shafts = material(
-    {
-      tSource: { value: null as THREE.Texture | null },
-      uCentre: { value: new THREE.Vector2() },
-      uJitter: { value: 0 },
-    },
-    raysFragment,
-  );
+  private readonly air;
   private readonly lens;
 
   constructor(uniforms: Uniforms, quality: Quality) {
-    this.main = target({ depthBuffer: true, samples: quality.msaa });
+    this.main = target({
+      depthBuffer: true,
+      samples: quality.msaa,
+      depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType),
+    });
+    this.air = material(
+      {
+        ...uniforms,
+        tDepth: { value: this.main.depthTexture },
+        uUnproject: { value: new THREE.Matrix4() },
+        uCamera: { value: new THREE.Matrix4() },
+      },
+      airFragment,
+    );
     this.quad.frustumCulled = false;
     this.lens = material(
       {
         tScene: { value: this.main.texture },
         tBloom: { value: this.ups[0]!.texture },
-        tRays: { value: this.rays.texture },
+        tAirLight: { value: this.airLight.texture },
+        uAirTexel: { value: new THREE.Vector2() },
         uT: uniforms.uT,
         uAspect: { value: 1 },
-        uRays: { value: 1 },
       },
       lensFragment,
     );
@@ -151,12 +153,18 @@ export class Post {
     this.main.setSize(width, height);
     this.downs.forEach((t, i) => t.setSize(half(width, i + 1), half(height, i + 1)));
     this.ups.forEach((t, i) => t.setSize(half(width, i + 1), half(height, i + 1)));
-    this.rays.setSize(half(width, 2), half(height, 2));
+    const w = Math.max(2, Math.floor(width / 3));
+    const h = Math.max(2, Math.floor(height / 3));
+    this.airLight.setSize(w, h);
+    this.lens.uniforms.uAirTexel.value.set(1 / w, 1 / h);
     this.lens.uniforms.uAspect.value = width / height;
   }
 
-  render(renderer: THREE.WebGLRenderer, camera: THREE.Camera, rays: boolean, frame: number): void {
-    const { down, up, shafts, lens } = this;
+  render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
+    const { down, up, air, lens } = this;
+    air.uniforms.uUnproject.value.copy(camera.projectionMatrixInverse);
+    air.uniforms.uCamera.value.copy(camera.matrixWorld);
+    this.pass(renderer, air, this.airLight);
     let source = this.main;
     this.downs.forEach((t, i) => {
       down.uniforms.tSource.value = source.texture;
@@ -172,14 +180,6 @@ export class Post {
       source = this.ups[i]!;
       this.pass(renderer, up, source);
     }
-    if (rays) {
-      this.door.copy(DOOR_TOP).project(camera);
-      shafts.uniforms.tSource.value = this.downs[1]!.texture;
-      shafts.uniforms.uCentre.value.set(this.door.x * 0.5 + 0.5, this.door.y * 0.5 + 0.5);
-      shafts.uniforms.uJitter.value = frame % 17;
-      this.pass(renderer, shafts, this.rays);
-    }
-    lens.uniforms.uRays.value = rays ? 1 : 0;
     this.pass(renderer, lens, null);
   }
 

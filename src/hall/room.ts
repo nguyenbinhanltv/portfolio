@@ -1,78 +1,153 @@
 import * as THREE from "three";
-import { HALL, PLAIN_VERTEX } from "./shaders";
+import type { HallAssets } from "./assets";
+import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
-type Box = [x: number, y: number, z: number, w: number, h: number, d: number];
+const concreteFragment = /* glsl */ `
+${HALL_FRAGMENT}
+${SURFACE}
+void main() {
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  vec3 n = normalize(vN), u, v;
+  vec2 q = across(vP, n, u, v);
+  float tone = texture2D(tTone, q * .25).r - .5;
+  float wide = texture2D(tTone, q.yx * .061 + .37).r - .5;
+  vec2 bump = texture2D(tRelief, q * .25).rg - .5;
+  vec3 bumped = normalize(n + (u * bump.x + v * bump.y) * 1.9);
+  // Damp climbs from the floor and hangs below the ceiling.
+  float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3;
+  vec3 albedo = vec3(.36, .35, .335) * clamp(1. + tone * 2.1 + wide * 1.3, .15, 1.8) * (1. - damp);
+  vec3 c = albedo * relit(bakedAt(vL), n, bumped);
+  c += band(d) * vec3(.30, .50, 1.);
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+}`;
+
+/** The ring that hangs over the basin. Its underside carries the projectors. */
+const rigFragment = /* glsl */ `
+${HALL_FRAGMENT}
+${SURFACE}
+void main() {
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  vec3 n = normalize(vN), u, v;
+  vec2 q = across(vP, n, u, v);
+  vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tTone, q * .4).r * .6) * lightFrom(bakedAt(vL));
+  if (n.y < -.7) {
+    float r = length(vP.xz), a = atan(vP.x, vP.z);
+    vec2 cell = vec2(r / .115, a * floor(r / .115 + .5) * 1.2);
+    float dot_ = smoothstep(.30, .12, length(fract(cell + .5) - .5));
+    float run = .55 + .45 * sin(uT * 1.6 - a * 3. + r * 2.);
+    c += uGlow * uHolo * dot_ * run * 2.4;
+  }
+  c += band(d) * vec3(.30, .50, 1.);
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+}`;
+
+const rackVertex = SURFACE_VERTEX.replace(
+  "attribute vec2 aLight;",
+  "attribute vec2 aLight, aPanel;\nvarying vec2 vF;",
+).replace("vL = aLight;", "vL = aLight;\n  vF = aPanel / 512.;");
 
 /** Status lights: which node a rack belongs to decides how it blinks, and whether it goes dark. */
-const rackVertex = /* glsl */ `
-attribute vec3 aOffset, aSize;
-attribute float aIndex;
-varying vec3 vP, vN, vL, vS;
-varying float vI;
+const rackFragment = /* glsl */ `
+${HALL_FRAGMENT}
+${SURFACE}
+uniform float uCount;
+varying vec2 vF;
 void main() {
-  vP = position * aSize + aOffset;
-  vN = normal;
-  vL = position * aSize;
-  vS = aSize;
-  vI = aIndex;
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  vec3 n = normalize(vN);
+  vec3 stored = bakedAt(vL);
+  vec3 c = vec3(.10, .105, .11) * lightFrom(stored);
+  if (vF.x > -.5) {
+    float unit = .135, slot = min(floor(vF.x), 3.), across_ = (fract(vF.x) - .5) * .9;
+    float bay = floor(atan(vP.x, -vP.z) / .314159 + .5);
+    float id = bay * 4. + slot + 40.;
+    float row = floor(vF.y / unit), fy = fract(vF.y / unit);
+    float frame = max(step(.375, abs(across_)), step(3.5, vF.y));
+    float groove = smoothstep(0., .2, fy) * smoothstep(1., .8, fy);
+    c *= mix(.35 + .9 * groove * (.6 + .8 * h1(vec2(row, id))), 1.5, frame);
+
+    // A soft gleam of the lamps and the system on the steel.
+    vec3 r = reflect(normalize(vP - cameraPosition), n);
+    c += lightFrom(stored * vec3(.2, .8, 1.)) * pow(max(1. - abs(r.y), 0.), 6.) * .05 * groove;
+
+    vec4 s = uN[int(mod(id, uCount))];
+    if (frame < .5) {
+      vec2 grid = vec2((across_ + .375) / .075, vF.y / unit);
+      vec2 cell = floor(grid), cu = fract(grid) - .5;
+      float h = h1(cell + id * 17.);
+      float blink = step(.42, h1(vec2(floor(uT * (1. + s.x * 7.) + h * 31.), h * 97.)));
+      float lamp = smoothstep(.24, .10, length(cu * vec2(1., unit / .075)));
+      // Far away a lamp is smaller than a pixel, so it fades to an average instead of flickering.
+      float near = smoothstep(40., 12., length(cameraPosition - vP));
+      vec3 lc = mix(mix(vec3(.45, .75, 1.), vec3(1., .72, .38), step(.7, fract(h * 13.))), vec3(1., .55, .16), s.z);
+      // Lamps sit in short rows at one end of each unit.
+      float place = step(cell.x, 2. + floor(h1(vec2(cell.y, id)) * 3.)) * step(.35, h1(vec2(cell.y * 3.1, id)));
+      c += lc * step(.45, h) * place * (lamp * near * 3. + (1. - near) * .10) * (.12 + .88 * blink) * (.35 + s.x * .8) * (1. - s.y);
+      float alarm = step(.975, h1(cell * 1.7 + id)) * s.y * (.55 + .45 * sin(uT * 5.));
+      c += vec3(1., .16, .06) * alarm * (lamp * near * 5. + (1. - near) * .4);
+    }
+  }
+  c += band(d) * vec3(.30, .50, 1.);
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+}`;
+
+const litVertex = /* glsl */ `
+attribute vec3 aLit;
+varying vec3 vP, vA;
+void main() {
+  vP = position;
+  vA = aLit;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+}`;
+const metalFragment = /* glsl */ `
+${HALL_FRAGMENT}
+varying vec3 vP, vA;
+void main() {
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
+  vec3 c = lightFrom(amounts(vA)) * (.10 + .22 * pow(abs(n.y), 2.));
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+}`;
+
+const plantVertex = /* glsl */ `
+attribute vec3 aLit;
+attribute vec2 aSprite, aLeaf;
+uniform float uT;
+varying vec3 vP, vA;
+varying vec2 vS;
+varying float vTone;
+void main() {
+  vP = position;
+  vP += vec3(sin(uT * .9 + position.z * 1.7 + position.y), 0., cos(uT * .7 + position.x * 1.9)) * .035 * aLeaf.y;
+  vA = aLit;
+  vS = aSprite;
+  vTone = aLeaf.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`;
-
-const rackFragment = /* glsl */ `
-${HALL}
-uniform float uCount;
-varying vec3 vP, vN, vL, vS;
-varying float vI;
+const plantFragment = /* glsl */ `
+${HALL_FRAGMENT}
+uniform sampler2D tLeaves;
+varying vec3 vP, vA;
+varying vec2 vS;
+varying float vTone;
 void main() {
-  float d = length(vP - CENTRE);
-  if (d > uWave) discard;
-  vec3 n = vN;
-  float side = abs(n.x);
-  vec2 f = vec2(side > .5 ? vL.z : vL.x, vL.y + vS.y * .5);
-  float w = side > .5 ? vS.z : vS.x;
-
-  float unit = .13, row = floor(f.y / unit), fy = fract(f.y / unit);
-  float bay = side > .5 ? abs(fract((f.x + w * .5) / (w / 3.)) - .5) * 2. : abs(f.x) / (w * .5);
-  float frame = min(step(.92, bay) + step(vS.y - .18, f.y) + step(f.y, .14), 1.);
-  float groove = smoothstep(.0, .16, fy) * smoothstep(1., .86, fy);
-  vec3 alb = mix(vec3(.055, .062, .068) * (.55 + .6 * groove) * (.75 + .5 * h1(vec2(row, vI))), vec3(.11, .12, .13), frame);
-  alb *= .7 + .5 * fbm(vP.zy * 1.7 + vP.x);
-
-  vec3 c = alb * (doorLight(vP, n) + modelLight(vP, n)) * (.45 + .55 * smoothstep(0., 1.6, vP.y));
-  vec3 v = normalize(cameraPosition - vP);
-  c += pow(1. - abs(dot(n, v)), 4.) * vec3(.10, .13, .16) * uSlit * exp(-abs(vP.z + 14.) * .05);
-
-  if (side > .5 && frame < .5) {
-    vec4 s = uN[int(mod(vI, uCount))];
-    float col = (f.x + w * .5) / .085;
-    vec2 cell = vec2(floor(col), row), cu = vec2(fract(col) - .5, fy - .5);
-    float r = h1(cell + vI * 17.);
-    float rate = 1. + s.x * 7.;
-    float blink = step(.42, h1(vec2(floor(uT * rate + r * 31.), r * 97.)));
-    float lamp = smoothstep(.34, .12, length(cu * vec2(1., .13 / .085)));
-    // Far away a lamp is smaller than a pixel, so it fades to an average instead of flickering.
-    float near = smoothstep(34., 9., length(cameraPosition - vP));
-    vec3 lc = mix(vec3(.62, .84, 1.), vec3(1., .62, .22), s.z);
-    c += lc * step(.80, r) * (lamp * near * 3.2 + (1. - near) * .11) * (.15 + .85 * blink) * (.30 + s.x * .75) * (1. - s.y);
-    float alarm = step(.985, h1(cell * 1.7 + vI)) * s.y * (.55 + .45 * sin(uT * 5.));
-    c += vec3(1., .16, .06) * alarm * (lamp * near * 5. + (1. - near) * .4);
-  }
-  c += band(d) * vec3(.55, .8, 1.);
-  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
-}`;
-
-const shellFragment = /* glsl */ `
-${HALL}
-varying vec3 vP, vN;
-void main() {
-  float d = length(vP - CENTRE);
-  if (d > uWave) discard;
-  vec2 q = abs(vN.x) > .5 ? vP.zy : abs(vN.y) > .5 ? vP.xz : vP.xy;
-  float concrete = .55 + .6 * fbm(q * .9) + .25 * fbm(q * vec2(6., .5));
-  vec3 c = vec3(.10, .108, .115) * concrete * (doorLight(vP, vN) + modelLight(vP, vN));
-  c += band(d) * vec3(.55, .8, 1.);
-  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+  if (length(vP - CENTRE) > uWave) discard;
+  // Tone on the left half of the sheet, cut-out on the right.
+  vec2 uv = vec2(vS.x * .5, vS.y);
+  float cut = texture2D(tLeaves, uv + vec2(.5, 0.), -.7).r;
+  float a = (cut - .42) / max(fwidth(cut), .06) + .5;
+  if (a < .35) discard;
+  float tone = texture2D(tLeaves, uv).r * vTone;
+  vec3 albedo = mix(vec3(.018, .040, .012), vec3(.30, .40, .075), tone * tone);
+  // Leaves let lamplight through, so they glow close to it.
+  vec3 a3 = amounts(vA) * vec3(1.3, 3.2, 1.2);
+  vec3 c = albedo * lightFrom(a3);
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), clamp(a, 0., 1.));
 }`;
 
 const wireVertex = /* glsl */ `
@@ -85,77 +160,30 @@ void main() {
 
 /** Lines run ahead, surfaces follow and swallow them. */
 const wireFragment = /* glsl */ `
-${HALL}
+${HALL_FRAGMENT}
 varying vec3 vP;
 void main() {
   float d = length(vP - CENTRE);
   float a = step(d, uLines) * smoothstep(uWave - 2., uWave + .5, d) * step(uWave, 49.);
-  a += smoothstep(uPulse - 3., uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse) * .8;
+  a += smoothstep(uPulse - 3., uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse) * .5;
   float tip = smoothstep(uLines - 1.5, uLines, d);
-  gl_FragColor = vec4(vec3(.35, .5, .6) * (.5 + tip * 2.) * a * exp(-d * .03), 1.);
+  gl_FragColor = vec4(vec3(.22, .36, .72) * (.5 + tip * 2.) * a * exp(-d * .03), 1.);
 }`;
 
-const doorFragment = /* glsl */ `
+const skyFragment = /* glsl */ `
+${HALL_FRAGMENT}
 varying vec3 vP;
-uniform float uSlit;
-void main() { gl_FragColor = vec4(vec3(.80, .93, 1.) * uSlit * (2.6 + .14 * vP.y), 1.); }`;
+void main() {
+  if (uWave < 14.) discard;
+  float cloud = fbm(vP.xz * .16 + uT * .01);
+  gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * smoothstep(14., 30., uWave), 1.);
+}`;
 
-function rackBoxes(): { boxes: Box[]; owner: number[] } {
-  const boxes: Box[] = [];
-  const owner: number[] = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 16; i++) {
-      const z = 9 - i * 2.72;
-      boxes.push([side * 7.1, 2.6, z, 1.5, 5.2, 2.5]);
-      owner.push(i + (side > 0 ? 3 : 0));
-      boxes.push([side * 11.3, 3.1, z - 1.2, 1.5, 6.2, 2.5]);
-      owner.push(i + 5);
-    }
-  }
-  return { boxes, owner };
-}
-
-function shellBoxes(): Box[] {
-  const boxes: Box[] = [
-    // End wall, leaving a slit for the door.
-    [-7.6, 5, -34, 13.4, 10, 1],
-    [7.6, 5, -34, 13.4, 10, 1],
-    [0, 9.4, -34, 2, 1.6, 1],
-    // Cable trays, side walls, ceiling.
-    [-3.4, 8.2, -12, 0.28, 0.28, 46],
-    [3.4, 8.2, -12, 0.28, 0.28, 46],
-    [-13.2, 5, -12, 0.6, 10, 48],
-    [13.2, 5, -12, 0.6, 10, 48],
-    [0, 10.1, -12, 27, 0.4, 48],
-  ];
-  for (let i = 0; i < 13; i++) boxes.push([0, 8.7, 10 - i * 3.6, 24, 0.5, 0.55]);
-  for (let i = 0; i < 8; i++)
-    for (const s of [-1, 1]) boxes.push([s * 5.55, 4.35, 7 - i * 5.44, 0.5, 8.7, 0.5]);
-  return boxes;
-}
-
-function merge(boxes: Box[]): THREE.BufferGeometry {
+function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const position: number[] = [];
-  const normal: number[] = [];
-  for (const [x, y, z, w, h, d] of boxes) {
-    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed().translate(x, y, z);
-    position.push(...g.getAttribute("position").array);
-    normal.push(...g.getAttribute("normal").array);
-    g.dispose();
-  }
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  merged.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-  return merged;
-}
-
-function edges(boxes: Box[]): THREE.BufferGeometry {
-  const position: number[] = [];
-  for (const [x, y, z, w, h, d] of boxes) {
-    const box = new THREE.BoxGeometry(w, h, d);
-    const e = new THREE.EdgesGeometry(box).translate(x, y, z);
-    position.push(...e.getAttribute("position").array);
-    box.dispose();
+  for (const part of parts) {
+    const e = new THREE.EdgesGeometry(part, 24);
+    for (const v of e.getAttribute("position").array) position.push(v);
     e.dispose();
   }
   return new THREE.BufferGeometry().setAttribute(
@@ -164,73 +192,35 @@ function edges(boxes: Box[]): THREE.BufferGeometry {
   );
 }
 
-export function createRoom(uniforms: Uniforms): THREE.Group {
+export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group {
+  const { parts, textures } = assets;
+  const shared = { ...uniforms, ...textures };
+  const solid = (vertexShader: string, fragmentShader: string, more = {}) =>
+    new THREE.ShaderMaterial({
+      // The floor reflection is drawn with a mirrored camera, which flips winding.
+      side: THREE.DoubleSide,
+      uniforms: shared,
+      vertexShader,
+      fragmentShader,
+      ...more,
+    });
+  const sky = new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2).translate(0, 14.4, -1.5);
+
   const room = new THREE.Group();
-  const { boxes, owner } = rackBoxes();
-  const shell = shellBoxes();
-  // The floor reflection is drawn with a mirrored camera, which flips winding.
-  const side = THREE.DoubleSide;
-
-  const rackGeometry = new THREE.InstancedBufferGeometry();
-  const unit = new THREE.BoxGeometry(1, 1, 1);
-  rackGeometry.index = unit.index;
-  rackGeometry.setAttribute("position", unit.getAttribute("position"));
-  rackGeometry.setAttribute("normal", unit.getAttribute("normal"));
-  rackGeometry.instanceCount = boxes.length;
-  const instanced = (values: number[], size: number) =>
-    new THREE.InstancedBufferAttribute(new Float32Array(values), size);
-  rackGeometry.setAttribute(
-    "aOffset",
-    instanced(
-      boxes.flatMap((b) => b.slice(0, 3)),
-      3,
-    ),
-  );
-  rackGeometry.setAttribute(
-    "aSize",
-    instanced(
-      boxes.flatMap((b) => b.slice(3)),
-      3,
-    ),
-  );
-  rackGeometry.setAttribute("aIndex", instanced(owner, 1));
-
-  const door = new THREE.PlaneGeometry(1.8, 8.6).translate(0, 4.3, -33.7);
   room.add(
-    new THREE.Mesh(
-      rackGeometry,
-      new THREE.ShaderMaterial({
-        side,
-        uniforms,
-        vertexShader: rackVertex,
-        fragmentShader: rackFragment,
-      }),
-    ),
-    new THREE.Mesh(
-      merge(shell),
-      new THREE.ShaderMaterial({
-        side,
-        uniforms,
-        vertexShader: PLAIN_VERTEX,
-        fragmentShader: shellFragment,
-      }),
-    ),
+    new THREE.Mesh(parts.racks, solid(rackVertex, rackFragment)),
+    new THREE.Mesh(parts.room, solid(SURFACE_VERTEX, concreteFragment)),
+    new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment)),
+    new THREE.Mesh(parts.metal, solid(litVertex, metalFragment)),
+    new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true })),
+    new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
     new THREE.LineSegments(
-      edges([...shell, ...boxes]),
+      edges([parts.room, parts.rig, parts.racks]),
       new THREE.ShaderMaterial({
         ...ADDITIVE,
         uniforms,
         vertexShader: wireVertex,
         fragmentShader: wireFragment,
-      }),
-    ),
-    new THREE.Mesh(
-      door,
-      new THREE.ShaderMaterial({
-        side,
-        uniforms,
-        vertexShader: PLAIN_VERTEX,
-        fragmentShader: doorFragment,
       }),
     ),
   );

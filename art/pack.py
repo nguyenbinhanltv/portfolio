@@ -1,0 +1,130 @@
+"""Packs the baked hall for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
+
+hall.bin   geometry, small integers, described by hall.json
+*.webp     one grey image per light group, the concrete, the leaves
+Light is stored as (value / scale) ^ (1 / 3), which keeps dark corners smooth in 8 bits.
+"""
+import json, os, subprocess, sys
+import bpy
+import numpy as np
+
+args = sys.argv[sys.argv.index("--") + 1:]
+OUT, SITE = (os.path.abspath(a) for a in args[:2])
+os.makedirs(SITE, exist_ok=True)
+BAKED = np.load(os.path.join(OUT, "baked.npz"))
+GROUPS = ("cool", "warm", "holo")
+blob, parts, light = bytearray(), {}, {}
+
+
+def pixels(path):
+    img = bpy.data.images.load(path)
+    img.colorspace_settings.name = "Non-Color"
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(h, w, 4)
+
+
+def webp(name, px, quality, resize=None):
+    """Grey or RGB array, bottom row first, to webp."""
+    a = (np.clip(px[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)
+    if a.ndim == 2:
+        a = np.repeat(a[..., None], 3, 2)
+    tmp = os.path.join(OUT, name + ".ppm")
+    with open(tmp, "wb") as f:
+        f.write(b"P6\n%d %d\n255\n" % (a.shape[1], a.shape[0]) + a.tobytes())
+    size = ["-resize", str(resize), str(resize)] if resize else []
+    subprocess.run(["cwebp", "-quiet", "-m", "6", "-sharp_yuv", "-q", str(quality), *size, tmp, "-o", os.path.join(SITE, name + ".webp")], check=True)
+    os.remove(tmp)
+
+
+for g in GROUPS:
+    v = np.maximum(pixels(os.path.join(OUT, f"light-{g}.exr"))[..., 0], 0)
+    scale = float(np.percentile(v[v > 0], 99.7))
+    light[g] = round(scale, 5)
+    webp(f"light-{g}", np.clip(v / scale, 0, 1) ** (1 / 3), 82)
+    print(g, "scale", scale, "median", float(np.median(v[v > 0])))
+
+tile = pixels(os.path.join(OUT, "concrete.png"))
+webp("concrete-tone", tile[..., 2], 72)
+webp("concrete-relief", tile[..., :3] * [1, 1, 0] + [0, 0, .5], 78)
+leaf = pixels(os.path.join(OUT, "leaves.png"))
+webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70)
+
+
+def add(values, dtype):
+    a = np.ascontiguousarray(values, dtype)
+    while len(blob) % 4:
+        blob.append(0)
+    at = len(blob)
+    blob.extend(a.tobytes())
+    return [at, a.size]
+
+
+def pack(name, position, corner, extra):
+    """position (n, 3) in web axes, corner (m, 3) triangles, extra {name: (array, dtype)}. Welds and indexes."""
+    rows = np.concatenate([np.round(position * 512)] + [np.asarray(a).reshape(len(position), -1) for a, _ in extra.values()], 1)
+    unique, index = np.unique(rows, axis=0, return_inverse=True)
+    # First use order: better for the GPU cache and for gzip.
+    order = np.unique(index[corner.ravel()], return_index=True)[1]
+    first = index[corner.ravel()][np.sort(order)]
+    rank = np.empty(len(unique), int)
+    rank[first] = np.arange(len(first))
+    unique, index = unique[first], rank[index]
+    part = {"position": add(unique[:, :3], np.int16)}
+    k = 3
+    for key, (a, dtype) in extra.items():
+        w = 1 if np.ndim(a) == 1 else np.shape(a)[1]
+        part[key] = add(unique[:, k:k + w], dtype)
+        k += w
+    part["index"] = add(index[corner.ravel()], np.uint16)
+    parts[name] = part
+    print(name, len(unique), "vertices", len(corner), "triangles")
+
+
+web = lambda p: np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1)
+
+
+def corners(ob):
+    """Every loop on its own: position, face normal, both UV layers, triangles over loops."""
+    m = ob.data
+    m.calc_loop_triangles()
+    n = len(m.loops)
+    vi = np.empty(n, int); m.loops.foreach_get("vertex_index", vi)
+    co = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", co)
+    tri = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get("loops", tri)
+    normal = np.empty((n, 3), np.float32)
+    for p in m.polygons:
+        normal[p.loop_start:p.loop_start + p.loop_total] = p.normal
+    uv = {}
+    for layer in m.uv_layers:
+        a = np.empty(n * 2, np.float32); layer.uv.foreach_get("vector", a)
+        uv[layer.name] = a.reshape(-1, 2)
+    return vi, web(co.reshape(-1, 3)[vi]), web(normal), uv, tri.reshape(-1, 3)
+
+
+for name in ("room", "rig", "floor", "racks"):
+    _, p, n, uv, tri = corners(bpy.data.objects[name])
+    extra = {"normal": (np.round(n * 127), np.int8), "light": (np.round(uv["light"] * 65535), np.uint16)}
+    if name == "racks":
+        extra["panel"] = (np.round(uv["panel"] * 512), np.int16)
+    pack(name, p, tri, extra)
+
+for name in ("metal", "plants"):
+    vi, p, n, uv, tri = corners(bpy.data.objects[name])
+    lit = np.stack([BAKED[f"{name}_{g}"][vi] / light[g] for g in GROUPS], 1)
+    extra = {"lit": (np.round(np.clip(lit, 0, 1) ** (1 / 3) * 255), np.uint8)}
+    if name == "plants":
+        extra["sprite"] = (np.round(uv["sprite"] * 255), np.uint8)
+        extra["leaf"] = (np.round(np.stack([BAKED["plants_tone"][vi], BAKED["plants_sway"][vi]], 1) * 255), np.uint8)
+    pack(name, p, tri, extra)
+
+with open(os.path.join(SITE, "hall.bin"), "wb") as f:
+    f.write(blob)
+with open(os.path.join(SITE, "hall.json"), "w") as f:
+    json.dump({"light": light, "parts": parts}, f, separators=(",", ":"))
+total = 0
+for f in sorted(os.listdir(SITE)):
+    s = os.path.getsize(os.path.join(SITE, f)); total += s
+    print(f"{s/1024:8.1f} KB  {f}")
+print(f"{total/1024:8.1f} KB  total")
