@@ -23,9 +23,9 @@ interface Shape {
 }
 
 /** The camera close in front of one shape. A pose like any other, so the usual spring goes there. */
-export function lookInto(shape: Shape, layout: Layout, aspect: number): Pose {
-  // The name below has to fit as well.
-  const room = Math.max(shape.tall * 1.55, (shape.wide * 1.25) / aspect);
+export function lookInto(shape: Shape, layout: Layout, aspect: number, space = 1): Pose {
+  // The name below has to fit as well. More `space` shows more of what is around.
+  const room = Math.max(shape.tall * 1.55, (shape.wide * 1.25) / aspect) * space;
   const away = room / (2 * Math.tan((FOV * Math.PI) / 360)) + shape.wide / 2;
   // Shapes stand turned. This is their front, or nearly.
   const angle = NODE_TURN + (BESIDE * Math.PI) / 180;

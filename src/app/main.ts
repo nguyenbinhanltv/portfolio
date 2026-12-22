@@ -415,11 +415,15 @@ function readout(): void {
       ? !riding.route.includes(n.id)
       : inside
         ? inside !== n.id
-        : traced && !hall?.pouring
-          ? !near.has(n.id)
-          : focus.length > 0 && !focus.includes(n.id);
-    const far = apart ? "far" : "";
-    put(button, "className", s.down > 0 ? "down" : hot ? "hot" : far);
+        : hall?.subject
+          ? hall.subject !== n.id
+          : traced && !hall?.pouring
+            ? !near.has(n.id)
+            : focus.length > 0 && !focus.includes(n.id);
+    const far = !apart ? "" : hall?.subject ? "gone" : "far";
+    // In the first close-up nothing else calls for attention, not even trouble.
+    const alarm = hot && far !== "gone";
+    put(button, "className", s.down > 0 ? "down" : alarm ? "hot" : far);
     put(
       button,
       "ariaLabel",
@@ -456,7 +460,8 @@ function tick(seconds: number): void {
 
 function live(seconds: number): void {
   if (!world) return;
-  fall(seconds);
+  // The clock of the opening stands still while the hall waits for its pictures.
+  if (!hall?.waiting) fall(seconds);
   // Scrolling, Escape and other shapes make the hall let go as well.
   if (!hall?.pouring) pour.end();
   const load = pour.step(seconds);
@@ -657,10 +662,11 @@ function mount(): void {
 async function openHall(): Promise<void> {
   if (!world || !current) return;
   try {
+    const code = import("../hall/hall");
     const [{ Hall }, assets] = await Promise.all([
-      import("../hall/hall"),
+      code,
       import("../hall/assets").then((m) =>
-        m.loadHall((file) => hallUrl(import.meta.env.BASE_URL, file)),
+        m.loadHall((file) => hallUrl(import.meta.env.BASE_URL, file), code),
       ),
     ]);
     hall = new Hall({
@@ -685,6 +691,7 @@ async function openHall(): Promise<void> {
     });
     hall.focusOn(focus);
     hall.light(partsOf(current));
+    if (due?.ids[0]) hall.arrive(due.ids[0]);
     showKnob();
     gatherFirst();
     if (import.meta.env.DEV) Object.assign(window, { hall });

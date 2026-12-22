@@ -14,10 +14,15 @@ interface Manifest {
 export interface HallAssets {
   lightScale: THREE.Vector3;
   parts: Record<PartName, THREE.BufferGeometry>;
-  textures: Record<"tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves", { value: THREE.Texture }>;
+  /** Even grey until `dress` has put the pictures in their place. */
+  textures: Record<PictureName, { value: THREE.Texture }>;
+  /** Waits for the pictures. Each goes through `upload` first. One that never comes stays grey. */
+  dress: (upload: (texture: THREE.Texture) => Promise<unknown>) => Promise<void>;
   /** Unpacks the images again, for a GPU that has lost them. */
   revive: () => Promise<void>;
 }
+
+type PictureName = "tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves";
 
 const UNITS_PER_METRE = 512;
 
@@ -107,24 +112,50 @@ async function readTexture(file: Blob, tiles: boolean, grey: boolean): Promise<T
   return texture;
 }
 
-/** `urlOf` says where each file is. The page asks for the same addresses ahead of time. */
-export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallAssets> {
-  const files = new Map<THREE.Texture, Blob>();
-  const image = async (name: HallFile, tiles = false, grey = true) => {
-    const file = await get(urlOf(name));
-    const value = await readTexture(file, tiles, grey);
-    files.set(value, file);
-    return { value };
-  };
-  const [manifest, data, tCool, tWarm, tHolo, tConcrete, tLeaves] = await Promise.all([
+/** One grey dot. In the concrete, half means flat. */
+function blank(): THREE.Texture {
+  const texture = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Resolves as soon as the shapes are there. The pictures are four times as heavy, and the hall begins
+ * as lines, which need none. So they are asked for last, once the shapes and the `code` have arrived.
+ * `urlOf` says where each file is. The page asks for the shapes at the same address ahead of time.
+ */
+export async function loadHall(
+  urlOf: (file: HallFile) => string,
+  code: Promise<unknown>,
+): Promise<HallAssets> {
+  const shapes = Promise.all([
     get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
     get(urlOf("data")).then((b) => b.arrayBuffer()),
+  ]);
+  const first = Promise.all([shapes, code]);
+  const files = new Map<THREE.Texture, Blob>();
+  const textures = {} as HallAssets["textures"];
+  const image = async (name: PictureName, tiles = false, grey = true) => {
+    const slot = (textures[name] = { value: blank() });
+    try {
+      await first;
+      const file = await get(urlOf(name));
+      const texture = await readTexture(file, tiles, grey);
+      files.set(texture, file);
+      return { slot, texture };
+    } catch (error) {
+      console.warn(`${name} did not arrive.`, error);
+      return undefined;
+    }
+  };
+  const pictures = [
     image("tCool"),
     image("tWarm"),
     image("tHolo"),
     image("tConcrete", true, false),
     image("tLeaves"),
-  ]);
+  ];
+  const [manifest, data] = await shapes;
   const parts = Object.fromEntries(
     Object.entries(manifest.parts).map(([name, spans]) => [name, readPart(data, spans)]),
   ) as HallAssets["parts"];
@@ -132,7 +163,16 @@ export async function loadHall(urlOf: (file: HallFile) => string): Promise<HallA
   return {
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,
-    textures: { tCool, tWarm, tHolo, tConcrete, tLeaves },
+    textures,
+    dress: async (upload) => {
+      for (const picture of pictures) {
+        const arrived = await picture;
+        if (!arrived) continue;
+        await upload(arrived.texture);
+        arrived.slot.value.dispose();
+        arrived.slot.value = arrived.texture;
+      }
+    },
     revive: async () => {
       await Promise.all([...files].map(([texture, file]) => unpack(texture, file)));
     },
