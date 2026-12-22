@@ -12,9 +12,11 @@ import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { Lamps } from "./lamps";
 import { neighbours, pick, type Target } from "./pick";
+import { Ride, rideAlong } from "./ride";
 import { createRoom } from "./room";
 import { HEIGHT, type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
+import { Spark } from "./spark";
 import { createUniforms } from "./uniforms";
 
 export interface Label {
@@ -42,6 +44,8 @@ const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 }
 const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
 const CAMERA_STIFFNESS = 3.6;
+/** Beside a request it keeps up more closely, or the request would leave the picture. */
+const RIDE_STIFFNESS = 5;
 /** Lean, in radians for each degree a second of turn. A fast scroll leans about one degree. */
 const LEAN = 0.0007;
 
@@ -55,6 +59,9 @@ const STRANGER = 0.3;
 
 /** Frame-rate independent easing: how far to move toward a target this frame. */
 const toward = (seconds: number, rate: number) => 1 - Math.exp(-seconds * rate);
+
+/** Lets the page answer before the next piece of work. */
+const breathe = () => new Promise((done) => setTimeout(done));
 
 function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
   const info = gl.getExtension("WEBGL_debug_renderer_info");
@@ -72,6 +79,7 @@ export class Hall {
   private readonly post: Post;
   private readonly governor: Governor;
   private readonly lamps: Lamps;
+  private readonly spark: Spark;
   private quality: Quality;
 
   private world: World;
@@ -79,6 +87,8 @@ export class Hall {
   private focus: ReadonlySet<string> = new Set();
   private traced: string | undefined;
   private near: ReadonlySet<string> = new Set();
+  /** The request the camera follows, if any. */
+  riding: Ride | undefined;
   width = 1;
   height = 1;
   layout: Layout = "wide";
@@ -95,6 +105,8 @@ export class Hall {
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly scratch = new THREE.Vector3();
   private readonly labels: Label[] = [];
+  /** Where the request is that the camera follows. */
+  private readonly packet = new THREE.Vector3();
 
   /** Forms are cut on another thread, then handed over here. */
   private readonly worker = new Worker(new URL("./forms/worker.ts", import.meta.url), {
@@ -119,6 +131,9 @@ export class Hall {
   private effort = 0.35;
   private request = 0;
   private lost = false;
+  /** The page may ask to draw or to stop before the shaders are built. */
+  private ready = false;
+  private wanted = true;
 
   constructor(private readonly options: HallOptions) {
     const { canvas, coarsePointer, reducedMotion } = options;
@@ -152,11 +167,13 @@ export class Hall {
       this.quality,
       coarsePointer ? 0.03 : 0.0215,
     );
+    this.spark = new Spark(this.uniforms);
     this.post = new Post(this.uniforms, this.quality);
     this.scene.add(
       createRoom(this.uniforms, options.assets),
       this.floor.mesh,
       this.architecture.group,
+      this.spark.mesh,
     );
 
     this.worker.onmessage = ({ data }: MessageEvent<Cut>) => this.relay.deliver(data);
@@ -177,9 +194,36 @@ export class Hall {
     canvas.addEventListener("webglcontextrestored", () => {
       this.lost = false;
       this.resize();
-      this.resume();
+      if (this.wanted) this.resume();
     });
-    this.resume();
+    void this.build();
+  }
+
+  /**
+   * Builds every shader before the first frame. The browser does this on other threads, so the page
+   * scrolls and answers meanwhile. Built on first use, they would block it for seconds.
+   */
+  private async build(): Promise<void> {
+    const { renderer, scene, camera, post, floor, spark } = this;
+    renderer.setRenderTarget(post.main);
+    spark.mesh.visible = true;
+    const surfaces = renderer.compileAsync(scene, camera);
+    await Promise.all([surfaces, post.compile(renderer), floor.water.compile(renderer)]);
+    // The first use of each shader costs time as well, so they do not all share the first frame.
+    const parts: THREE.Object3D[] = [];
+    scene.traverse((o) => "material" in o && parts.push(o));
+    for (const part of parts) {
+      renderer.setRenderTarget(post.main);
+      renderer.render(part, camera);
+      await breathe();
+    }
+    for (const pass of post.passes(renderer)) {
+      pass();
+      await breathe();
+    }
+    spark.mesh.visible = false;
+    this.ready = true;
+    if (this.wanted) this.resume();
   }
 
   /** Swaps in another world. A different system morphs, a reset of the same one does not. */
@@ -187,6 +231,7 @@ export class Hall {
     const morph = world.def !== this.world.def && !this.options.reducedMotion;
     this.world = world;
     this.trace(undefined);
+    this.leave();
     this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
@@ -201,6 +246,15 @@ export class Hall {
     if (id === this.traced) return;
     this.traced = id;
     this.near = id ? neighbours(this.world.def, id) : new Set();
+  }
+
+  /** Sends one request from this node, and follows it with the camera. */
+  ride(from: string): void {
+    this.riding = new Ride(this.world.def, from);
+  }
+
+  leave(): void {
+    this.riding = undefined;
   }
 
   /** The node at this place on screen, once the shapes stand. */
@@ -261,12 +315,14 @@ export class Hall {
   }
 
   pause(): void {
+    this.wanted = false;
     cancelAnimationFrame(this.request);
     this.request = 0;
   }
 
   resume(): void {
-    if (this.request || this.lost) return;
+    this.wanted = true;
+    if (this.request || this.lost || !this.ready) return;
     this.last = performance.now();
     const loop = (now: number) => {
       this.request = requestAnimationFrame(loop);
@@ -287,6 +343,7 @@ export class Hall {
 
     this.options.onFrame(dt);
     this.powerOn(dt);
+    this.follow(dt);
     this.readWorld(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
@@ -339,10 +396,22 @@ export class Hall {
     return intro > 4.2 || Math.sin(intro * 41) > -0.35 ? 1 : 0.25;
   }
 
+  private readonly place = (id: string) =>
+    this.uniforms.uC.value[this.world.def.nodes.findIndex((n) => n.id === id)]!;
+
+  private follow(dt: number): void {
+    this.riding?.step(dt, this.world);
+    if (this.riding?.over) this.leave();
+    // Without motion only the light moves on, from one service to the next.
+    const at = this.options.reducedMotion ? undefined : this.riding?.at(this.packet, this.place);
+    this.spark.step(dt, at);
+  }
+
   private readWorld(dt: number): void {
-    const { world, uniforms, focus } = this;
+    const { world, uniforms, focus, riding } = this;
     const { traced, near } = this;
     const lit = (id: string) => {
+      if (riding) return id === riding.here ? TRACED : riding.passed(id) ? 1 : STRANGER;
       if (id === traced) return TRACED;
       if (traced) return near.has(id) ? 1 : STRANGER;
       return focus.size === 0 || focus.has(id) ? 1 : 0;
@@ -375,10 +444,12 @@ export class Hall {
       const f = this.architecture.flow[i]!;
       f.x += (rate - f.x) * quick;
       const { from, to } = world.def.links[i]!;
-      const own = from === traced || to === traced;
+      const own = riding
+        ? riding.link?.[0] === from && riding.link[1] === to
+        : from === traced || to === traced;
       // Nothing hangs between two nodes that both lie on the floor.
       const gone = world.nodes[from]!.down > 0 && world.nodes[to]!.down > 0;
-      const goal = gone ? 0 : traced ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
+      const goal = gone ? 0 : traced || riding ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
       f.z += (goal - f.z) * dim;
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
@@ -387,6 +458,7 @@ export class Hall {
 
   /** Phones keep the whole system in frame, so only wide screens lean in. */
   private goal(): Pose {
+    if (this.riding && !this.options.reducedMotion) return rideAlong(this.packet, this.layout);
     const pose = poseFor(this.view, this);
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
@@ -403,7 +475,7 @@ export class Hall {
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
-      rig.follow(goal, dt, CAMERA_STIFFNESS);
+      rig.follow(goal, dt, this.riding ? RIDE_STIFFNESS : CAMERA_STIFFNESS);
       mouse.sx += (mouse.x - mouse.sx) * toward(dt, 3);
       mouse.sy += (mouse.y - mouse.sy) * toward(dt, 3);
     }

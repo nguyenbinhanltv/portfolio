@@ -232,6 +232,35 @@ export class Post {
     );
   }
 
+  /** Builds all shaders, so that the first frame does not wait for them. */
+  compile(renderer: THREE.WebGLRenderer): Promise<unknown> {
+    const { halve, soft, air, down, up, lens } = this;
+    return Promise.all(
+      [halve, soft, air, down, up, lens].map((shader) => {
+        this.quad.material = shader;
+        renderer.setRenderTarget(shader === lens ? null : this.halved);
+        return renderer.compileAsync(this.quad, this.camera);
+      }),
+    );
+  }
+
+  /** Every shader once, each into a picture like the one it draws later. */
+  passes(renderer: THREE.WebGLRenderer): (() => void)[] {
+    const { halve, soft, air, down, up, lens } = this;
+    return [
+      () => this.pass(renderer, halve, this.halved),
+      () => this.pass(renderer, soft, this.blurred),
+      () => this.pass(renderer, air, this.airLight),
+      () => this.pass(renderer, down, this.downs[0]!),
+      () => this.pass(renderer, up, this.ups[0]!),
+      () => {
+        this.pass(renderer, lens, null);
+        // Nobody should see this half-made picture.
+        renderer.clear();
+      },
+    ];
+  }
+
   resize(width: number, height: number): void {
     const half = (n: number, times: number) => Math.max(2, n >> times);
     this.main.setSize(width, height);

@@ -218,7 +218,7 @@ void main() {
 const fillRandom = (random: Random, count: number, size: number) =>
   Float32Array.from({ length: count * size }, random);
 
-function points(
+export function points(
   attributes: Record<string, THREE.BufferAttribute>,
   vertexShader: string,
   uniforms: THREE.ShaderMaterialParameters["uniforms"],

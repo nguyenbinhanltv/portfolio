@@ -133,6 +133,12 @@ export class Water {
     this.quad.frustumCulled = false;
   }
 
+  /** Builds the shader, so that the first wave does not wait for it. */
+  compile(renderer: THREE.WebGLRenderer): Promise<unknown> {
+    renderer.setRenderTarget(this.targets[1]);
+    return renderer.compileAsync(this.quad, this.camera);
+  }
+
   drop(x: number, z: number, at: number, strength: number): void {
     const [inX, inZ] = overWater(x, z);
     this.drops.push({ x: inX, z: inZ, at, strength });

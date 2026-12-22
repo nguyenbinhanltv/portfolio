@@ -323,6 +323,20 @@ main :is(a, button),
 .solid {
   pointer-events: auto;
 }
+/* While the camera follows a request, the words make room for it. */
+main {
+  transition:
+    opacity 0.5s,
+    visibility 0.5s;
+}
+.riding main {
+  visibility: hidden;
+  opacity: 0;
+}
+/* Up close, names come down as far as the controls. */
+.riding #labels {
+  mask-image: linear-gradient(0deg, #0000 100px, #000 150px);
+}
 .live {
   display: flex;
   flex-direction: column;

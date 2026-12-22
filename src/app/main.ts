@@ -60,6 +60,21 @@ function drop(id: string): void {
   readout();
 }
 
+/** A request can be followed from where it starts: a screen or a device. */
+const isStart = (id: string | undefined) =>
+  world?.def.nodes.some((n) => n.id === id && (n.kind === "client" || n.kind === "device"));
+
+/** Clicking where requests start follows one. Clicking any other shape takes it down. */
+function press(id: string | undefined): void {
+  if (!id) hall?.leave();
+  else if (hall && isStart(id)) hall.ride(id);
+  else drop(id);
+  readout();
+}
+
+const time = (seconds: number) =>
+  seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(1)} s`;
+
 function trace(id: string | undefined): void {
   if (id === traced) return;
   traced = id;
@@ -105,16 +120,14 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
 function readout(): void {
   if (!world) return;
   const { success, latency, waiting, instances, def, nodes } = world;
+  const riding = hall?.riding;
+  document.body.classList.toggle("riding", !!riding);
   metric(
     "success",
     `${(success * 100).toFixed(success > 0.9995 ? 0 : 1)}%`,
     success < 0.95 ? "bad" : success < 0.995 ? "warn" : "",
   );
-  metric(
-    "latency",
-    latency < 1 ? `${Math.round(latency * 1000)} ms` : `${latency.toFixed(1)} s`,
-    latency > 1.5 ? "bad" : latency > 0.4 ? "warn" : "",
-  );
+  metric("latency", time(latency), latency > 1.5 ? "bad" : latency > 0.4 ? "warn" : "");
   metric("waiting", String(Math.round(waiting * JOBS_PER_UNIT)));
   metric("instances", String(instances));
 
@@ -124,17 +137,29 @@ function readout(): void {
     const hot = isOverloaded(s);
     const jobs = Math.round(s.queued * JOBS_PER_UNIT);
     let note = "";
+    const spent = riding?.spent.get(n.id);
     if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    else if (spent !== undefined) note = time(spent);
+    else if (riding && isStart(n.id)) note = "";
+    else if (traced === n.id && isStart(n.id)) note = "follow a request";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
-    const apart = traced ? !near.has(n.id) : focus.length > 0 && !focus.includes(n.id);
+    const apart = riding
+      ? !riding.route.includes(n.id)
+      : traced
+        ? !near.has(n.id)
+        : focus.length > 0 && !focus.includes(n.id);
     const far = apart ? "far" : "";
     put(button, "className", s.down > 0 ? "down" : hot ? "hot" : far);
     put(
       button,
       "ariaLabel",
-      s.down > 0 ? `${n.label} is down. Bring it back` : `Take ${n.label} down`,
+      isStart(n.id)
+        ? `Follow a request from ${n.label}`
+        : s.down > 0
+          ? `${n.label} is down. Bring it back`
+          : `Take ${n.label} down`,
     );
     put(button.lastElementChild!, "textContent", note);
   });
@@ -364,11 +389,14 @@ async function openHall(): Promise<void> {
 
 loadInput.addEventListener("input", () => setLoad(Number(loadInput.value)));
 autoscaleInput.addEventListener("change", () => (controls.autoscale = autoscaleInput.checked));
-const wasDrag = turning(canvas, () => hall?.orbit);
+const wasDrag = turning(
+  canvas,
+  () => hall?.orbit,
+  () => hall?.leave(),
+);
 for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {
-    const id = surface === canvas && wasDrag() ? undefined : nodeOf(e);
-    if (id) drop(id);
+    if (surface === labels || !wasDrag()) press(nodeOf(e));
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {
@@ -395,10 +423,12 @@ addEventListener(
   () => {
     // The shapes move away from under a resting pointer.
     trace(undefined);
+    hall?.leave();
     follow();
   },
   { passive: true },
 );
+document.addEventListener("keydown", (e) => e.key === "Escape" && hall?.leave());
 /** Milliseconds for the words of a page to leave. They fade while the next page loads. */
 const LEAVE = 220;
 document.addEventListener("astro:before-preparation", (e) => {
