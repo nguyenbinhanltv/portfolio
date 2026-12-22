@@ -1,3 +1,4 @@
+import { unpack } from "../places";
 import { describe, expect, it } from "vitest";
 import { poseFor } from "../shots";
 import { FORMS, type FormName } from "./registry";
@@ -15,7 +16,7 @@ describe.each(Object.keys(FORMS) as FormName[])("%s", (name) => {
     expect(info.size.wide).toBeLessThanOrEqual(5);
     let wide = 0;
     for (let i = 0; i < COUNT; i++) {
-      const [x, y, z] = [rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!];
+      const [x, y, z] = [unpack(rest[i * 4]!), unpack(rest[i * 4 + 1]!), unpack(rest[i * 4 + 2]!)];
       expect(Number.isFinite(x + y + z)).toBe(true);
       expect(y).toBeGreaterThan(-0.06);
       expect(y).toBeLessThan(info.size.tall);

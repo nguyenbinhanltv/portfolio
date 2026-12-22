@@ -11,10 +11,10 @@ test("the random numbers do not loop", () => {
 
 test.each(systems)("$slug spreads its dots instead of stacking them", (def) => {
   const count = 20_000;
-  const position = new Float32Array(count * 3);
+  const position = new Int16Array(count * 4);
   sampleSystem(def, "wide", seededRandom(7), position);
   const places = new Set<string>();
-  for (let i = 0; i < count; i++) places.add(position.slice(i * 3, i * 3 + 3).join());
+  for (let i = 0; i < count; i++) places.add(position.slice(i * 4, i * 4 + 3).join());
   expect(places.size).toBeGreaterThan(count * 0.95);
 });
 

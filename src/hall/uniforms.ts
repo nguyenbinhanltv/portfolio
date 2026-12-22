@@ -50,6 +50,8 @@ export function createUniforms() {
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** On the way back from an outage: 0 lies on the water, 1 hangs in its place. */
     uRise: { value: list(MAX_NODES, () => 1) },
+    /** The outline that keeps the place of a fallen shape: how much is seen, the share mended, storeys. */
+    uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
     /**
      * A standby beside the first copy: how far it stands from there along x and y, how much of the
      * first still lies on the floor, and how far it has moved into its place.

@@ -17,6 +17,8 @@ import {
   RISING,
   WORKING,
 } from "./shaders";
+import { Outline } from "./outline";
+import { pack, REACH, unpack } from "./places";
 import { glassFor, Shells } from "./shells";
 import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
 import { seededRandom, type Random } from "./random";
@@ -30,6 +32,7 @@ ${AIR_GLSL}
 ${WORKING}
 ${RISING}
 ${STACK}
+const float REACH = ${REACH.toFixed(1)};
 attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
@@ -47,12 +50,13 @@ ${TOWER_GLSL}
 // The same arc that the traffic takes.
 vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
 void main() {
+  vec3 spot = position * REACH, start = aFrom * REACH, rest0 = aRest0 * REACH, rest1 = aRest1 * REACH;
   // The nodes share the dots in turn. See sampleSystem.
   int k = gl_VertexID % int(uCount);
   vec4 s = uN[k], aside = uAside[k];
   vec3 c = uC[k], first = c - vec3(aside.xy, ${NEARER.toFixed(2)} * aside.w);
   vec3 rd = aSeed.xyz - .5;
-  vec3 l = position - first;
+  vec3 l = spot - first;
   // A standby has taken over. Three dots in ten are what is left of the first copy.
   bool wreck = aside.z > 0. && fract(aSeed.z * 31.) < .3;
   // What was written last had not reached it yet. It lies there as well, white among the red.
@@ -68,7 +72,7 @@ void main() {
   }
 
   // Changing system: staggered left to right, thrown outward on the way.
-  float delay = clamp((aFrom.x + 5.) / 10., 0., 1.) * .45 + aSeed.x * .2;
+  float delay = clamp((start.x + 5.) / 10., 0., 1.) * .45 + aSeed.x * .2;
   float t = clamp((uMix - delay) / .35, 0., 1.);
   float e = t * t * (3. - 2. * t);
   float mid = 4. * e * (1. - e);
@@ -120,7 +124,7 @@ void main() {
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
-  vec3 p = mix(aFrom, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
+  vec3 p = mix(start, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
   p.y += mid * .5 * aSeed.w;
 
   // First arrival: every node winds up out of the basin as a strand of its own, one after another,
@@ -144,17 +148,17 @@ void main() {
   float part = 0., ember = 0., flight = 0., wire = 0., faint = 1.;
   if (uShown > 0.) {
     // From one form to the next they leave side by side, never all at once.
-    float swap = clamp(uSwap * 1.6 - aSeed.x * .25 - clamp((aRest0.x + 2.5) / 5., 0., 1.) * .35, 0., 1.);
+    float swap = clamp(uSwap * 1.6 - aSeed.x * .25 - clamp((rest0.x + 2.5) / 5., 0., 1.) * .35, 0., 1.);
     swap = swap * swap * (3. - 2. * swap);
     vec3 body = vec3(0.);
     if (swap < 1.) {
-      body = posed(aRest0, aFacing0, uMotion.x, uKnob.x, aSeed.x, skinward, part, faint);
+      body = posed(rest0, aFacing0, uMotion.x, uKnob.x, aSeed.x, skinward, part, faint);
       ember = 1. - step(.5, abs(part - uEmber.x));
     }
     if (swap > 0.) {
       vec3 facing;
       float other, left;
-      body = mix(body, posed(aRest1, aFacing1, uMotion.y, uKnob.y, aSeed.x, facing, other, left), swap);
+      body = mix(body, posed(rest1, aFacing1, uMotion.y, uKnob.y, aSeed.x, facing, other, left), swap);
       skinward = mix(skinward, facing, swap);
       ember = mix(ember, 1. - step(.5, abs(other - uEmber.y)), swap);
       faint = mix(faint, left, swap);
@@ -181,7 +185,7 @@ void main() {
   float stands = max(shown, built);
 
   // Dots above the level of the glass are idle: smaller and dimmer.
-  float tall = uTall[k], height = tall > 0. ? (position.y - first.y) / tall + .5 : 0.;
+  float tall = uTall[k], height = tall > 0. ? (spot.y - first.y) / tall + .5 : 0.;
   // The filled part has depth: bright at its surface, darker toward the bottom.
   float depth = tall > 0. ? clamp(s.x - height, 0., 1.) : 0.;
   float idle = tall > 0. ? smoothstep(-.02, .03, height - s.x) * (1. - s.y) * e * f : .4;
@@ -253,7 +257,7 @@ void main() {
   float w = uT * .8;
   // Wires stay still and fine, or they would look like rope.
   float fine = wire * shown;
-  p += vec3(sin(w + position.y * 4. + aSeed.x * 6.), sin(w * 1.3 + position.z * 4. + aSeed.y * 6.), sin(w * .7 + position.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine);
+  p += vec3(sin(w + spot.y * 4. + aSeed.x * 6.), sin(w * 1.3 + spot.z * 4. + aSeed.y * 6.), sin(w * .7 + spot.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine);
   vec2 push = airAt(p);
   p.xy += push * (.6 + .9 * aSeed.w) * (1. - down);
   float moved = length(push);
@@ -396,7 +400,7 @@ export function points(
 /** Where every dot of a system belongs, and its glass. */
 interface Body {
   layout: Layout;
-  to: Float32Array;
+  to: Int16Array;
   glass: THREE.BufferGeometry;
 }
 
@@ -406,6 +410,7 @@ export class Architecture {
   readonly dust: THREE.Points;
   readonly flow = list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1));
   private readonly shells: Shells;
+  private readonly outline: Outline;
   private readonly random = seededRandom(7);
   /** Four random numbers for every dot. 65535 stands for 1, which none of them reaches. */
   private readonly seeds: Uint16Array;
@@ -432,12 +437,13 @@ export class Architecture {
     // A plain loop: `from` takes four times as long, and there are up to half a million of them.
     this.seeds = new Uint16Array(count * 4);
     for (let i = 0; i < count * 4; i++) this.seeds[i] = random() * 65535;
-    this.from = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-    this.to = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+    const places = () => new THREE.BufferAttribute(new Int16Array(count * 4), 4, true);
+    this.from = places();
+    this.to = places();
     const withAir = { ...uniforms, tAir: { value: air.texture } };
 
     this.places = [0, 1].map(() => ({
-      rest: new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+      rest: places(),
       facing: new THREE.BufferAttribute(new Int8Array(count * 4), 4),
     }));
     const [first, second] = this.places;
@@ -474,9 +480,10 @@ export class Architecture {
     );
     this.dust = createDust(uniforms, air, quality.dust);
     this.shells = new Shells(uniforms);
+    this.outline = new Outline(uniforms);
     // Order matters: solid dots, then glass over the far ones, then the traffic.
     packets.renderOrder = this.dust.renderOrder = 2;
-    this.group.add(matter, ...this.shells.meshes, packets, this.dust);
+    this.group.add(matter, ...this.shells.meshes, this.outline.mesh, packets, this.dust);
   }
 
   /** Puts a form into one of the two places. Its numbers go to the GPU as they are, uncopied. */
@@ -498,7 +505,7 @@ export class Architecture {
   }
 
   /** Where the dots are now, stacked by instance, is where they set out from. */
-  private leave(from: Float32Array, to: Float32Array): void {
+  private leave(from: Int16Array, to: Int16Array): void {
     from.set(to);
     const nodes = this.def!.nodes.length;
     const { uN, uC, uTall } = this.uniforms;
@@ -507,11 +514,11 @@ export class Architecture {
       const layers = Array.from({ length: whole }, (_, i) => storey(i, whole));
       return { whole, layers, y: uC.value[k]!.y, tall: uTall.value[k]! };
     });
-    for (let i = 0; i < to.length / 3; i++) {
+    for (let i = 0; i < to.length / 4; i++) {
       const { whole, layers, y, tall } = stacks[i % nodes]!;
       if (whole < 2) continue;
       const [middle, height] = layers[instanceOf(this.seeds[i * 4 + 1]! / 65535, whole)]!;
-      from[i * 3 + 1] = y + middle * tall + (to[i * 3 + 1]! - y) * height;
+      from[i * 4 + 1] = pack(y + middle * tall + (unpack(to[i * 4 + 1]!) - y) * height);
     }
   }
 
@@ -529,7 +536,7 @@ export class Architecture {
     if (known?.layout === layout) return known;
     known?.glass.dispose();
     const count = this.seeds.length / 4;
-    const to = new Float32Array(count * 3);
+    const to = new Int16Array(count * 4);
     sampleSystem(def, layout, this.random, to);
     const body = { layout, to, glass: glassFor(def, layout) };
     this.bodies.set(def.slug, body);
@@ -553,18 +560,24 @@ export class Architecture {
     });
   }
 
+  /** Nothing is drawn while everything stands. */
+  set keeping(on: boolean) {
+    this.outline.mesh.visible = on;
+  }
+
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
   show(def: SystemDef, layout: Layout, morph: boolean): void {
     if (def.nodes.length > MAX_NODES || def.links.length > MAX_LINKS)
       throw new Error(`${def.slug} is too big for the hall`);
     const { to, glass } = this.prepare(def, layout);
-    const from = this.from.array as Float32Array;
-    if (morph) this.leave(from, this.to.array as Float32Array);
+    const from = this.from.array as Int16Array;
+    if (morph) this.leave(from, this.to.array as Int16Array);
     else from.set(to);
     this.to.array = to;
     this.from.needsUpdate = this.to.needsUpdate = true;
 
     this.shells.show(glass);
+    this.outline.mesh.geometry = glass;
     const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, layout)]));
     this.def = def;
     this.homes = [...centre.values()];
@@ -574,6 +587,7 @@ export class Architecture {
       this.uniforms.uC.value[i]!.copy(centre.get(n.id)!);
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
       this.uniforms.uRise.value[i] = 1;
+      this.uniforms.uKept.value[i]!.set(0, 0, n.min);
       this.uniforms.uAside.value[i]!.set(0, 0, 0, 0);
       this.uniforms.uCopy.value[i]!.set(this.berths[i]!.x, this.berths[i]!.y, 0, 0);
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);

@@ -29,6 +29,7 @@ import { Knot } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { settle, type Name } from "./names";
+import { mendedOf, seenOf, storeysOf } from "./outline";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
@@ -802,6 +803,7 @@ export class Hall {
     const dim = toward(dt, traced ? 9 : 4);
     const quick = toward(dt, 7);
     let effort = 0;
+    let keeping = false;
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
       const u = uniforms.uN.value[i]!;
@@ -849,11 +851,17 @@ export class Hall {
       // On the floor nobody sees them come and go.
       const lying = s.down > 0 || rise[i] === 0;
       u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
+      const kept = uniforms.uKept.value[i]!;
+      kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w);
+      kept.y = mendedOf(s);
+      kept.z = s.down > 0 ? storeysOf(s, n.min) : u.w;
+      keeping ||= kept.x > 0;
       const light = uniforms.uLit.value;
       light[i]! += (lit(n.id) - light[i]!) * dim;
       const open = uniforms.uOpen.value;
       open[i]! += (Number(n.id === inside) - open[i]!) * toward(dt, 1 / OPENS);
     });
+    this.architecture.keeping = keeping;
     this.effort += (effort - this.effort) * toward(dt, 2);
     const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
     this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);
