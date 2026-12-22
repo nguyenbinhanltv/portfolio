@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { SystemDef } from "../content/types";
+import type { NodeKind, SystemDef } from "../content/types";
 import { isOverloaded, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
@@ -21,11 +21,12 @@ import {
   type Quality,
 } from "./quality";
 import { Lamps } from "./lamps";
+import { lookInto, OPENS } from "./inside";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom } from "./room";
-import { count } from "./stack";
+import { count, stackHeight } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
@@ -92,6 +93,10 @@ const DRIPPING = [
 /** Light on the node under the pointer, and on those it has nothing to do with. 1 is normal. */
 const TRACED = 2;
 const STRANGER = 0.3;
+/** The same for everything beside a service that somebody looks into. */
+const BYSTANDER = 0.08;
+/** Shapes with something to see inside. */
+const CONTENTS: ReadonlySet<NodeKind> = new Set(["service", "store", "queue"]);
 /** At this much work a second, every dot of a connection is in use. */
 const FULL_FLOW = 4.5;
 
@@ -129,6 +134,8 @@ export class Hall {
   private near: ReadonlySet<string> = new Set();
   /** The request the camera follows, if any. */
   riding: Ride | undefined;
+  /** The service that the visitor looks into, if any. */
+  inside: string | undefined;
   width = 1;
   height = 1;
   layout: Layout = "wide";
@@ -314,8 +321,22 @@ export class Hall {
     this.riding = new Ride(this.world, from);
   }
 
-  leave(): void {
+  /** Goes close to a service and opens its glass, until `leave`. There is nothing in what is down. */
+  enter(id: string): boolean {
+    const node = this.world.def.nodes.find((n) => n.id === id);
+    if (!node || !CONTENTS.has(node.kind) || this.empty(id)) return false;
     this.riding = undefined;
+    this.inside = id;
+    return true;
+  }
+
+  private empty(id: string): boolean {
+    const { down, bypassed } = this.world.nodes[id]!;
+    return down > 0 || bypassed;
+  }
+
+  leave(): void {
+    this.riding = this.inside = undefined;
   }
 
   /** The node at this place on screen, once the shapes stand. */
@@ -458,7 +479,9 @@ export class Hall {
   /** Whether a fast screen shows a difference between 60 pictures a second and more. */
   private get moving(): boolean {
     const opening = this.intro < 5 || this.uniforms.uMix.value < 1;
-    return opening || this.riding !== undefined || this.travel > STEADY;
+    return (
+      opening || this.riding !== undefined || this.inside !== undefined || this.travel > STEADY
+    );
   }
 
   /** Lines first, then surfaces under the moon, then the lamps, then matter. */
@@ -488,6 +511,7 @@ export class Hall {
     this.uniforms.uC.value[this.world.def.nodes.findIndex((n) => n.id === id)]!;
 
   private follow(dt: number): void {
+    if (this.inside && this.empty(this.inside)) this.leave();
     this.riding?.step(dt, this.world);
     if (this.riding?.over) this.leave();
     // Without motion only the light moves on, from one service to the next.
@@ -505,8 +529,9 @@ export class Hall {
 
   private readWorld(dt: number): void {
     const { world, uniforms, focus, riding } = this;
-    const { traced, near } = this;
+    const { traced, near, inside } = this;
     const lit = (id: string) => {
+      if (inside) return id === inside ? 1 : BYSTANDER;
       if (riding?.closing) return riding.shines(id) ? TRACED : STRANGER;
       if (riding) return id === riding.here ? TRACED : riding.passed(id) ? 1 : STRANGER;
       if (id === traced) return TRACED;
@@ -548,6 +573,8 @@ export class Hall {
       u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
       const light = uniforms.uLit.value;
       light[i]! += (lit(n.id) - light[i]!) * dim;
+      const open = uniforms.uOpen.value;
+      open[i]! += (Number(n.id === inside) - open[i]!) * toward(dt, 1 / OPENS);
     });
     this.effort += (effort - this.effort) * toward(dt, 2);
     const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
@@ -561,10 +588,16 @@ export class Hall {
         ? riding.closing
           ? riding.takes(from, to)
           : riding.link?.[0] === from && riding.link[1] === to
-        : from === traced || to === traced;
+        : from === (inside ?? traced) || to === (inside ?? traced);
       // Nothing hangs between two nodes that both lie on the floor.
       const gone = world.nodes[from]!.down > 0 && world.nodes[to]!.down > 0;
-      const goal = gone ? 0 : traced || riding ? (own ? TRACED : STRANGER) : lit(from) * lit(to);
+      const goal = gone
+        ? 0
+        : inside || traced || riding
+          ? own
+            ? TRACED
+            : STRANGER
+          : lit(from) * lit(to);
       f.z += (goal - f.z) * dim;
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
@@ -584,6 +617,7 @@ export class Hall {
   private goal(): Pose {
     if (this.riding && !this.riding.closing && !this.options.reducedMotion)
       return rideAlong(this.gaze, this.layout);
+    if (this.inside && !this.options.reducedMotion) return this.closeTo(this.inside);
     const pose = poseFor(this.view, this);
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
@@ -591,6 +625,17 @@ export class Hall {
       if (this.focus.has(n.id)) middle.add(this.uniforms.uC.value[i]!);
     });
     return leanTo(pose, middle.divideScalar(this.focus.size));
+  }
+
+  private closeTo(id: string): Pose {
+    const i = this.world.def.nodes.findIndex((n) => n.id === id);
+    const { x, y, z } = this.uniforms.uC.value[i]!;
+    const one = this.uniforms.uTall.value[i]!;
+    // A stack grows upward from its foot.
+    const tall = one * stackHeight(this.uniforms.uN.value[i]!.w);
+    const wide = nodeScale(this.layout) * (this.world.def.nodes[i]!.kind === "queue" ? 1.5 : 1);
+    const shape = { x, y: y + (tall - one) / 2, z, tall, wide };
+    return lookInto(shape, this.layout, this.width / this.height);
   }
 
   private moveCamera(dt: number): void {
