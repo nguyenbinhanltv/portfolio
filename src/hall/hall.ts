@@ -67,6 +67,7 @@ export class Hall {
   width = 1;
   height = 1;
   portrait = false;
+  hidden = 0;
 
   private readonly rig: Rig;
   private readonly target = new THREE.Vector3();
@@ -288,7 +289,7 @@ export class Hall {
     this.labels.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * (this.portrait ? 0.74 : 1.14);
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * (this.portrait ? 0.86 : 1.14);
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;
@@ -301,6 +302,8 @@ export class Hall {
     const { canvas } = this.options;
     this.width = Math.max(1, canvas.clientWidth);
     this.height = Math.max(1, canvas.clientHeight);
+    // The canvas is as tall as the screen without the address bar, the page starts out shorter.
+    this.hidden = Math.max(0, this.height - document.documentElement.clientHeight);
     const ratio = Math.min(devicePixelRatio || 1, this.quality.dpr);
     const w = Math.max(2, Math.floor(this.width * ratio));
     const h = Math.max(2, Math.floor(this.height * ratio));

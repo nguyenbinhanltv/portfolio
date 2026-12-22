@@ -18,7 +18,7 @@ export function seededRandom(seed: number): Random {
 /** Where a node hangs in the hall, in metres. Portrait screens run the flow top to bottom. */
 export function placeNode({ at: [x, y, z] }: SystemNode, portrait: boolean): THREE.Vector3 {
   return portrait
-    ? new THREE.Vector3(y * 1.75, 3.45 - x * 1.42, z * 0.8)
+    ? new THREE.Vector3(y * 2.35, 3.6 - x * 1.95, z * 0.8)
     : new THREE.Vector3(x * 2.7, 3.35 - y * 1.95, z * 1.7);
 }
 
@@ -93,7 +93,7 @@ export const HEIGHT: Record<NodeKind, number> = {
   device: 1,
   external: 0,
 };
-export const nodeScale = (portrait: boolean) => (portrait ? 0.76 : 1.22);
+export const nodeScale = (portrait: boolean) => (portrait ? 0.9 : 1.22);
 
 /** Fills `position` (xyz) and `owner` (node index), giving every node an equal share of points. */
 export function sampleSystem(

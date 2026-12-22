@@ -30,6 +30,8 @@ export interface Frame {
   width: number;
   height: number;
   portrait: boolean;
+  /** Pixels at the bottom that a phone hides behind its address bar. */
+  hidden?: number;
 }
 
 export const OPENING = "opening";
@@ -62,6 +64,13 @@ const POSES: Record<string, Pose> = {
 /** Here the system is only light in the air, so nothing competes with the words. */
 const DISSOLVED = new Set(["lab", "about"]);
 
+/** Portrait screens, in pixels: the menu on top, and the words with their margin below. */
+const MENU = 88;
+const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, project: 140 };
+/** Size of a portrait system with its labels, in metres. */
+const SYSTEM_TALL = 7.3;
+const SYSTEM_WIDE = 4.5;
+
 const KEYS = ["turn", "height", "back", "look", "fov", "shift", "lift"] as const;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -80,13 +89,31 @@ export function dissolved(view: View): number {
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   const pose = { ...(POSES[name] ?? POSES[OPENING]!) };
   if (frame.portrait) {
-    // A phone is narrow, so it keeps a third of each turn and steps back. The words stand below.
-    pose.turn *= 0.35;
-    pose.height = mix(2.6, pose.height, 0.5);
-    pose.back = name === OPENING ? 16.4 : 15.6;
-    pose.look = 3.5;
+    // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
+    pose.turn *= 0.6;
+    pose.shift = 0;
+    if (DISSOLVED.has(name)) {
+      // No system to fit, so these keep their own height and lens, a little wider.
+      pose.fov += 6;
+      pose.lift = 0.16;
+      return pose;
+    }
+    // Step back until the system fits between the menu and the words.
+    const words = textBeside ? frame.height * 0.4 : (WORDS[name] ?? WORDS.project!);
+    const room = frame.height - (frame.hidden ?? 0) - words - MENU;
+    const scale = Math.min(room / SYSTEM_TALL, (frame.width - 24) / SYSTEM_WIDE);
     pose.fov = 44;
-    pose.lift = name === OPENING ? 0.12 : 0.13;
+    pose.look = 3.6;
+    pose.back = frame.height / (2 * scale * Math.tan((pose.fov * Math.PI) / 360));
+    // Labels hang below their shapes, so the middle of the picture sits a little low.
+    pose.lift = 0.5 - (MENU + room / 2 - 0.45 * scale) / frame.height;
+    return pose;
+  }
+  if (frame.height < 480) {
+    // A phone on its side: words on the left, the system on the right.
+    pose.back *= 0.9;
+    pose.shift = 0.17;
+    pose.lift = 0.07;
     return pose;
   }
   // Squarer windows cut the sides off, so step back.
