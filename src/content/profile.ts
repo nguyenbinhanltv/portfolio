@@ -8,21 +8,25 @@ export const profile = {
   ] as [label: string, href: string][],
 };
 
-export const lab: [name: string, text: string][] = [
+export const lab: [name: string, tag: string, text: string][] = [
   [
     "AAA Studio",
+    "three.js",
     "A browser editor for three.js scenes, with materials, lighting and post effects tuned live.",
   ],
   [
     "Multiplayer browser game",
+    "WebGPU",
     "A solo-built online world on WebGPU with a server that replays every fight. 68 draw calls a frame.",
   ],
   [
     "FitSync 3D",
+    "Body scans",
     "3D body scans next to heart rate, steps and weight from Apple, Android and Polar wearables.",
   ],
   [
     "AI document reading",
+    "OCR",
     "Paper invoices photographed on a phone, read by OCR and matched in the accounting system, for Japanese companies.",
   ],
 ];
@@ -31,7 +35,7 @@ export const experience: [name: string, when: string, text: string][] = [
   [
     "MetaGRIT",
     "Since August 2024",
-    "Technical manager and tech lead. Architecture and delivery for Japanese enterprise clients, with teams of up to 9 engineers.",
+    "Technical manager and tech lead. Architecture and delivery for Japanese enterprise clients, on platforms with 100,000+ users and 1,500+ stores. Teams of up to 9 engineers.",
   ],
   [
     "OLEQIMA",

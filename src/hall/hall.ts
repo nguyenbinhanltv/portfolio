@@ -11,8 +11,10 @@ import { placeNode } from "./shapes";
 import { createUniforms } from "./uniforms";
 
 export interface Shot {
-  /** The opening view steps back further on phones, to leave room for the headline. */
+  /** The opening view steps back further on phones, to leave room for the controls. */
   opening: boolean;
+  /** Project pages keep text on the left, so the system moves right to make room. */
+  textBeside: boolean;
   /** Neighbouring sections get different angles, so scrolling moves the camera. */
   index: number;
 }
@@ -85,6 +87,7 @@ export class Hall {
   private frames = 0;
   private intro: number;
   private request = 0;
+  private lost = false;
 
   constructor(private readonly options: HallOptions) {
     const { canvas, coarsePointer, reducedMotion } = options;
@@ -130,6 +133,17 @@ export class Hall {
     addEventListener("pointerup", (e) => e.pointerType === "touch" && this.rest());
     addEventListener("pointercancel", () => this.rest());
     document.documentElement.addEventListener("pointerleave", () => this.rest());
+    // three.js rebuilds its GPU state by itself. Until then the canvas shows its CSS gradient.
+    canvas.addEventListener("webglcontextlost", () => {
+      this.lost = true;
+      this.pause();
+      options.onLabels(this.labels, false);
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.lost = false;
+      this.resize();
+      this.resume();
+    });
     this.resume();
   }
 
@@ -161,7 +175,7 @@ export class Hall {
   }
 
   resume(): void {
-    if (this.request) return;
+    if (this.request || this.lost) return;
     this.last = performance.now();
     const loop = (now: number) => {
       this.request = requestAnimationFrame(loop);
@@ -237,15 +251,19 @@ export class Hall {
     const { shot, eye, eyeGoal, lens, lensGoal, mouse, camera, options } = this;
     const aspect = this.width / this.height;
     if (this.portrait) {
-      eyeGoal.set(0, 2.6, shot.opening ? 17.5 : 15.6);
-      Object.assign(lensGoal, { fov: 44, shift: 0, lift: shot.opening ? -0.125 : 0.13 });
+      // The words stand at the bottom, so the system is lifted above them. The controls need a bit more room.
+      eyeGoal.set(0, 2.6, shot.opening ? 16.4 : 15.6);
+      Object.assign(lensGoal, { fov: 44, shift: 0, lift: shot.opening ? 0.12 : 0.13 });
     } else {
       // The hall is round, so walking sideways turns the whole room.
       const side = shot.opening ? 0 : SIDE_STEPS[shot.index % SIDE_STEPS.length]! * 2.6;
       const back = 12.6 + Math.max(0, 1.6 - aspect) * 5;
       eyeGoal.set(side, 1.9 + (shot.index % 2) * 0.5, back);
-      if (shot.opening) Object.assign(lensGoal, { fov: 53, shift: 0, lift: 0.045 });
-      else Object.assign(lensGoal, { fov: 48, shift: this.width > 1000 ? 0.15 : 0.13, lift: 0.03 });
+      if (shot.opening) Object.assign(lensGoal, { fov: 49, shift: 0, lift: 0.05 });
+      else if (shot.textBeside)
+        Object.assign(lensGoal, { fov: 48, shift: this.width > 1000 ? 0.15 : 0.13, lift: 0.03 });
+      // Nothing stands beside the system here, so it takes the middle and a longer lens.
+      else Object.assign(lensGoal, { fov: 45, shift: 0, lift: 0.05 });
     }
     const k = options.reducedMotion ? 1 : toward(dt, 2.2);
     eye.lerp(eyeGoal, k);

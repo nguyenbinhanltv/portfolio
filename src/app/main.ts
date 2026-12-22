@@ -107,6 +107,7 @@ function tick(seconds: number): void {
 
 const shotOf = (section: HTMLElement): Shot => ({
   opening: "opening" in section.dataset,
+  textBeside: section.classList.contains("work"),
   index: Math.max(0, sections.indexOf(section)),
 });
 

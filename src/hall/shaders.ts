@@ -34,7 +34,11 @@ vec3 lightFrom(vec3 a) { return uCool * a.x + uWarm * a.y + uGlow * uHolo * a.z;
 export const HALL_FRAGMENT = /* glsl */ `
 ${HALL}
 vec3 fog(vec3 c, vec3 p, vec3 eye) {
-  return mix(uCool * .012, c, exp(-length(p - eye) * .013));
+  // Air starts to count behind the system, about 9 m out. Far walls sink back, the system does not.
+  float far = max(length(p - eye) - 9., 0.);
+  // Thicker near the ground, so the lamps glow through it and the oculus stays crisp.
+  float air = 1. - exp(-far * mix(.075, .035, smoothstep(0., 9., p.y)));
+  return mix(c, uCool * .022, air);
 }
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
