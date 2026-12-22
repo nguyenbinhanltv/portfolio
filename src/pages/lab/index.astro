@@ -9,10 +9,15 @@ const MANY = 12;
 
 const groups = grouped(await getCollection("lab"));
 const all = groups.flatMap(([, projects]) => projects);
+const form = all[0] && formOf(all[0].data);
 ---
 
-<Page title="Lab" description="Personal projects by An Nguyen: 3D tools, AI tooling and games.">
-  <section class="solid list" id="top" data-view="lab" data-form={all[0] && formOf(all[0].data)}>
+<Page
+  title="Lab"
+  description="Personal projects by An Nguyen: 3D tools, AI tooling and games."
+  picture={form}
+>
+  <section class="solid list" id="top" data-view="lab" data-form={form}>
     <div class="wrap">
       <h1>Lab</h1>
       {all.length > MANY && (

@@ -18,7 +18,7 @@ interface Props {
 const { system, next } = Astro.props;
 ---
 
-<Page title={system.title} description={system.summary}>
+<Page title={system.title} description={system.summary} picture={system.slug}>
   <section class="live work" id="top" data-system={system.slug}>
     <div>
       <h1>{system.title}</h1>

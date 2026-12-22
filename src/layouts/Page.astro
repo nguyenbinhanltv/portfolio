@@ -7,13 +7,16 @@ import { profile } from "../content/profile";
 interface Props {
   title?: string;
   description: string;
+  /** Its picture in link previews: a file in public/share, made by `pnpm pictures`. */
+  picture?: string;
 }
-const { title, description } = Astro.props;
+const { title, description, picture = "home" } = Astro.props;
 const fullTitle = title ? `${title} | ${profile.name}` : `${profile.name}, ${profile.role}`;
 const base = import.meta.env.BASE_URL;
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
 const inLab = Astro.url.pathname.startsWith(`${base}lab/`);
 const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
+const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site);
 ---
 
 <!doctype html>
@@ -29,6 +32,18 @@ const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
     <meta property="og:type" content="website" />
     {canonical && <link rel="canonical" href={canonical} />}
     {canonical && <meta property="og:url" content={canonical} />}
+    {preview && (
+      <>
+        <meta property="og:image" content={preview} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta
+          property="og:image:alt"
+          content="A round concrete hall with a shape of light over the water"
+        />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <ClientRouter />
   </head>
