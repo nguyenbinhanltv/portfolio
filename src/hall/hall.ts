@@ -4,6 +4,9 @@ import { Air } from "./air";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
 import { Floor } from "./floor";
+import type { FormName } from "./forms/registry";
+import { Relay } from "./forms/relay";
+import type { Cut, Order } from "./forms/worker";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { neighbours, pick, type Target } from "./pick";
@@ -86,6 +89,20 @@ export class Hall {
   private readonly scratch = new THREE.Vector3();
   private readonly labels: Label[] = [];
 
+  /** Forms are cut on another thread, then handed over here. */
+  private readonly worker = new Worker(new URL("./forms/worker.ts", import.meta.url), {
+    type: "module",
+  });
+  private readonly relay = new Relay(
+    (name) => this.worker.postMessage({ name, count: this.quality.particles } satisfies Order),
+    (slot, cut) => {
+      this.architecture.place(slot, cut);
+      this.statue = cut.info.size;
+    },
+  );
+  /** Size of the form in the hall, for the camera. */
+  statue: { tall: number; wide: number } | undefined;
+
   private last = 0;
   private frames = 0;
   private intro: number;
@@ -131,6 +148,7 @@ export class Hall {
       this.architecture.group,
     );
 
+    this.worker.onmessage = ({ data }: MessageEvent<Cut>) => this.relay.deliver(data);
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
     this.architecture.show(this.world.def, this.layout, false);
@@ -197,6 +215,11 @@ export class Hall {
     return pick(targets, x, y);
   }
 
+  /** Gathers the dust into this form wherever a Lab shot is on. */
+  stage(form: FormName): void {
+    this.relay.want(form);
+  }
+
   aim(view: View): void {
     this.view = view;
   }
@@ -241,10 +264,14 @@ export class Hall {
     this.readWorld(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
-    const { uAway, uFigure, uTower } = uniforms;
+    const { uAway, uShown, uTower } = uniforms;
     const ease = this.options.reducedMotion ? 1 : toward(dt, 2.6);
     uAway.value += (away - uAway.value) * ease;
-    uFigure.value += (gathered(this.view, "lab") - uFigure.value) * ease;
+    // Nothing gathers before there is a form to gather into.
+    const shown = this.relay.shown ? gathered(this.view, "lab") : 0;
+    uShown.value += (shown - uShown.value) * ease;
+    this.relay.step(dt, this.options.reducedMotion || uShown.value * uAway.value < 0.02);
+    uniforms.uSwap.value = this.relay.swap;
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     this.moveCamera(dt);
 

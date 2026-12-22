@@ -1,15 +1,16 @@
 ---
 import { getCollection } from "astro:content";
-import { grouped, years } from "../../content/project";
+import { formOf, grouped, years } from "../../content/project";
 import Page from "../../layouts/Page.astro";
 import Rows from "../../layouts/Rows.astro";
 
 const groups = grouped(await getCollection("lab"));
+const first = groups[0]?.[1][0];
 const base = import.meta.env.BASE_URL;
 ---
 
 <Page title="Lab" description="Personal projects by An Nguyen: 3D tools, AI tooling and games.">
-  <section class="solid" id="top" data-view="lab">
+  <section class="solid" id="top" data-view="lab" data-form={first && formOf(first.data)}>
     <div class="wrap">
       <h1>Lab</h1>
       {groups.map(([heading, projects]) => (

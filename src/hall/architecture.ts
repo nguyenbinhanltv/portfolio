@@ -1,36 +1,34 @@
 import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
-import { FIGURE_GLSL, sampleFigure } from "./figure";
+import { FORM_GLSL } from "./forms/motion";
+import { MAX_PARTS, MOTIONS } from "./forms/types";
+import type { Cut } from "./forms/worker";
 import { TOWER_GLSL } from "./tower";
 import type { Quality } from "./quality";
 import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES, WORKING } from "./shaders";
 import { Shells } from "./shells";
-import {
-  HEIGHT,
-  nodeScale,
-  placeNode,
-  sampleSystem,
-  seededRandom,
-  type Layout,
-  type Random,
-} from "./shapes";
+import { HEIGHT, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
+import { seededRandom, type Random } from "./random";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
 const matterVertex = /* glsl */ `
 ${HALL}
 ${AIR_GLSL}
 ${WORKING}
-${FIGURE_GLSL}
-${TOWER_GLSL}
-attribute vec3 aFrom, aRest;
-attribute vec4 aFacing;
+attribute vec3 aFrom, aRest0, aRest1;
+attribute vec4 aFacing0, aFacing1;
 attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
-uniform float uMix, uPx, uForm, uSize, uAway, uCount, uFigure, uTower;
+uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
+// The two places a form can stand in, and how far the dots are from the first to the second.
+uniform float uSwap, uParts[${MAX_PARTS}];
+uniform vec2 uMotion, uEmber;
 varying vec4 vC;
+${FORM_GLSL}
+${TOWER_GLSL}
 void main() {
   int k = int(aOwner + .5);
   vec4 s = uN[k];
@@ -62,12 +60,33 @@ void main() {
   float away = clamp(uAway * 1.4 - aSeed.w * .4, 0., 1.);
   away = away * away * (3. - 2. * away);
   vec3 drift = vec3(rd.x * 15., 1. + aSeed.y * 8., rd.z * 10.) + sin(uT * .2 + aSeed.zxy * 6.) * .3;
-  // In the Lab they gather again, as a person walking on the water.
-  float figure = clamp(uFigure * 1.5 - aSeed.y * .5, 0., 1.);
-  figure = figure * figure * (3. - 2. * figure);
-  vec3 body = aRest, skinward = aFacing.xyz / 127.;
-  if (uFigure > 0.) walk(body, skinward, aFacing.w, uT);
-  drift = mix(drift, body, figure);
+  // In the Lab they gather again, as the form of a project.
+  float shown = clamp(uShown * 1.5 - aSeed.y * .5, 0., 1.);
+  shown = shown * shown * (3. - 2. * shown);
+  vec3 skinward = vec3(0.);
+  float part = 0., ember = 0., flight = 0., wire = 0.;
+  if (uShown > 0.) {
+    // From one form to the next they leave side by side, never all at once.
+    float swap = clamp(uSwap * 1.6 - aSeed.x * .25 - clamp((aRest0.x + 2.5) / 5., 0., 1.) * .35, 0., 1.);
+    swap = swap * swap * (3. - 2. * swap);
+    vec3 body = vec3(0.);
+    if (swap < 1.) {
+      body = posed(aRest0, aFacing0, uMotion.x, skinward, part);
+      ember = 1. - step(.5, abs(part - uEmber.x));
+    }
+    if (swap > 0.) {
+      vec3 facing;
+      float other;
+      body = mix(body, posed(aRest1, aFacing1, uMotion.y, facing, other), swap);
+      skinward = mix(skinward, facing, swap);
+      ember = mix(ember, 1. - step(.5, abs(other - uEmber.y)), swap);
+      if (swap > .5) part = other;
+    }
+    flight = 4. * swap * (1. - swap);
+    body += rd * flight * vec3(1.2, 1.5, 1.8);
+    wire = 1. - min(length(skinward), 1.);
+    drift = mix(drift, body, shown);
+  }
   // In About they go up as a tower, storey by storey.
   float built = 0., warm = 0., level = 0.;
   if (uTower > 0.) {
@@ -79,9 +98,9 @@ void main() {
     skinward = mix(skinward, wall, built);
   }
   p = mix(p, drift, away);
-  figure *= away;
+  shown *= away;
   built *= away;
-  float stands = max(figure, built);
+  float stands = max(shown, built);
 
   // Dots above the level of the glass are idle: smaller and dimmer.
   float tall = uTall[k], height = tall > 0. ? (position.y - c.y) / tall + .5 : 0.;
@@ -96,14 +115,16 @@ void main() {
   p = mix(p, ground, down * (1. - stands));
 
   float w = uT * .8;
-  p += vec3(sin(w + position.y * 4. + aSeed.x * 6.), sin(w * 1.3 + position.z * 4. + aSeed.y * 6.), sin(w * .7 + position.x * 4. + aSeed.z * 6.)) * .010;
+  // Wires stay still and fine, or they would look like rope.
+  float fine = wire * shown;
+  p += vec3(sin(w + position.y * 4. + aSeed.x * 6.), sin(w * 1.3 + position.z * 4. + aSeed.y * 6.), sin(w * .7 + position.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine);
   vec2 push = airAt(p);
   p.xy += push * (.6 + .9 * aSeed.w) * (1. - down);
   float moved = length(push);
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * uPx / -mv.z);
+  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * uPx / -mv.z);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
@@ -132,12 +153,16 @@ void main() {
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // Faint on the water, full once it has left it.
-  if (figure > 0.) {
+  if (shown > 0.) {
     // Moon on the shoulders, lamps from below, and the line of a body scan passing up and down.
     float scan = exp(-pow((p.y - 2.6 - 2.7 * sin(uT * .55)) * 11., 2.));
     vec3 lit = vec3(.62, .76, 1.) * (.03 + key * .42 + rim * 2.2) + vec3(1., .62, .30) * lamps * .34;
-    lit += mix(vec3(.62, .78, 1.), vec3(1.), .4) * (scan * 1.1 + spark * 1.6);
-    col = mix(col, lit, figure);
+    // Wires have no side that catches the light. They are the light.
+    lit = mix(lit, vec3(.62, .80, 1.) * (.25 + .8 * aSeed.z), wire);
+    lit = mix(lit, vec3(1., .58, .24) * (.35 + key * .5 + aSeed.z * .7), ember);
+    lit += mix(vec3(.62, .78, 1.), vec3(1.), .4) * (scan * 1.1 + spark * 1.6 + flight * .2);
+    lit *= mix(.12, 1., uParts[int(part + .5)]);
+    col = mix(col, lit, shown);
   }
   if (built > 0.) {
     vec3 lit = vec3(.62, .76, 1.) * (.05 + key * .30 + rim * 1.6) + vec3(1., .66, .34) * (warm + lamps * .22);
@@ -221,6 +246,7 @@ export class Architecture {
   private readonly from: THREE.BufferAttribute;
   private readonly to: THREE.BufferAttribute;
   private readonly owner: THREE.BufferAttribute;
+  private readonly places: { rest: THREE.BufferAttribute; facing: THREE.BufferAttribute }[];
   private readonly starts = list(MAX_LINKS, () => new THREE.Vector3());
   private readonly ends = list(MAX_LINKS, () => new THREE.Vector3());
 
@@ -237,14 +263,18 @@ export class Architecture {
     this.owner = new THREE.BufferAttribute(new Float32Array(count), 1);
     const withAir = { ...uniforms, tAir: { value: air.texture } };
 
-    const rest = new Float32Array(count * 3);
-    const facing = new Int8Array(count * 4);
-    sampleFigure(seededRandom(11), rest, facing);
+    this.places = [0, 1].map(() => ({
+      rest: new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+      facing: new THREE.BufferAttribute(new Int8Array(count * 4), 4),
+    }));
+    const [first, second] = this.places;
 
     const matter = points(
       {
-        aRest: new THREE.BufferAttribute(rest, 3),
-        aFacing: new THREE.BufferAttribute(facing, 4),
+        aRest0: first!.rest,
+        aFacing0: first!.facing,
+        aRest1: second!.rest,
+        aFacing1: second!.facing,
         position: this.to,
         aFrom: this.from,
         aOwner: this.owner,
@@ -282,6 +312,16 @@ export class Architecture {
     this.shells.mesh.renderOrder = 1;
     packets.renderOrder = this.dust.renderOrder = 2;
     this.group.add(matter, this.shells.mesh, packets, this.dust);
+  }
+
+  /** Puts a form into one of the two places. Its numbers go to the GPU as they are, uncopied. */
+  place(slot: 0 | 1, { info, rest, facing }: Cut): void {
+    const place = this.places[slot]!;
+    place.rest.array = rest;
+    place.facing.array = facing;
+    place.rest.needsUpdate = place.facing.needsUpdate = true;
+    this.uniforms.uMotion.value.setComponent(slot, MOTIONS.indexOf(info.motion));
+    this.uniforms.uEmber.value.setComponent(slot, info.warm ? info.parts.indexOf(info.warm) : -1);
   }
 
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */

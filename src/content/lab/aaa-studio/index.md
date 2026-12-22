@@ -7,6 +7,7 @@ summary: A browser editor for 3D characters, motion, effects and sound, built on
 role: Solo project
 status: building
 built: [three.js, TypeScript, SQLite, MCP]
+form: walker
 featured: 1
 published: true
 rights: own

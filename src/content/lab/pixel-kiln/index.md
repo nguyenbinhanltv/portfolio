@@ -7,6 +7,7 @@ summary: A local workshop where AI agents draw pixel art for games, and a person
 role: Solo project
 status: building
 built: [Node.js, MCP]
+form: pixels
 featured: 2
 published: true
 rights: own

@@ -1,6 +1,7 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { findSystem, systems } from "../content/systems";
 import type { SystemDef } from "../content/types";
+import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
 import { neighbours } from "../hall/pick";
 import { dip, OPENING, type View } from "../hall/shots";
@@ -142,7 +143,17 @@ const stopOf = (section: HTMLElement) =>
   "opening" in section.dataset ? OPENING : (section.dataset.view ?? section.dataset.system);
 
 /** What the hall shows for a section: the shot, and the shapes it lights. */
-const pictureOf = (section: HTMLElement) => `${stopOf(section)} ${section.dataset.focus ?? ""}`;
+const pictureOf = ({ dataset }: HTMLElement, stop: string) =>
+  [stop, dataset.form, dataset.focus].join();
+
+/** Asks for the project form of a section. Sections without one leave the form as it is. */
+function gather(section: HTMLElement | undefined): void {
+  const form = section?.dataset.form;
+  if (form) hall?.stage(form as FormName);
+}
+/** On arrival: the form in view, or else the first one further down, so that it is ready in time. */
+const gatherFirst = () =>
+  gather(current?.dataset.form ? current : sections.find((s) => s.dataset.form));
 
 /** Where the reader stands between two systems. */
 function viewNow(): View {
@@ -157,8 +168,8 @@ function viewNow(): View {
   const blend = way > 0 ? Math.min(1, Math.max(0, -tops[last]! / way)) : 0;
   if (reducedMotion) {
     // The cut hides in the dark. Two sections that share a picture need none.
-    const same = pictureOf(stops[last]!) === pictureOf(stops[next]!);
-    stage.style.setProperty("--dip", String(same ? 1 : dip(blend)));
+    const [a, b] = [stops[last]!, stops[next]!].map((s) => pictureOf(s, stopOf(s)!));
+    stage.style.setProperty("--dip", String(a === b ? 1 : dip(blend)));
   }
   return {
     from: stopOf(stops[last]!)!,
@@ -197,6 +208,7 @@ function follow(): void {
   document.body.classList.toggle("stepping", section.matches(".step"));
   focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
   hall?.focusOn(focus);
+  gather(section);
   if (slug) stand(slug);
   readout();
 }
@@ -240,6 +252,7 @@ function mount(): void {
   else if (!world) stand(systems[0]!.slug);
   setDark(sections.some((s) => "dark" in s.dataset));
   follow();
+  gatherFirst();
   for (const s of sections) if (stopOf(s)) covered.observe(s);
 }
 
@@ -267,6 +280,7 @@ async function openHall(): Promise<void> {
       },
     });
     hall.focusOn(focus);
+    gatherFirst();
     if (import.meta.env.DEV) Object.assign(window, { hall });
   } catch (error) {
     // No WebGL: the text, the controls and the numbers still work.

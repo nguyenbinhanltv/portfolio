@@ -1,6 +1,8 @@
-import type { Random } from "./shapes";
+import type { Random } from "../random";
+import { STATUE } from "./motion";
+import type { Form } from "./types";
 
-/** A walking person made of tapered tubes, for the Lab. Rest pose, 1.8 m tall, facing +z. */
+/** A walking person made of tapered tubes. Rest pose, 1.8 m tall, facing +z. */
 type Point = [x: number, y: number, z: number];
 interface Limb {
   bone: number;
@@ -94,11 +96,7 @@ function buried(x: number, y: number, z: number, own: number): boolean {
   return false;
 }
 
-/**
- * Fills `rest` with points on the skin (xyz) and `facing` with their direction and bone, as signed
- * bytes: xyz are 127ths, w is the plain bone number.
- */
-export function sampleFigure(random: Random, rest: Float32Array, facing: Int8Array): void {
+function sample(random: Random, rest: Float32Array, facing: Int8Array): void {
   const areas = LIMBS.map(area);
   const total = areas.reduce((sum, v) => sum + v, 0);
   const p = [0, 0, 0];
@@ -127,7 +125,7 @@ export function sampleFigure(random: Random, rest: Float32Array, facing: Int8Arr
     // Leaning limbs make directions a little too long, and a byte above 127 would flip its sign.
     const size = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!);
     for (let k = 0; k < 3; k++) {
-      rest[i * 3 + k] = p[k]!;
+      rest[i * 3 + k] = p[k]! * STATUE;
       facing[i * 4 + k] = Math.round((n[k]! / size) * 127);
     }
     facing[i * 4 + 3] = bone;
@@ -135,29 +133,9 @@ export function sampleFigure(random: Random, rest: Float32Array, facing: Int8Arr
   }
 }
 
-/** Puts one point of the rest pose into the walk, then stands the figure on the water. */
-export const FIGURE_GLSL = /* glsl */ `
-// 1.8 m of person as a 4.9 m statue of light, slowly turning like a model on a stand.
-const float TALL = 2.7;
-void swing(inout vec3 p, inout vec3 n, vec3 joint, float angle) {
-  float s = sin(angle), c = cos(angle);
-  p -= joint;
-  p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s) + joint;
-  n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
-}
-void walk(inout vec3 p, inout vec3 n, float bone, float time) {
-  float side = p.x < 0. ? -1. : 1.;
-  // Left and right are half a stride apart, arms swing against the legs.
-  float at = time * 2.1 + (side > 0. ? 0. : 3.14159);
-  float hip = .44 * sin(at), lift = max(cos(at), 0.);
-  if (bone > 2.5 && bone < 4.5) swing(p, n, vec3(0., .5, 0.), -.12 - .95 * lift * lift);
-  if (bone > .5 && bone < 4.5) swing(p, n, vec3(0., .92, 0.), hip + .04);
-  if (bone > 6.5) swing(p, n, vec3(0., 1.13, 0.), .42 - .22 * sin(at));
-  if (bone > 4.5) swing(p, n, vec3(0., 1.41, 0.), -.40 * sin(at));
-  // Highest as the legs pass each other.
-  p.y += .018 * cos(2. * at);
-  float yaw = .7 + time * .16, s = sin(yaw), c = cos(yaw);
-  p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) * TALL;
-  n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
-  p.y += .12;
-}`;
+export const walker: Form = {
+  size: { tall: 5.3, wide: 3.2 },
+  parts: ["body"],
+  motion: "walk",
+  sample,
+};
