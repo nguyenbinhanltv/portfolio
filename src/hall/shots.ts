@@ -1,3 +1,5 @@
+import type { Layout } from "./shapes";
+
 /** Where the camera stands for each system, and how it travels between two of them. */
 
 /** A camera position on a circle around the system, plus its lens. */
@@ -31,7 +33,7 @@ export interface View {
 export interface Frame {
   width: number;
   height: number;
-  portrait: boolean;
+  layout: Layout;
   /** Pixels at the bottom that a phone hides behind its address bar. */
   hidden?: number;
 }
@@ -66,10 +68,20 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
 /** Here the system is only light in the air, so nothing competes with the words. */
 const DISSOLVED = new Set(["lab", "about"]);
 
-/** Portrait screens, in pixels: the menu on top, and the words with their margin below. */
+/** Phones on their side: the menu, and the share of the width that the words keep on the left. */
+const SIDE_MENU = 68;
+const SIDE_WORDS = 0.41;
+/** Pixels to leave below. The controls stand there on the opening. */
+const SIDE_BELOW: Record<string, number> = { [OPENING]: 64 };
+const SIDE_TALL = 5.2;
+const SIDE_WIDE = 7.3;
+/** Pixels for the halves of the labels that stick out left and right. */
+const SIDE_LABELS = 100;
+
+/** Upright phones, in pixels: the menu on top, and the words with their margin below. */
 const MENU = 88;
 const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, project: 140 };
-/** Size of a portrait system with its labels, in metres. */
+/** Size of an upright system with its labels, in metres. */
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;
 
@@ -90,7 +102,7 @@ export function dissolved(view: View): number {
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   const pose = { ...(POSES[name] ?? POSES[OPENING]!), pan: 0 };
-  if (frame.portrait) {
+  if (frame.layout === "tall") {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     pose.turn *= 0.6;
     pose.shift = 0;
@@ -111,11 +123,21 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     pose.lift = 0.5 - (MENU + room / 2 - 0.45 * scale) / frame.height;
     return pose;
   }
-  if (frame.height < 480) {
-    // A phone on its side: words on the left, the system on the right.
-    pose.back *= 0.9;
-    pose.shift = 0.17;
-    pose.lift = 0.07;
+  if (frame.layout === "side") {
+    // Words on the left, the system on the right. Turns are smaller, or the rows would close up.
+    pose.shift = SIDE_WORDS / 2 - 0.02;
+    if (DISSOLVED.has(name)) return pose;
+    pose.turn *= 0.25;
+    pose.height = mix(pose.height, 3.35, 0.4);
+    pose.look = 3.35;
+    pose.fov = 40;
+    const room = frame.height - (frame.hidden ?? 0) - SIDE_MENU - (SIDE_BELOW[name] ?? 12);
+    const scale = Math.min(
+      room / SIDE_TALL,
+      (frame.width * (1 - SIDE_WORDS) - SIDE_LABELS) / SIDE_WIDE,
+    );
+    pose.back = frame.height / (2 * scale * Math.tan((pose.fov * Math.PI) / 360));
+    pose.lift = 0.5 - (SIDE_MENU + room / 2 - 0.3 * scale) / frame.height;
     return pose;
   }
   // Squarer windows cut the sides off, so step back.

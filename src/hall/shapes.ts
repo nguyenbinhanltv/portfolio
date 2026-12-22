@@ -15,11 +15,21 @@ export function seededRandom(seed: number): Random {
   };
 }
 
-/** Where a node hangs in the hall, in metres. Portrait screens run the flow top to bottom. */
-export function placeNode({ at: [x, y, z] }: SystemNode, portrait: boolean): THREE.Vector3 {
-  return portrait
-    ? new THREE.Vector3(y * 2.35, 3.6 - x * 1.95, z * 0.8)
-    : new THREE.Vector3(x * 2.7, 3.35 - y * 1.95, z * 1.7);
+/** The screens a system is laid out for: desktops, phones upright, and phones on their side. */
+export type Layout = "wide" | "tall" | "side";
+
+export function layoutFor(width: number, height: number): Layout {
+  if (width / height < 0.85) return "tall";
+  // No phone on its side is taller than this, and hardly any desktop window is this short.
+  return height < 480 ? "side" : "wide";
+}
+
+/** Where a node hangs in the hall, in metres. Upright phones run the flow top to bottom. */
+export function placeNode({ at: [x, y, z] }: SystemNode, layout: Layout): THREE.Vector3 {
+  if (layout === "tall") return new THREE.Vector3(y * 2.35, 3.6 - x * 1.95, z * 0.8);
+  // Labels keep their size on a small screen, so the rows stand further apart and nearly flat.
+  if (layout === "side") return new THREE.Vector3(x * 2.5, 3.35 - y * 2.5, z * 0.5);
+  return new THREE.Vector3(x * 2.7, 3.35 - y * 1.95, z * 1.7);
 }
 
 const TAU = Math.PI * 2;
@@ -93,18 +103,19 @@ export const HEIGHT: Record<NodeKind, number> = {
   device: 1,
   external: 0,
 };
-export const nodeScale = (portrait: boolean) => (portrait ? 0.9 : 1.22);
+const SCALE: Record<Layout, number> = { wide: 1.22, tall: 0.9, side: 0.95 };
+export const nodeScale = (layout: Layout) => SCALE[layout];
 
 /** Fills `position` (xyz) and `owner` (node index), giving every node an equal share of points. */
 export function sampleSystem(
   def: SystemDef,
-  portrait: boolean,
+  layout: Layout,
   random: Random,
   position: Float32Array,
   owner: Float32Array,
 ): void {
-  const centres = def.nodes.map((n) => placeNode(n, portrait));
-  const scale = nodeScale(portrait);
+  const centres = def.nodes.map((n) => placeNode(n, layout));
+  const scale = nodeScale(layout);
   const p = new THREE.Vector3();
   for (let i = 0; i < owner.length; i++) {
     const k = i % def.nodes.length;

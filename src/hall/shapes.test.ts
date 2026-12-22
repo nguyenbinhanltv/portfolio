@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { systems } from "../content/systems";
-import { sampleSystem, seededRandom } from "./shapes";
+import { layoutFor, sampleSystem, seededRandom } from "./shapes";
 
 test("the random numbers do not loop", () => {
   const random = seededRandom(7);
@@ -11,8 +11,15 @@ test("the random numbers do not loop", () => {
 test.each(systems)("$slug spreads its dots instead of stacking them", (def) => {
   const count = 20_000;
   const position = new Float32Array(count * 3);
-  sampleSystem(def, false, seededRandom(7), position, new Float32Array(count));
+  sampleSystem(def, "wide", seededRandom(7), position, new Float32Array(count));
   const places = new Set<string>();
   for (let i = 0; i < count; i++) places.add(position.slice(i * 3, i * 3 + 3).join());
   expect(places.size).toBeGreaterThan(count * 0.95);
+});
+
+test("the layout tells desktops from phones, upright and on their side", () => {
+  expect(layoutFor(1280, 720)).toBe("wide");
+  expect(layoutFor(390, 844)).toBe("tall");
+  expect(layoutFor(360, 440)).toBe("tall");
+  expect(layoutFor(844, 390)).toBe("side");
 });

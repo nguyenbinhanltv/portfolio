@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
 import { dissolved, OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
 
-const desktop: Frame = { width: 1920, height: 1080, portrait: false };
-const phone: Frame = { width: 390, height: 844, portrait: true };
+const desktop: Frame = { width: 1920, height: 1080, layout: "wide" };
+const phone: Frame = { width: 390, height: 844, layout: "tall" };
 const at = (name: string): View => ({ from: name, to: name, blend: 0, textBeside: false });
 
 describe("shots", () => {
@@ -42,12 +42,26 @@ describe("shots", () => {
       [360, 640, 60],
       [768, 1024, 0],
     ] as const) {
-      const pose = poseFor(at(OPENING), { width, height, hidden, portrait: true });
+      const pose = poseFor(at(OPENING), { width, height, hidden, layout: "tall" });
       const scale = height / (2 * pose.back * Math.tan((pose.fov * Math.PI) / 360));
       const middle = (0.5 - pose.lift) * height + 0.45 * scale;
       expect(middle + 3.65 * scale).toBeLessThanOrEqual(height - hidden - 249);
       expect(middle - 3.65 * scale).toBeGreaterThanOrEqual(87);
       expect(4.5 * scale).toBeLessThanOrEqual(width);
+    }
+  });
+
+  it("keeps the system beside the words on phones held sideways", () => {
+    for (const [width, height] of [
+      [844, 390],
+      [932, 430],
+      [667, 375],
+    ] as const) {
+      const pose = poseFor(at(OPENING), { width, height, layout: "side" });
+      const scale = height / (2 * pose.back * Math.tan((pose.fov * Math.PI) / 360));
+      const middle = (0.5 + pose.shift) * width;
+      expect(middle - 3.65 * scale).toBeGreaterThan(width * 0.41);
+      expect(middle + 3.65 * scale).toBeLessThan(width - 40);
     }
   });
 

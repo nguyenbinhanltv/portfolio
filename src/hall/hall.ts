@@ -7,7 +7,7 @@ import { Floor } from "./floor";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
 import { createRoom } from "./room";
-import { placeNode } from "./shapes";
+import { type Layout, layoutFor, placeNode } from "./shapes";
 import { dissolved, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { createUniforms } from "./uniforms";
 
@@ -30,7 +30,8 @@ export interface HallOptions {
 
 const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
 const LAMPS = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
-const PORTRAIT_BELOW = 0.85;
+/** How far a label hangs below the middle of its shape. */
+const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** In units of ten jobs. */
 const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
@@ -67,7 +68,7 @@ export class Hall {
   private focus: ReadonlySet<string> = new Set();
   width = 1;
   height = 1;
-  portrait = false;
+  layout: Layout = "wide";
   hidden = 0;
 
   private readonly rig: Rig;
@@ -123,7 +124,7 @@ export class Hall {
 
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
-    this.architecture.show(this.world.def, this.portrait, false);
+    this.architecture.show(this.world.def, this.layout, false);
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener("pointermove", (e) => this.point(e), { passive: true });
     addEventListener("pointerup", (e) => e.pointerType === "touch" && this.rest());
@@ -147,7 +148,7 @@ export class Hall {
   show(world: World): void {
     const morph = world.def !== this.world.def && !this.options.reducedMotion;
     this.world = world;
-    this.architecture.show(world.def, this.portrait, morph);
+    this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
 
@@ -164,7 +165,7 @@ export class Hall {
   drop(id: string): void {
     const node = this.world.def.nodes.find((n) => n.id === id);
     if (!node) return;
-    const { x, z } = placeNode(node, this.portrait);
+    const { x, z } = placeNode(node, this.layout);
     const now = this.uniforms.uT.value;
     this.floor.ripple(x, z, now + 0.35, 1.6);
     this.floor.ripple(x + 0.4, z + 0.3, now + 0.7, 0.8);
@@ -264,7 +265,7 @@ export class Hall {
   /** Phones keep the whole system in frame, so only wide screens lean in. */
   private goal(): Pose {
     const pose = poseFor(this.view, this);
-    if (this.focus.size === 0 || this.portrait || this.height < 480) return pose;
+    if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
     this.world.def.nodes.forEach((n, i) => {
       if (this.focus.has(n.id)) middle.add(this.uniforms.uC.value[i]!);
@@ -312,7 +313,7 @@ export class Hall {
     this.labels.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * (this.portrait ? 0.86 : 1.14);
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;
@@ -336,10 +337,10 @@ export class Hall {
     this.uniforms.uPx.value = h;
     this.uniforms.uBeamSteps.value = this.quality.beamSteps;
     this.camera.aspect = this.width / this.height;
-    const portrait = this.camera.aspect < PORTRAIT_BELOW;
-    if (portrait !== this.portrait) {
-      this.portrait = portrait;
-      this.architecture.show(this.world.def, portrait, false);
+    const layout = layoutFor(this.width, this.height);
+    if (layout !== this.layout) {
+      this.layout = layout;
+      this.architecture.show(this.world.def, layout, false);
     }
   }
 
