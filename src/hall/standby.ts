@@ -1,9 +1,7 @@
 import type { SystemDef } from "../content/types";
-import { FAILOVER_SECONDS, OUTAGE_SECONDS, TRANSIT, type NodeState } from "../sim/engine";
+import { FAILOVER_SECONDS, HANDOVER, OUTAGE_SECONDS, TRANSIT, type NodeState } from "../sim/engine";
 import { HEIGHT, nodeScale, placeNode, type Layout } from "./shapes";
 
-/** Seconds in which the standby makes room, once the first copy is repaired. */
-export const HANDOVER = 1.6;
 /** Seconds in which a shape can move to the place of its standby, or away from it. */
 export const STEP_ASIDE = 0.8;
 /** Metres it stands in front of the first copy, so that the two never touch. */
@@ -49,6 +47,24 @@ export function standing({ down, standby }: Pick<NodeState, "down" | "standby">)
 /** The share of the shape that a standby does not have, when it is this many seconds behind. */
 export const missingAt = (lag: number): number =>
   MOST_MISSING * (1 - Math.exp(-Math.max(0, lag - TRANSIT) / FAR_BEHIND));
+
+/** Share of the way home that a lost dot needs for itself. The others wait for their turn. */
+export const FLIGHT = 0.4;
+
+/**
+ * What a standby at work is short of: the share of the shape when it took over, how much of that is on
+ * its way back or there again, 0 to 1, and the share that has not arrived yet.
+ */
+export function returning({ lag, lost }: Pick<NodeState, "lag" | "lost">): {
+  gone: number;
+  way: number;
+  missing: number;
+} {
+  const gone = missingAt(lost);
+  if (gone === 0) return { gone, way: 0, missing: 0 };
+  const way = 1 - (lag - TRANSIT) / (lost - TRANSIT);
+  return { gone, way, missing: gone * Math.min(1, (1 - way) / (1 - FLIGHT)) };
+}
 
 /** A place beside a store, along x and y, that covers no other shape and stays in the picture. */
 export function berthOf(def: SystemDef, id: string, layout: Layout): { x: number; y: number } {

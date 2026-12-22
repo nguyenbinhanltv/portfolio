@@ -21,7 +21,7 @@ import { glassFor, Shells } from "./shells";
 import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
-import { berthOf, NEARER } from "./standby";
+import { berthOf, FLIGHT, NEARER } from "./standby";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
 const matterVertex = /* glsl */ `
@@ -36,6 +36,7 @@ attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}], uBreak[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
+uniform vec2 uLost[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
 uniform float uSwap, uParts[${MAX_PARTS}];
@@ -55,11 +56,15 @@ void main() {
   // A standby has taken over. Three dots in ten are what is left of the first copy.
   bool wreck = aside.z > 0. && fract(aSeed.z * 31.) < .3;
   // What was written last had not reached it yet. It lies there as well, white among the red.
-  bool lost = !wreck && aside.z > 0. && uCopy[k].w > .02 && l.y / uTall[k] + .5 + (aSeed.x - .5) * .22 > 1. - uCopy[k].w;
+  float gone = uLost[k].x, newest = l.y / max(uTall[k], .01) + .5 + (aSeed.x - .5) * .22 - 1. + gone;
+  bool lost = !wreck && aside.z > 0. && gone > .02 && newest > 0.;
+  // Once the log of the first copy can be read, they come home: the lowest first, as a glass fills.
+  float home = lost ? clamp((uLost[k].y - (newest / (gone + .11) * .88 + aSeed.w * .12) * ${(1 - FLIGHT).toFixed(2)}) / ${FLIGHT.toFixed(2)}, 0., 1.) : 0.;
+  vec3 now = c;
   wreck = wreck || lost;
   if (wreck) {
     c = first;
-    s.y = aside.z;
+    s.y = aside.z * (1. - home);
   }
 
   // Changing system: staggered left to right, thrown outward on the way.
@@ -188,7 +193,15 @@ void main() {
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
   float wet = 0., shed = 1.;
-  if (wreck || uRise[k] >= 1.) {
+  if (home > 0.) {
+    // Out of the water in one strand, over the rim of the standby, and down into its place.
+    float t = home * home * (3. - 2. * home), u = 1. - t;
+    vec3 up = vec3(mix(first.x, now.x, .35), now.y * .7, mix(first.z, now.z, .35)) + rd * .5;
+    vec3 rim = now + vec3(0., tall * 1.5, 0.) + rd * vec3(.45, .2, .45);
+    vec3 way = ground * (u * u * u) + up * (3. * u * u * t) + rim * (3. * u * t * t) + (now + l) * (t * t * t);
+    p = mix(way, p, max(stands, away));
+    down = u * u * u;
+  } else if (wreck || uRise[k] >= 1.) {
     p = mix(p, ground, down * (1. - stands));
   } else {
     // Back up: the dots slide together over the water, and the shape climbs out of it. What is
@@ -301,7 +314,11 @@ void main() {
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // What never arrived is not broken, only gone from the copy.
-  if (lost) col = mix(col, vec3(.70, .86, 1.) * (.5 + 1.6 * aSeed.w), smoothstep(.2, .8, s.y));
+  if (lost) {
+    vec3 clean = vec3(.70, .86, 1.) * (.5 + 1.6 * aSeed.w);
+    // Brightest on their way. Home again, they are matter like the rest.
+    col = mix(col, clean * (1. + 2.4 * sin(home * 3.1416)), smoothstep(.2, .8, aside.z) * (1. - smoothstep(.8, 1., home)));
+  }
   if (ghost > 0.) {
     vec3 line = mix(vec3(.55, .76, 1.) * (.35 + .5 * aSeed.w), vec3(1., .74, .40) * (.5 + 1.4 * uCopy[k].w), late);
     col = mix(col, line * (late > 0. || abs(aSeed.x - .5) * 2. <= (1. - uCopy[k].w) * .94 ? 1. : 0.), ghost);

@@ -113,6 +113,13 @@ export class Floor {
     );
   }
 
+  /** Draws one thing into the mirror picture. Its kind of picture needs its own first use of a shader. */
+  prime(renderer: THREE.WebGLRenderer, part: THREE.Object3D, camera: THREE.Camera): void {
+    if (part === this.mesh) return;
+    renderer.setRenderTarget(this.target);
+    renderer.render(part, camera);
+  }
+
   /**
    * Draws the room flipped through y = 0. The flipped view of a point lands on the same pixel as
    * its reflection, so the floor can read this picture with plain screen coordinates.

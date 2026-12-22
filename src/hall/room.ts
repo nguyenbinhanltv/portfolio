@@ -181,6 +181,9 @@ void main() {
   gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
 
+/** The layer of what the hall begins with, before the rest of it is ready. */
+export const SKETCH = 1;
+
 function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const position: number[] = [];
   for (const part of parts) {
@@ -227,5 +230,6 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
     ),
   );
   for (const child of room.children) child.frustumCulled = false;
+  room.children.at(-1)!.layers.enable(SKETCH);
   return room;
 }

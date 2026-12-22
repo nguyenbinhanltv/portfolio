@@ -12,7 +12,7 @@ export const RATE = 15;
 const LONGEST = 36;
 /** Seconds to show before the first service falls. */
 export const LEAD = 1.5;
-/** An outage is over once everything has been up for this many seconds. */
+/** An outage is over once everything has been up for this many seconds, and nothing is under repair. */
 export const SETTLED = 3;
 
 const FIELDS = [
@@ -25,6 +25,7 @@ const FIELDS = [
   "standby",
   "lag",
   "instances",
+  "lost",
   "hotFor",
   "coldFor",
   "failing",
@@ -183,7 +184,8 @@ export class Tape {
       }
     }
     if (down.size > 0) this.upSince = row;
-    else if (this.began !== undefined && row - this.upSince >= SETTLED * RATE) this.keep(row);
+    if (this.began === undefined || row - this.upSince < SETTLED * RATE) return;
+    if (world.def.nodes.every(({ id }) => world.nodes[id]!.standby === 0)) this.keep(row);
   }
 
   private keep(last: number): void {

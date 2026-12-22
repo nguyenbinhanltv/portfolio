@@ -31,6 +31,8 @@ export interface NodeState {
   standby: number;
   /** Seconds of writes that the standby of a store does not have yet. */
   lag: number;
+  /** The same at the moment it took over, for as long as it works. */
+  lost: number;
 }
 
 export interface World {
@@ -76,6 +78,10 @@ export const TRANSIT = 0.05;
 export const MOST_LAG = 4;
 /** Seconds of writes it makes up for in one second, at best. */
 const CATCH_UP = 3;
+/** Seconds in which the standby makes room, once the first copy is repaired. */
+export const HANDOVER = 1.6;
+/** Before that, its log can be read again. Seconds in which the standby gets what it never had. */
+export const RESTORE = 2.8;
 const WAKE_GAP = 0.3;
 /** Above this wait a node counts as overloaded. */
 export const OVERLOAD_WAIT = 0.25;
@@ -186,6 +192,7 @@ const freshNode = (n: SystemNode): NodeState => ({
   overrun: 0,
   standby: 0,
   lag: n.kind === "store" ? TRANSIT : 0,
+  lost: 0,
 });
 
 export function createWorld(def: SystemDef): World {
@@ -227,6 +234,7 @@ export function failOver(world: World, id: string): void {
   const node = world.nodes[id]!;
   node.standby = node.down;
   node.down = FAILOVER_SECONDS;
+  node.lost = node.lag;
 }
 
 /** Works out again who waits for whom, after a queue was left out or put back. */
@@ -306,7 +314,7 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
 
 /**
  * How far the standby is behind. It stands still while nothing is written, and what is missing when the
- * standby takes over stays missing until the first copy is back.
+ * standby takes over stays missing until the log of the first copy can be read. See `repair`.
  */
 function copy(s: NodeState, most: number, dt: number): void {
   if (s.down > 0 || s.standby !== 0) return;
@@ -314,10 +322,18 @@ function copy(s: NodeState, most: number, dt: number): void {
   s.lag = Math.min(MOST_LAG, Math.max(TRANSIT, s.lag + Math.max(pace, -CATCH_UP) * dt));
 }
 
+/** The last steps of a repair: the lost writes are read from the log of the first copy, then it is back. */
+function repair(s: NodeState, dt: number): void {
+  s.standby = Math.max(0, s.standby - dt);
+  const left = s.standby - HANDOVER;
+  if (left < RESTORE) s.lag -= (s.lag - TRANSIT) * (left > 0 ? dt / (left + dt) : 1);
+  if (s.standby === 0) s.lost = 0;
+}
+
 /** Takes everything down for good, until `wake`. */
 export function shutDown(world: World): void {
   for (const n of world.def.nodes)
-    Object.assign(world.nodes[n.id]!, { down: Infinity, standby: 0 });
+    Object.assign(world.nodes[n.id]!, { down: Infinity, standby: 0, lost: 0 });
 }
 
 /** Brings a system back from `shutDown`, one node after another, without the work that piled up. */
@@ -357,16 +373,12 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
         s.down = 0;
         s.instances = n.min;
         if (s.standby < 0) {
-          s.standby = 0;
+          s.standby = s.lost = 0;
           s.lag = TRANSIT;
         }
       }
     }
-    if (s.standby > 0) {
-      s.standby = Math.max(0, s.standby - dt);
-      // The two copies are compared, and nothing is missing any more.
-      if (s.standby === 0) s.lag = TRANSIT;
-    }
+    if (s.standby > 0) repair(s, dt);
 
     // A queue keeps its jobs while whoever reads it is down or behind.
     const isQueue = n.kind === "queue";
