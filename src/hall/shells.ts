@@ -159,33 +159,40 @@ void main() {
 
 /** A smoked glass body inside every cloud of dots, with a level that shows how busy it is. */
 export class Shells {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /**
+   * Far sides first, then near sides. The mirrored camera of the floor needs both as well. One mesh with
+   * two sides would do, but then three.js looks its shader up again at every turn, four times a frame.
+   */
+  readonly meshes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
 
   constructor(uniforms: Uniforms) {
-    this.mesh = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.ShaderMaterial({
-        uniforms,
-        vertexShader: vertex,
-        fragmentShader: fragment,
-        transparent: true,
-        depthWrite: false,
-        // Far sides first, then near sides. The mirrored camera of the floor needs both as well.
-        side: THREE.DoubleSide,
-        forceSinglePass: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-        // Alpha adds up instead, which tells the lens to keep the glass sharp.
-        blendSrcAlpha: THREE.OneFactor,
-        blendDstAlpha: THREE.OneFactor,
-      }),
-    );
-    this.mesh.frustumCulled = false;
+    this.meshes = [THREE.BackSide, THREE.FrontSide].map((side, i) => {
+      const mesh = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.ShaderMaterial({
+          uniforms,
+          vertexShader: vertex,
+          fragmentShader: fragment,
+          transparent: true,
+          depthWrite: false,
+          side,
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          // Alpha adds up instead, which tells the lens to keep the glass sharp.
+          blendSrcAlpha: THREE.OneFactor,
+          blendDstAlpha: THREE.OneFactor,
+        }),
+      );
+      mesh.frustumCulled = false;
+      // After the solid dots, before the traffic.
+      mesh.renderOrder = 1 + i / 2;
+      return mesh;
+    });
   }
 
   show(glass: THREE.BufferGeometry): void {
-    this.mesh.geometry = glass;
+    for (const mesh of this.meshes) mesh.geometry = glass;
   }
 }
 

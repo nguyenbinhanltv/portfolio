@@ -227,7 +227,7 @@ function readout(): void {
     const jobs = Math.round(s.queued * JOBS_PER_UNIT);
     let note = "";
     const spent = riding?.spent.get(n.id);
-    if (s.down > 0) note = `back in ${Math.ceil(s.down)} s`;
+    if (s.down > 0) note = `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
     else if (inside === n.id)
       note =
         n.kind === "queue"
@@ -235,8 +235,10 @@ function readout(): void {
           : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
     else if (s.open > 0) note = `open, retry in ${Math.ceil(s.open)} s`;
     else if (s.breaker) note = traced === n.id ? "put the queue back" : "breaker on";
-    else if (s.bypassed) note = traced === n.id ? "add a breaker" : "bypassed";
-    else if (
+    else if (s.bypassed) {
+      const again = Math.round(s.again * JOBS_PER_UNIT);
+      note = traced === n.id ? "add a breaker" : again > 1 ? `${again} retrying` : "bypassed";
+    } else if (
       riding?.done !== undefined &&
       riding.answers < riding.route.indexOf(n.id) &&
       n.id === riding.route.at(-1)

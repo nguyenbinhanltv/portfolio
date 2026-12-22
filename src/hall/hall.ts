@@ -20,6 +20,7 @@ import {
   samplesFor,
   type Quality,
 } from "./quality";
+import { Knot } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { neighbours, pick, type Target } from "./pick";
@@ -127,6 +128,7 @@ export class Hall {
   private readonly lamps: Lamps;
   private readonly rain: Rain;
   private readonly storm: Storm;
+  private readonly knot: Knot;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -185,6 +187,8 @@ export class Hall {
   /** Metres a second of the camera. */
   private travel = 0;
   private intro: number;
+  /** How often the hall has seen each service being run over. */
+  private readonly overruns = new Map<string, number>();
   /** Share of its capacity the system uses, 0 to 1, eased. */
   private effort = 0.35;
   private request = 0;
@@ -227,6 +231,7 @@ export class Hall {
     );
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
+    this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -240,6 +245,7 @@ export class Hall {
       this.architecture.group,
       this.rain.mesh,
       this.storm.mesh,
+      this.knot.mesh,
       this.spark.mesh,
       this.answer.mesh,
     );
@@ -273,9 +279,10 @@ export class Hall {
    * scrolls and answers meanwhile. Built on first use, they would block it for seconds.
    */
   private async build(): Promise<void> {
-    const { renderer, scene, camera, post, floor, storm, spark, answer } = this;
+    const { renderer, scene, camera, post, floor } = this;
+    const rare = [this.storm.mesh, this.knot.mesh, this.spark.mesh, this.answer.mesh];
     renderer.setRenderTarget(post.main);
-    storm.mesh.visible = spark.mesh.visible = answer.mesh.visible = true;
+    for (const mesh of rare) mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
     const effects = [post.compile(renderer), floor.water.compile(renderer)];
     // This thread has nothing to do until the shaders are ready.
@@ -296,7 +303,7 @@ export class Hall {
       pass();
       await breathe();
     }
-    storm.mesh.visible = spark.mesh.visible = answer.mesh.visible = false;
+    for (const mesh of rare) mesh.visible = false;
     this.ready = true;
     if (this.wanted) this.resume();
   }
@@ -307,6 +314,8 @@ export class Hall {
     this.world = world;
     this.trace(undefined);
     this.leave();
+    this.knot.clear();
+    this.overruns.clear();
     this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
   }
@@ -449,6 +458,7 @@ export class Hall {
     this.powerOn(dt);
     this.follow(dt);
     this.readWorld(dt);
+    this.knot.step(dt, this.world);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;
@@ -578,6 +588,9 @@ export class Hall {
       if (n.kind === "queue") this.switchBreaker(uniforms.uBreak.value[i]!, s, dt);
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
+      // Nobody clicked: the calls that had waited for it brought it down once more.
+      if (s.overrun > (this.overruns.get(n.id) ?? 0)) this.drop(n.id);
+      this.overruns.set(n.id, s.overrun);
       const rise = uniforms.uRise.value;
       if (s.down > 0) rise[i] = 1;
       // Back again. One that had hardly begun to fall just returns to its place.
