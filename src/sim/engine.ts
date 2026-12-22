@@ -37,6 +37,7 @@ export interface Controls {
 
 export const STEP = 1 / 60;
 export const OUTAGE_SECONDS = 9;
+const WAKE_GAP = 0.3;
 /** Above this wait a node counts as overloaded. */
 export const OVERLOAD_WAIT = 0.25;
 
@@ -93,6 +94,20 @@ export function createWorld(def: SystemDef): World {
 export function toggleOutage(world: World, id: string): void {
   const node = world.nodes[id];
   if (node) node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+}
+
+/** Takes everything down for good, until `wake`. */
+export function shutDown(world: World): void {
+  for (const n of world.def.nodes) world.nodes[n.id]!.down = Infinity;
+}
+
+/** Brings a system back from `shutDown`, one node after another, without the work that piled up. */
+export function wake(world: World): void {
+  world.def.nodes.forEach((n, i) => {
+    const s = world.nodes[n.id]!;
+    s.queued = 0;
+    s.down = 0.3 + i * WAKE_GAP;
+  });
 }
 
 export const isOverloaded = (s: NodeState) => s.down <= 0 && s.wait > OVERLOAD_WAIT;

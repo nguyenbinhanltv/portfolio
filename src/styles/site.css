@@ -292,10 +292,13 @@ nav a:hover {
   color: var(--down);
 }
 .reading #dock,
-.reading #labels {
+.reading #labels,
+.dark #dock,
+.dark #labels {
   visibility: hidden;
 }
-.reading #labels button {
+.reading #labels button,
+.dark #labels button {
   visibility: hidden !important;
 }
 
@@ -558,7 +561,8 @@ main::after {
     pointer-events: auto;
   }
   /* Steps stand under the system, like the titles on the home page. */
-  .step {
+  .step,
+  .live[data-dark] {
     justify-content: flex-end;
     padding-bottom: 32px;
   }

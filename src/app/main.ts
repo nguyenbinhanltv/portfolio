@@ -8,7 +8,9 @@ import {
   advance,
   createWorld,
   isOverloaded,
+  shutDown,
   toggleOutage,
+  wake,
   type Controls,
   type World,
 } from "../sim/engine";
@@ -137,7 +139,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The shot a section asks for. Sections without one cover the hall. */
 const stopOf = (section: HTMLElement) =>
-  "opening" in section.dataset ? OPENING : (section.dataset.system ?? section.dataset.view);
+  "opening" in section.dataset ? OPENING : (section.dataset.view ?? section.dataset.system);
 
 /** What the hall shows for a section: the shot, and the shapes it lights. */
 const pictureOf = (section: HTMLElement) => `${stopOf(section)} ${section.dataset.focus ?? ""}`;
@@ -208,6 +210,15 @@ function stand(slug: string): void {
   readout();
 }
 
+/** The page for wrong addresses: everything is down until the visitor leaves it. */
+function setDark(dark: boolean): void {
+  document.body.classList.toggle("dark", dark);
+  if (!world) return;
+  if (dark) shutDown(world);
+  else if (Object.values(world.nodes).every((s) => s.down === Infinity)) wake(world);
+  readout();
+}
+
 /** Nothing is drawn while solid sections cover the whole screen. */
 const covered = new IntersectionObserver((entries) => {
   for (const e of entries) (e.target as HTMLElement).dataset.seen = String(e.isIntersecting);
@@ -225,6 +236,7 @@ function mount(): void {
   );
   const slug = passed.at(-1)?.dataset.system;
   if (slug) stand(slug);
+  setDark(sections.some((s) => "dark" in s.dataset));
   follow();
   for (const s of sections) if (stopOf(s)) covered.observe(s);
 }

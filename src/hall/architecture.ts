@@ -171,7 +171,7 @@ void main() {
   gl_PointSize = max(1.2, (rail ? .014 : .034) * uPx / -mv.z);
   float vis = rail ? .13 : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b));
-  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z));
+  vC = vec4(mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z), vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z) * smoothstep(0., .05, uF[k].z));
 }`;
 
 const dustVertex = /* glsl */ `

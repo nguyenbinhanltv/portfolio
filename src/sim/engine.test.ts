@@ -4,8 +4,10 @@ import {
   createWorld,
   isOverloaded,
   OUTAGE_SECONDS,
+  shutDown,
   step,
   toggleOutage,
+  wake,
   type World,
 } from "./engine";
 
@@ -151,5 +153,22 @@ describe("scenarios keep their promises", () => {
     expect(w.latency).toBeLessThan(0.4);
     expect(w.instances).toBeGreaterThan(calm.instances);
     expect(w.success).toBeGreaterThan(0.99);
+  });
+
+  it("stays down after a shutdown, and comes back node by node when woken", () => {
+    const def = systems[0]!;
+    const w = createWorld(def);
+    shutDown(w);
+    run(w, 2, 60);
+    expect(w.success).toBeLessThan(0.01);
+    expect(w.instances).toBe(0);
+    wake(w);
+    run(w, 2, 1);
+    const up = def.nodes.map((n) => w.nodes[n.id]!.down === 0);
+    expect(up[0]).toBe(true);
+    expect(up.at(-1)).toBe(false);
+    run(w, 2, 20);
+    expect(w.success).toBeGreaterThan(0.99);
+    expect(def.nodes.every((n) => w.nodes[n.id]!.down === 0)).toBe(true);
   });
 });
