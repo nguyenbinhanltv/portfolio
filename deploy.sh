@@ -50,5 +50,7 @@ fi
 
 kubectl kustomize k8s | sed "s/RELEASE/$release/" | kubectl apply -f -
 kubectl -n portfolio rollout status deployment/site --timeout=180s
-echo "Live: $SITE_URL/ (release $release)"
 echo "Undo: KUBECONFIG=.secrets/kubeconfig.yaml kubectl -n portfolio rollout undo deployment/site"
+curl -fsS --max-time 15 "$SITE_URL/" | grep -q "$(basename dist/_astro/Page.*.css)" ||
+  fail "The pods run release $release, but $SITE_URL does not show it. Check that the domain is routed to this cluster."
+echo "Live: $SITE_URL/ (release $release)"
