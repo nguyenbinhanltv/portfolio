@@ -359,6 +359,7 @@ async function openHall(): Promise<void> {
       reducedMotion,
       assets,
       world,
+      ahead: systems.filter((d) => sections.some((s) => s.dataset.system === d.slug)),
       view: viewNow(),
       onFrame: tick,
       onLabels(points, visible) {

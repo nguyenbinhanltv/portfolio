@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SystemDef } from "../content/types";
 import { isOverloaded, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
@@ -14,6 +15,7 @@ import { Lamps } from "./lamps";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { createRoom } from "./room";
+import { count } from "./stack";
 import { HEIGHT, type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { dissolved, gathered, leanTo, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
@@ -30,6 +32,8 @@ export interface HallOptions {
   reducedMotion: boolean;
   assets: HallAssets;
   world: World;
+  /** Other systems the reader can scroll to on this page. */
+  ahead: readonly SystemDef[];
   view: View;
   /** Called once a frame before drawing. Advance the simulation here. */
   onFrame(seconds: number): void;
@@ -217,7 +221,13 @@ export class Hall {
     renderer.setRenderTarget(post.main);
     spark.mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
-    await Promise.all([surfaces, post.compile(renderer), floor.water.compile(renderer)]);
+    const effects = [post.compile(renderer), floor.water.compile(renderer)];
+    // This thread has nothing to do until the shaders are ready.
+    for (const def of this.options.ahead) {
+      await breathe();
+      this.architecture.prepare(def, this.layout);
+    }
+    await Promise.all([surfaces, ...effects]);
     // The first use of each shader costs time as well, so they do not all share the first frame.
     const parts: THREE.Object3D[] = [];
     scene.traverse((o) => "material" in o && parts.push(o));
@@ -458,7 +468,9 @@ export class Hall {
       else rise[i] = Math.min(1, rise[i]! + dt / RISE);
       u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       u.z += (overload - u.z) * quick * 0.5;
-      u.w += (s.instances - u.w) * quick * 0.5;
+      // On the floor nobody sees them come and go.
+      const lying = s.down > 0 || rise[i] === 0;
+      u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
       const light = uniforms.uLit.value;
       light[i]! += (lit(n.id) - light[i]!) * dim;
     });
@@ -534,10 +546,7 @@ export class Hall {
     this.labels.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
-      // Shapes grow with their instances, so names move down with the lower edge.
-      const grown = 0.13 * Math.max(this.uniforms.uN.value[i]!.w - 1, 0);
-      const edge = (HEIGHT[n.kind] / 2) * nodeScale(this.layout) * grown;
-      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout] + edge;
+      p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
       p.project(this.camera);
       const label = (this.labels[i] ??= { x: 0, y: 0 });
       label.x = (p.x * 0.5 + 0.5) * this.width;
