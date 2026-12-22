@@ -31,6 +31,8 @@ export function createUniforms() {
     uAway: { value: 0 },
     /** 1: the dust stands as a walking person. Only counts where uAway does. */
     uFigure: { value: 0 },
+    /** The same for the tower of About. */
+    uTower: { value: 0 },
     uCount: { value: 1 },
     uMix: { value: 1 },
     uForm: { value: 0 },

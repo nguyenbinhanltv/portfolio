@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
 import { FIGURE_GLSL, sampleFigure } from "./figure";
+import { TOWER_GLSL } from "./tower";
 import type { Quality } from "./quality";
 import { BEAD_FRAGMENT, DOT_FRAGMENT, HALL, MAX_LINKS, MAX_NODES, WORKING } from "./shaders";
 import { Shells } from "./shells";
@@ -21,13 +22,14 @@ ${HALL}
 ${AIR_GLSL}
 ${WORKING}
 ${FIGURE_GLSL}
+${TOWER_GLSL}
 attribute vec3 aFrom, aRest;
 attribute vec4 aFacing;
 attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
-uniform float uMix, uPx, uForm, uSize, uAway, uCount, uFigure;
+uniform float uMix, uPx, uForm, uSize, uAway, uCount, uFigure, uTower;
 varying vec4 vC;
 void main() {
   int k = int(aOwner + .5);
@@ -65,8 +67,21 @@ void main() {
   figure = figure * figure * (3. - 2. * figure);
   vec3 body = aRest, skinward = aFacing.xyz / 127.;
   if (uFigure > 0.) walk(body, skinward, aFacing.w, uT);
-  p = mix(p, mix(drift, body, figure), away);
+  drift = mix(drift, body, figure);
+  // In About they go up as a tower, storey by storey.
+  float built = 0., warm = 0., level = 0.;
+  if (uTower > 0.) {
+    vec3 wall;
+    vec3 place = tower(aSeed, uT, wall, level, warm);
+    built = clamp(uTower * 2.6 - level * .2 - aSeed.y * .4, 0., 1.);
+    built = built * built * (3. - 2. * built);
+    drift = mix(drift, place, built);
+    skinward = mix(skinward, wall, built);
+  }
+  p = mix(p, drift, away);
   figure *= away;
+  built *= away;
+  float stands = max(figure, built);
 
   // Dots above the level of the glass are idle: smaller and dimmer.
   float tall = uTall[k], height = tall > 0. ? (position.y - c.y) / tall + .5 : 0.;
@@ -78,7 +93,7 @@ void main() {
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
-  p = mix(p, ground, down * (1. - figure));
+  p = mix(p, ground, down * (1. - stands));
 
   float w = uT * .8;
   p += vec3(sin(w + position.y * 4. + aSeed.x * 6.), sin(w * 1.3 + position.z * 4. + aSeed.y * 6.), sin(w * .7 + position.x * 4. + aSeed.z * 6.)) * .010;
@@ -90,11 +105,11 @@ void main() {
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * uPx / -mv.z);
 
-  if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, figure))) gl_Position = vec4(2., 2., 2., 1.);
+  if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
   // Each dot is a small lit bead. The cubed offset points at the nearest face of a box.
   vec3 n = normalize(l * l * l * sign(l) * sign(l) + 1e-4);
-  n = normalize(mix(n, skinward, figure) + 1e-4);
+  n = normalize(mix(n, skinward, stands) + 1e-4);
   float key = max(n.y, 0.) * 1.05 + pow(max(dot(n, vec3(-.62, .40, .67)), 0.), 2.) * .60;
   float lamps = max(dot(n, vec3(.62, -.62, .48)), 0.);
   // Moonlight from behind catches the turning edge, which draws the outline of each shape.
@@ -113,7 +128,7 @@ void main() {
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
-  col *= 1. - .45 * away * (1. - figure);
+  col *= 1. - .45 * away * (1. - stands);
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   // Faint on the water, full once it has left it.
@@ -123,6 +138,11 @@ void main() {
     vec3 lit = vec3(.62, .76, 1.) * (.03 + key * .42 + rim * 2.2) + vec3(1., .62, .30) * lamps * .34;
     lit += mix(vec3(.62, .78, 1.), vec3(1.), .4) * (scan * 1.1 + spark * 1.6);
     col = mix(col, lit, figure);
+  }
+  if (built > 0.) {
+    vec3 lit = vec3(.62, .76, 1.) * (.05 + key * .30 + rim * 1.6) + vec3(1., .66, .34) * (warm + lamps * .22);
+    lit += mix(vec3(.62, .78, 1.), vec3(1., .8, .55), min(warm, 1.)) * spark * 1.4;
+    col = mix(col, lit, built);
   }
   vC = vec4(col * smoothstep(.02, .5, rise) * mix(1., .55, down), 1.);
 }`;

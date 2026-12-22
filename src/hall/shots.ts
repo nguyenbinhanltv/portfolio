@@ -68,8 +68,8 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   // Below: words on the left, so the picture leans right.
   // Low over the water, looking up at the figure under the lamp ring.
   lab: { turn: 8, height: 1.1, back: 10.6, look: 3.6, fov: 47, shift: 0.17, lift: 0 },
-  // Level with the gallery, across the hall.
-  about: { turn: -24, height: 5.4, back: 11.4, look: 4.6, fov: 50, shift: 0.12, lift: 0 },
+  // From the gallery, down on the tower and the water under it.
+  about: { turn: -24, height: 4.2, back: 11, look: 3.2, fov: 46, shift: 0.17, lift: 0.03 },
   // Back where the visit began, with the system whole again.
   contact: { turn: -8, height: 1.7, back: 12.6, look: 3.7, fov: 50, shift: 0.15, lift: 0.02 },
 };
@@ -109,9 +109,9 @@ export function dissolved(view: View): number {
   return mix(+DISSOLVED.has(view.from), +DISSOLVED.has(view.to), travel(view.blend));
 }
 
-/** How far the dust has gathered into the figure of the Lab, 0 to 1. */
-export function gathered(view: View): number {
-  return mix(+(view.from === "lab"), +(view.to === "lab"), travel(view.blend));
+/** How far the dust has gathered into the picture of one section, 0 to 1. */
+export function gathered(view: View, section: "lab" | "about"): number {
+  return mix(+(view.from === section), +(view.to === section), travel(view.blend));
 }
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
@@ -122,8 +122,9 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     pose.shift = 0;
     if (DISSOLVED.has(name)) {
       // No system to fit, so these keep their own height and lens, a little wider.
-      pose.fov += 6;
-      pose.lift = 0.16;
+      // The list of About is longer, so the tower stands higher and smaller.
+      pose.fov += name === "about" ? 13 : 6;
+      pose.lift = name === "about" ? 0.25 : 0.16;
       return pose;
     }
     // Step back until the system fits between the menu and the words.
