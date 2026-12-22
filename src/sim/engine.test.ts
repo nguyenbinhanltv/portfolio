@@ -17,6 +17,7 @@ import {
   TRIP,
   wake,
   type World,
+  TRANSIT,
 } from "./engine";
 
 const run = (w: World, load: number, seconds: number, autoscale = true) => {
@@ -487,5 +488,52 @@ describe("the standby of a store", () => {
     const world = settled("warranty", 2);
     shutDown(world);
     expect(hasStandby(world, "pg")).toBe(false);
+  });
+});
+
+describe("the copy of a standby", () => {
+  const lagAt = (load: number, seconds: number) => {
+    const world = createWorld(findSystem("warranty"));
+    run(world, load, seconds);
+    return world;
+  };
+
+  it("keeps up at normal load, and falls behind when more is written than it can take", () => {
+    expect(lagAt(2, 20).nodes.pg!.lag).toBeCloseTo(TRANSIT);
+    const world = lagAt(9, 12);
+    const { lag } = world.nodes.pg!;
+    expect(lag).toBeGreaterThan(1);
+    run(world, 9, 60);
+    expect(world.nodes.pg!.lag).toBeLessThanOrEqual(4);
+    run(world, 2, 4);
+    expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
+  });
+
+  it("exists for stores only", () => {
+    const { def, nodes } = lagAt(9, 12);
+    for (const n of def.nodes) if (n.kind !== "store") expect(nodes[n.id]!.lag).toBe(0);
+  });
+
+  it("stays as it was at the outage, until the first copy is back", () => {
+    const world = lagAt(9, 12);
+    toggleOutage(world, "pg");
+    const { lag } = world.nodes.pg!;
+    run(world, 9, 1);
+    failOver(world, "pg");
+    run(world, 9, 4);
+    expect(world.nodes.pg).toMatchObject({ down: 0, lag });
+    run(world, 2, OUTAGE_SECONDS);
+    expect(world.nodes.pg!.standby).toBe(0);
+    expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
+  });
+
+  it("loses nothing when nobody uses it", () => {
+    const world = lagAt(9, 12);
+    const { lag } = world.nodes.pg!;
+    toggleOutage(world, "pg");
+    run(world, 0, OUTAGE_SECONDS - 0.5);
+    expect(world.nodes.pg!.lag).toBe(lag);
+    run(world, 0, 3);
+    expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
   });
 });

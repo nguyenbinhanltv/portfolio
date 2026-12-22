@@ -149,6 +149,9 @@ function drop(id: string): void {
   readout();
 }
 
+/** Seconds. A standby that is less than this behind has as good as everything. */
+const BEHIND = 0.15;
+
 /** What a click on a service does: it falls, or comes back at once. A store has a standby for that. */
 function strike(id: string): void {
   if (!world || !hasStandby(world, id)) return drop(id);
@@ -276,7 +279,34 @@ function nodeOf(e: MouseEvent): string | undefined {
   return (e.target as Element).closest?.<HTMLElement>("#labels button")?.dataset.id;
 }
 
+/** What the hall needs to know to keep names apart. Read only when a text has changed. */
+const nameSizes: { text: string; wide: number; tall: number; above: number }[] = [];
+const words = document.createRange();
+
+function measureNames(): void {
+  [...labels.children].forEach((button, i) => {
+    const text = button.textContent!;
+    if (nameSizes[i]?.text === text) return;
+    words.selectNodeContents(button);
+    const { width, height, top } = words.getBoundingClientRect();
+    nameSizes[i] = {
+      text,
+      wide: width,
+      tall: height,
+      above: top - button.getBoundingClientRect().top,
+    };
+  });
+}
+function measureAgain(): void {
+  nameSizes.length = 0;
+  measureNames();
+}
+// The type is smaller on small screens, and has its own width once it has arrived.
+addEventListener("resize", measureAgain);
+void document.fonts.ready.then(measureAgain);
+
 function drawLabels(def: SystemDef): void {
+  nameSizes.length = 0;
   labels.replaceChildren(
     ...def.nodes.map((n) => {
       const button = document.createElement("button");
@@ -337,7 +367,9 @@ function readout(): void {
         s.standby > 0
           ? "standby takes over"
           : (traced === n.id || touch) && hasStandby(world!, n.id)
-            ? "use the standby"
+            ? s.lag > BEHIND
+              ? `use standby, ${s.lag.toFixed(1)} s behind`
+              : "use the standby"
             : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
     else if (inside === n.id)
       note =
@@ -371,8 +403,11 @@ function readout(): void {
     else if (traced === n.id && isStart(n.id))
       note = rode && !poured ? "hold for a crowd" : "follow a request";
     else if (traced === n.id && n.kind === "queue") note = "bypass it";
-    else if (s.standby > 0) note = "on the standby";
+    else if (s.standby > 0)
+      note = s.lag > BEHIND ? `standby, ${s.lag.toFixed(1)} s missing` : "on the standby";
     else if (traced === n.id && opens(n.kind) && !looked) note = "hold to look in";
+    else if (traced === n.id && n.kind === "store" && s.lag > BEHIND)
+      note = `standby ${s.lag.toFixed(1)} s behind`;
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
     else if (hot) note = "overloaded";
@@ -402,6 +437,7 @@ function readout(): void {
     );
     put(button.lastElementChild!, "textContent", note);
   });
+  measureNames();
 }
 
 function tick(seconds: number): void {
@@ -637,6 +673,7 @@ async function openHall(): Promise<void> {
       view: viewNow(),
       hour: () => (Number.isNaN(asked) ? hourOf(new Date()) : asked),
       load: () => controls.load,
+      nameSizes: () => nameSizes,
       onFrame: tick,
       onLabels(points, visible) {
         points.forEach(({ x, y }, i) => {

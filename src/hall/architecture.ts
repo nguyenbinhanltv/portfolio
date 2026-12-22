@@ -34,7 +34,7 @@ attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}], uBreak[${MAX_NODES}];
-uniform vec4 uAside[${MAX_NODES}];
+uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
 // The two places a form can stand in, and how far the dots are from the first to the second.
@@ -54,6 +54,9 @@ void main() {
   vec3 l = position - first;
   // A standby has taken over. Three dots in ten are what is left of the first copy.
   bool wreck = aside.z > 0. && fract(aSeed.z * 31.) < .3;
+  // What was written last had not reached it yet. It lies there as well, white among the red.
+  bool lost = !wreck && aside.z > 0. && uCopy[k].w > .02 && l.y / uTall[k] + .5 + (aSeed.x - .5) * .22 > 1. - uCopy[k].w;
+  wreck = wreck || lost;
   if (wreck) {
     c = first;
     s.y = aside.z;
@@ -209,6 +212,31 @@ void main() {
     down = 1. - together;
   }
 
+  // One dot in seven draws the standby: three rings beside the store. As long as it is behind, the
+  // rings stay open toward the visitor, and what they lack still hangs in the air on its way there.
+  float ghost = 0., late = 0.;
+  if (uCopy[k].z > 0.) {
+    float own = fract(aSeed.z * 17.) * 7.;
+    if (own < 1.) {
+      ghost = clamp(uCopy[k].z * 1.6 - own * .6, 0., 1.);
+      ghost = ghost * ghost * (3. - 2. * ghost) * (1. - away);
+      vec3 beside = vec3(uCopy[k].xy, ${NEARER.toFixed(2)}), at;
+      float from = (aSeed.x - .5) * 2.;
+      if (abs(from) > (1. - uCopy[k].w) * .94) {
+        // Over the top, from one to the other. When the store fails, nothing more gets through.
+        late = 1. - s.y;
+        ghost *= late;
+        float t = fract(aSeed.y + uT * .32);
+        at = first + beside * t + vec3(0., tall * (.52 + .42 * sin(t * 3.1416)), 0.) + rd * .05;
+      } else {
+        float a = from * 3.1416 + ${(Math.PI + NODE_TURN).toFixed(4)};
+        at = first + beside + vec3(sin(a) * tall * .52, (floor(aSeed.y * 3.) - 1.) * tall * .46, cos(a) * tall * .52);
+      }
+      p = mix(p, at, ghost);
+      down *= 1. - ghost;
+    }
+  }
+
   float w = uT * .8;
   // Wires stay still and fine, or they would look like rope.
   float fine = wire * shown;
@@ -219,7 +247,7 @@ void main() {
 
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * shed * uPx / -mv.z);
+  gl_PointSize = max(1.2, uSize * (.6 + aSeed.z * .9) * (1. - .35 * idle) * (1. - .28 * fine) * (1. - .72 * uOpen[k]) * (1. - .3 * ghost) * shed * uPx / -mv.z);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 
@@ -272,6 +300,12 @@ void main() {
   }
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
+  // What never arrived is not broken, only gone from the copy.
+  if (lost) col = mix(col, vec3(.70, .86, 1.) * (.5 + 1.6 * aSeed.w), smoothstep(.2, .8, s.y));
+  if (ghost > 0.) {
+    vec3 line = mix(vec3(.55, .76, 1.) * (.35 + .5 * aSeed.w), vec3(1., .74, .40) * (.5 + 1.4 * uCopy[k].w), late);
+    col = mix(col, line * (late > 0. || abs(aSeed.x - .5) * 2. <= (1. - uCopy[k].w) * .94 ? 1. : 0.), ghost);
+  }
   // Faint on the water, full once it has left it.
   if (shown > 0.) {
     // Moon on the shoulders, lamps from below, and the line of a body scan passing up and down.
@@ -517,6 +551,7 @@ export class Architecture {
       this.uniforms.uN.value[i]!.set(0, 0, 0, n.min);
       this.uniforms.uRise.value[i] = 1;
       this.uniforms.uAside.value[i]!.set(0, 0, 0, 0);
+      this.uniforms.uCopy.value[i]!.set(this.berths[i]!.x, this.berths[i]!.y, 0, 0);
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
       this.uniforms.uCable.value[i] = 0;
       this.uniforms.uBreak.value[i]!.set(0, 0, 0);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
-import { isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
+import { hasStandby, isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
 import type { Incident } from "../sim/tape";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
@@ -27,6 +27,7 @@ import {
 import { Knot } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
+import { settle, type Name } from "./names";
 import { neighbours, pick, type Target } from "./pick";
 import { Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
@@ -36,7 +37,7 @@ import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
-import { standing, STEP_ASIDE } from "./standby";
+import { missingAt, standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { createUniforms } from "./uniforms";
@@ -44,6 +45,9 @@ import { createUniforms } from "./uniforms";
 export interface Label {
   x: number;
   y: number;
+  /** How far out of its usual place it is right now. */
+  dx: number;
+  dy: number;
 }
 
 export interface HallOptions {
@@ -62,6 +66,8 @@ export interface HallOptions {
   /** Called once a frame before drawing. Advance the simulation here. */
   onFrame(seconds: number): void;
   onLabels(labels: Label[], visible: boolean): void;
+  /** Pixels that each name takes with its note, and those above it inside its button. */
+  nameSizes(): readonly { wide: number; tall: number; above: number }[];
 }
 
 /** Tails of a request and of its answer. */
@@ -78,6 +84,8 @@ const UNROLL = 1.1;
 const SPARK_SECONDS = 0.22;
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
+/** How often names look for a better place. */
+const SETTLE_FRAMES = 6;
 /** In units of ten jobs. */
 const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
@@ -186,6 +194,7 @@ export class Hall {
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly scratch = new THREE.Vector3();
   private readonly labels: Label[] = [];
+  private readonly names: Name[] = [];
   /** Where the request is that the camera follows. */
   private readonly packet = new THREE.Vector3();
   private readonly reply = new THREE.Vector3();
@@ -355,7 +364,10 @@ export class Hall {
     this.trace(undefined);
     this.leave();
     this.knot.clear();
-    if (morph) this.gates.clear();
+    if (morph) {
+      this.gates.clear();
+      this.names.length = this.labels.length = 0;
+    }
     this.overruns.clear();
     this.architecture.show(world.def, this.layout, morph);
     if (morph) this.uniforms.uMix.value = this.uniforms.uPulse.value = 0;
@@ -425,23 +437,35 @@ export class Hall {
   nodeAt(x: number, y: number): string | undefined {
     const { uForm, uMix, uAway } = this.uniforms;
     if (uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1) return undefined;
+    // A little room for an unsteady hand.
+    const targets = this.outlines().map((t) => ({
+      ...t,
+      halfWidth: t.halfWidth * 1.3,
+      halfHeight: t.halfHeight * 1.3,
+    }));
+    return pick(targets, x, y);
+  }
+
+  /** Where each shape stands on screen. */
+  private outlines(): Target[] {
     const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     const scale = nodeScale(this.layout);
-    const targets = this.world.def.nodes.map((n, i): Target => {
+    return this.world.def.nodes.map((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
       const reach = (perMetre * scale) / p.distanceTo(this.camera.position);
       p.project(this.camera);
       const lying = n.kind === "queue";
+      const half = (lying ? 0.32 : 0.52) * reach;
+      // A stack grows upward from its foot.
+      const tall = half * stackHeight(this.uniforms.uN.value[i]!.w);
       return {
         id: n.id,
         x: (p.x * 0.5 + 0.5) * this.width,
-        y: (0.5 - p.y * 0.5) * this.height,
-        // Half the size of a shape in metres, with a little room for an unsteady hand.
-        halfWidth: (lying ? 0.85 : 0.68) * reach,
-        halfHeight: (lying ? 0.42 : 0.68) * reach,
+        y: (0.5 - p.y * 0.5) * this.height - (tall - half),
+        halfWidth: (lying ? 0.65 : 0.52) * reach,
+        halfHeight: tall,
       };
     });
-    return pick(targets, x, y);
   }
 
   /** Gathers the dust into this form wherever a Lab shot is on. */
@@ -593,7 +617,7 @@ export class Hall {
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
     this.post.render(renderer, camera, camera.position.distanceTo(this.target), quality.softFocus);
-    this.placeLabels();
+    this.placeLabels(real);
   }
 
   /** Whether a fast screen shows a difference between 60 pictures a second and more. */
@@ -776,6 +800,18 @@ export class Hall {
     aside.w += THREE.MathUtils.clamp(beside - aside.w, -way, way);
     aside.z = lying;
     this.architecture.stand(i);
+
+    const copy = this.uniforms.uCopy.value[i]!;
+    const { id, kind } = this.world.def.nodes[i]!;
+    if (kind !== "store") return;
+    // Somebody asks for it, or needs it. It stays until the shape has come up in its place.
+    const asked =
+      id === this.traced && !this.inside && !this.riding && s.down <= 0 && s.standby === 0;
+    const awaited = s.standby > 0 && aside.w < 1;
+    const seen = asked || awaited || hasStandby(this.world, id);
+    copy.z += (Number(seen) - copy.z) * toward(dt, seen ? 5 : 3);
+    if (copy.z < 0.003 && !seen) copy.z = 0;
+    copy.w += (missingAt(s.lag) - copy.w) * (this.story ? 1 : toward(dt, 6));
   }
 
   /** Moves the plates of a breaker. `b`: how far it is fitted, how far open, and the spark. */
@@ -867,16 +903,29 @@ export class Hall {
     camera.updateMatrixWorld();
   }
 
-  private placeLabels(): void {
+  private placeLabels(dt: number): void {
     const { nodes } = this.world.def;
-    this.labels.length = nodes.length;
+    const { labels, names } = this;
+    const sizes = this.options.nameSizes();
+    labels.length = names.length = nodes.length;
     nodes.forEach((n, i) => {
       const p = this.scratch.copy(this.uniforms.uC.value[i]!);
       p.y -= (n.kind === "queue" ? 0.42 : 0.66) * LABEL_DROP[this.layout];
       p.project(this.camera);
-      const label = (this.labels[i] ??= { x: 0, y: 0 });
-      label.x = (p.x * 0.5 + 0.5) * this.width;
-      label.y = (0.5 - p.y * 0.5) * this.height;
+      const name = (names[i] ??= { x: 0, y: 0, wide: 0, tall: 0, dx: 0, dy: 0 });
+      name.x = (p.x * 0.5 + 0.5) * this.width;
+      name.y = (0.5 - p.y * 0.5) * this.height + (sizes[i]?.above ?? 0);
+      name.wide = sizes[i]?.wide ?? 0;
+      name.tall = sizes[i]?.tall ?? 0;
+    });
+    if (this.frames % SETTLE_FRAMES === 0) settle(names, this.outlines(), this.width);
+    names.forEach(({ x, y, dx, dy }, i) => {
+      const label = (labels[i] ??= { x, y, dx, dy });
+      const ease = this.options.reducedMotion ? 1 : toward(dt, 7);
+      label.dx += (dx - label.dx) * ease;
+      label.dy += (dy - label.dy) * ease;
+      label.x = x + label.dx;
+      label.y = y - (sizes[i]?.above ?? 0) + label.dy;
     });
     // Names wait until the dots have landed, on arrival and when one system turns into another.
     const { uForm, uMix } = this.uniforms;
