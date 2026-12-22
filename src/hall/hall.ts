@@ -14,6 +14,7 @@ import { Air } from "./air";
 import {
   arriveAt,
   arrived,
+  focusOf,
   follow,
   type Next,
   settled,
@@ -47,6 +48,7 @@ import {
 import { Knot } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
+import { Iris } from "./iris";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { mendedOf, seenOf, storeysOf } from "./outline";
@@ -253,6 +255,7 @@ export class Hall {
   private readonly reply = new THREE.Vector3();
   /** What the camera looks at on a ride. */
   private readonly gaze = new THREE.Vector3();
+  private readonly iris: Iris;
 
   /** Forms are cut on another thread, then handed over here. */
   private readonly cutter = new Cutter((cut) => this.relay.deliver(cut));
@@ -327,6 +330,7 @@ export class Hall {
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
     this.sear = new Sear(this.uniforms, reducedMotion);
+    this.iris = new Iris(this.uniforms);
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
@@ -551,6 +555,8 @@ export class Hall {
     const plan = uPlan.value.clone();
     this.measure(width, height, ratio);
     this.hidden = 0;
+    // Everything on a drawing is sharp. The next frame sets the lens again.
+    uniforms.uIris.value.y = 0;
     // Everything lies inside, and the centre lines cross in the middle of the system.
     uPlan.value.set(0, 3.2, 0, 60);
     const pose = poseOnPaper(this.world.def.slug, this);
@@ -808,6 +814,7 @@ export class Hall {
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     // The camera is not part of what happened.
     this.moveCamera(real);
+    this.focusLens(real);
     // Not before the hall stands. On its way there it is dark for other reasons.
     const { def, nodes } = this.world;
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
@@ -839,7 +846,8 @@ export class Hall {
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
-    this.post.render(renderer, camera, camera.position.distanceTo(this.target), quality.softFocus);
+    const away = camera.position.distanceTo(this.target);
+    this.post.render(renderer, camera, away, quality.softFocus, this.iris);
   }
 
   /** Whether a fast screen shows a difference between 60 pictures a second and more. */
@@ -1148,6 +1156,18 @@ export class Hall {
       if (this.focus.has(n.id)) middle.add(this.uniforms.uC.value[i]!);
     });
     return leanTo(pose, middle.divideScalar(this.focus.size));
+  }
+
+  /** Close to one service, or to a request, the lens is on that one alone. */
+  private focusLens(dt: number): void {
+    const { iris, camera, arrival, world, uniforms } = this;
+    if (this.options.reducedMotion) return;
+    if (this.riding && !this.riding.closing) return iris.step(dt, camera, this.gaze, 0.6);
+    const id = this.inside ?? (arrival && focusOf(arrival.id, arrival.seconds, arrival.next));
+    const i = world.def.nodes.findIndex((n) => n.id === id);
+    if (i < 0) return iris.step(dt, camera, undefined);
+    const tall = uniforms.uTall.value[i]! * stackHeight(uniforms.uN.value[i]!.w);
+    iris.step(dt, camera, uniforms.uC.value[i], tall / 2 + 0.3);
   }
 
   private closeTo(id: string, space?: number): Pose {

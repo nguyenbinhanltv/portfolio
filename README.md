@@ -63,7 +63,7 @@ Moonlight, lamps and the glow of the system are baked into three separate grey i
 
 ## Send someone a scene
 
-What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. It can be written by hand too:
+What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). It can be written by hand too:
 
 ```
 https://alandev.io.vn/#load=6&down=workers

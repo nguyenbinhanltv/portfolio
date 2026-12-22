@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import { INSIDE, OWN } from "./inside";
+import { IRIS } from "./iris";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import { STACK } from "./stack";
@@ -103,6 +104,7 @@ void main() {
 
 const fragment = /* glsl */ `
 ${HALL}
+${IRIS}
 ${WORKING}
 ${INSIDE}
 uniform float uPx;
@@ -146,7 +148,10 @@ void main() {
   vec3 c = (overhead(vP, r) + uWarm * pow(1. - abs(r.y), 12.) * .12 + uCool * .03) * fresnel;
 
   float inside = min(vPatch.z - abs(vPatch.x), vPatch.w - abs(vPatch.y));
-  float edge = 1. - smoothstep(0., max(fwidth(inside) * 1.5, .010), inside);
+  // Out of focus, its lines get wider and fainter.
+  float disc = spread(gl_FragCoord.w > 0. ? 1. / gl_FragCoord.w : 1.), line0 = max(fwidth(inside) * 1.5, .010);
+  float faint = line0 / (line0 + disc);
+  float edge = (1. - smoothstep(0., line0 + disc, inside)) * faint;
   c += skin * edge * mix(.12, .75, front);
 
   // The glass fills up with the share of capacity in use.
@@ -157,7 +162,7 @@ void main() {
   body *= 1. - .8 * vOpen;
   // A store keeps its level, the jobs of a service are spread over all of it.
   float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
-  c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * line * step(.01, full)) * mix(.4, 1., front);
+  c += fill * (body + smoothstep(.018 + disc, 0., abs(vLevel - full)) * line * step(.01, full) * faint) * mix(.4, 1., front);
 
   // It cannot bear what it has to do. The glass cracks piece by piece, and the heat shines through.
   if (uSear.y > .01 && abs(floor(vId / 9.) - uSear.x) < .5) {

@@ -79,6 +79,13 @@ export function subjectOf(first: string, seconds: number, next?: Next): string |
   return next.over < LINGERS + NAMES_WAIT ? next.id : undefined;
 }
 
+/** What the lens is on. Nothing in particular any more once the camera backs off. */
+export function focusOf(first: string, seconds: number, next?: Next): string | undefined {
+  // It leaves the first one together with the camera.
+  if (next && next.seconds > SWINGS / 3) return next.over < LINGERS ? next.id : undefined;
+  return next || seconds < STAYS ? first : undefined;
+}
+
 /** `from` is where the camera would be without it. */
 export function swingTo(from: Pose, close: Pose, whole: Pose, next: Next): Pose {
   const over = smooth(next.seconds / SWINGS);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Iris } from "./iris";
 import type { Quality } from "./quality";
 import { AIR_LIGHT } from "./shaders";
 import { list, type Uniforms } from "./uniforms";
@@ -54,17 +55,24 @@ void main() {
 /** How far a point is out of focus, 0 to 1. */
 const FOCUS = /* glsl */ `
 uniform sampler2D tDepth;
-uniform float uFocus, uSoft;
+uniform float uFocus, uSoft, uWide;
 uniform vec2 uClip; // near and far plane
+uniform vec4 uAim; // what is in focus: its middle, and how far it reaches
 float blurAt(vec2 uv) {
   float z = uClip.x * uClip.y / (uClip.y - texture2D(tDepth, uv).r * (uClip.y - uClip.x));
   float off = z - uFocus;
   // The system is about 5 m deep, so 3 m either way stay sharp. Behind that the walls soften slowly.
   // In front there is only water and floor, which soften faster.
-  return uSoft * (off > 0. ? smoothstep(3., 13., off) : smoothstep(3., 8., -off));
+  // With the iris open, the sharp part is only as deep as one service.
+  vec3 deep = mix(vec3(3., 13., 8.), vec3(.9, 5.5, 3.5), uWide);
+  return uSoft * smoothstep(deep.x, off > 0. ? deep.y : deep.z, abs(off));
 }
 // Traffic and wires glow without depth. They mark themselves in alpha, dust is too faint to count.
-float free(float alpha) { return 1. - clamp((alpha - 1.06) * 12., 0., 1.); }`;
+// With the iris open, only what belongs to the service in focus may stay sharp.
+float free(float alpha, vec2 uv) {
+  float marked = clamp((alpha - 1.06) * 12., 0., 1.);
+  return 1. - marked * (1. - uWide * smoothstep(1., 1.4, length((uv - uAim.xy) / uAim.zw)));
+}`;
 
 /** Half size picture for the disc below. Alpha says how much of it may spread, colour is weighted by it. */
 const halfFragment = /* glsl */ `
@@ -77,7 +85,7 @@ void main() {
   float a = min(blurAt(vU + uTexel), blurAt(vU - uTexel));
   a = min(a, min(blurAt(vU + uTexel * vec2(1, -1)), blurAt(vU + uTexel * vec2(-1, 1))));
   vec4 c = texture2D(tScene, vU);
-  a *= free(c.a);
+  a *= free(c.a, vU);
   // Capped, or single lamps on the ring would flicker as they pass between samples.
   gl_FragColor = vec4(min(c.rgb, vec3(8.)) * a, a);
 }`;
@@ -132,7 +140,7 @@ void main() {
   vec3 c = vec3(texture2D(tScene, vU + split).r, here.g, texture2D(tScene, vU - split).b);
   if (uSoft > 0.) {
     vec4 soft = texture2D(tSoft, vU);
-    c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(here.a) * soft.a);
+    c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(here.a, vU) * soft.a);
   }
 
   c += texture2D(tBloom, vU).rgb * .15;
@@ -229,6 +237,8 @@ export class Post {
       tDepth: { value: this.main.depthTexture },
       uFocus: { value: 12 },
       uSoft: { value: 0 },
+      uWide: { value: 0 },
+      uAim: { value: new THREE.Vector4(0.5, 0.5, 1, 1) },
       uClip: { value: new THREE.Vector2(0.1, 90) },
     };
     this.halve = material(
@@ -316,22 +326,30 @@ export class Post {
     this.airLight.setSize(w, h);
     for (const t of [this.halved, this.blurred]) t.setSize(half(width, 1), half(height, 1));
     this.halve.uniforms.uTexel.value.set(1 / width, 1 / height);
-    this.soft.uniforms.uReach.value.set((REACH * height) / width, REACH);
     this.gather.uniforms.uAirSize.value.set(w, h);
     this.lens.uniforms.uHalfSize.value.set(this.halved.width, this.halved.height);
     this.lens.uniforms.uAspect.value = width / height;
   }
 
-  /** `focus` is the distance to the system. With `soft` off, everything stays sharp. */
+  /**
+   * `focus` is the distance to the system, or to what the `iris` is on. With `soft` off, everything stays
+   * sharp.
+   */
   render(
     renderer: THREE.WebGLRenderer,
     camera: THREE.PerspectiveCamera,
     focus: number,
     soft: boolean,
+    iris?: Iris,
   ): void {
     const { down, up, air, gather, lens, halved, airLight } = this;
     this.focus.uClip.value.set(camera.near, camera.far);
-    this.focus.uFocus.value = focus;
+    const wide = iris?.open ?? 0;
+    this.focus.uFocus.value = focus + (this.uniforms.uIris.value.x - focus) * wide;
+    this.focus.uWide.value = wide;
+    if (iris) this.focus.uAim.value.copy(iris.aim);
+    const reach = REACH * (1 + 0.5 * wide);
+    this.soft.uniforms.uReach.value.set((reach * halved.height) / halved.width, reach);
     // The wireframe has no depth to focus on, so the lens settles while the surfaces arrive.
     this.focus.uSoft.value = soft
       ? THREE.MathUtils.smoothstep(this.uniforms.uWave.value, 20, 50)
