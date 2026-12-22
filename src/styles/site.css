@@ -145,7 +145,17 @@ nav [aria-current] {
 }
 #hall {
   display: block;
+  cursor: grab;
+  /* Up and down still scrolls. Sideways turns the hall. */
+  touch-action: pan-y pinch-zoom;
   background: radial-gradient(60% 70% at 62% 45%, #1b252c, #06080a);
+}
+.turning {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.turning #hall {
+  cursor: grabbing;
 }
 #labels {
   /* Below the text, which lets clicks through to the labels. */
