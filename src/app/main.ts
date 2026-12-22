@@ -88,10 +88,18 @@ function drawLabels(def: SystemDef): void {
   );
 }
 
+/**
+ * The numbers are read eight times a second and mostly stay the same. Writing a text again makes the
+ * browser lay out the page again, even when it says the same.
+ */
+function put(el: Element, what: "textContent" | "className" | "ariaLabel", value: string): void {
+  if (el[what] !== value) el[what] = value;
+}
+
 function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): void {
   const box = byId(id);
-  box.className = level;
-  box.lastElementChild!.textContent = value;
+  put(box, "className", level);
+  put(box.lastElementChild!, "textContent", value);
 }
 
 function readout(): void {
@@ -122,12 +130,13 @@ function readout(): void {
     else if (hot) note = "overloaded";
     const apart = traced ? !near.has(n.id) : focus.length > 0 && !focus.includes(n.id);
     const far = apart ? "far" : "";
-    button.className = s.down > 0 ? "down" : hot ? "hot" : far;
-    button.setAttribute(
-      "aria-label",
+    put(button, "className", s.down > 0 ? "down" : hot ? "hot" : far);
+    put(
+      button,
+      "ariaLabel",
       s.down > 0 ? `${n.label} is down. Bring it back` : `Take ${n.label} down`,
     );
-    button.lastElementChild!.textContent = note;
+    put(button.lastElementChild!, "textContent", note);
   });
 }
 

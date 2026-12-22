@@ -1,0 +1,76 @@
+import { Vector2, Vector4 } from "three";
+import { describe, expect, it } from "vitest";
+import { behind, Lamps, LAMPS } from "./lamps";
+
+const FRAME = 1 / 60;
+const EYE = { x: 0, z: 12.6 };
+
+describe("lamps", () => {
+  it("finds the wall behind a shape from where the visitor stands", () => {
+    expect(behind({ x: 0, z: 0 }, EYE)).toBeCloseTo(0);
+    expect(behind({ x: 4, z: 0 }, EYE)).toBeGreaterThan(25);
+    expect(behind({ x: -4, z: 0 }, EYE)).toBeCloseTo(-behind({ x: 4, z: 0 }, EYE));
+    // From the right-hand side, the middle of the hall hides the left-hand side of the wall.
+    expect(behind({ x: 0, z: 0 }, { x: 6, z: 11 })).toBeLessThan(-20);
+    // On upright phones the camera stands outside the wall.
+    expect(behind({ x: 0, z: 0 }, { x: 0, z: 22 })).toBeCloseTo(0);
+  });
+
+  const hall = (calm = false) => {
+    const light = Array.from({ length: LAMPS }, () => new Vector2(1, 0));
+    const lamps = new Lamps(light, calm);
+    const shapes = [-4, 0, 4].map((x) => ({ x, z: 0 }));
+    const nodes = shapes.map(() => new Vector4(0.32, 0, 0, 1));
+    const run = (seconds: number, down = -1) => {
+      for (let t = 0; t < seconds; t += FRAME)
+        lamps.step(
+          FRAME,
+          EYE,
+          shapes,
+          nodes,
+          shapes.map((_, k) => k === down),
+        );
+    };
+    return { light, nodes, run };
+  };
+
+  it("keeps normal light at normal load", () => {
+    const { light, run } = hall();
+    run(3);
+    for (const l of light) expect(l.x).toBeCloseTo(1, 1);
+  });
+
+  it("goes dark behind the service that is down, from there outward, and comes back", () => {
+    const { light, run } = hall(true);
+    run(3);
+    run(0.15, 2);
+    // The shape at 4 m to the right hides the lamp at 27 degrees. The one at 63 waits its turn.
+    expect(light[8]!.x).toBeLessThan(0.4);
+    expect(light[10]!.x).toBeGreaterThan(0.9);
+    run(3, 2);
+    expect(light[8]!.x).toBeLessThan(0.1);
+    expect(light[10]!.x).toBeLessThan(0.7);
+    expect(light[3]!.x).toBeGreaterThan(0.9);
+    run(3);
+    for (const l of light) expect(l.x).toBeGreaterThan(0.9);
+  });
+
+  it("is dark behind a system that was down when the visitor came in", () => {
+    const light = Array.from({ length: LAMPS }, () => new Vector2(1, 0));
+    const lamps = new Lamps(light, false);
+    const shapes = [-4, 0, 4].map((x) => ({ x, z: 0 }));
+    const nodes = shapes.map(() => new Vector4(0, 1, 0, 1));
+    // The camera comes in from the side and ends in front.
+    for (let t = 0; t < 4; t += FRAME)
+      lamps.step(FRAME, { x: Math.max(0, 6 - t * 3), z: 9 }, shapes, nodes, [true, true, true]);
+    for (const l of light.slice(4, 10)) expect(l.x).toBeLessThan(0.05);
+  });
+
+  it("runs hot around a service that cannot keep up", () => {
+    const { light, nodes, run } = hall();
+    nodes[2]!.set(1, 0, 1, 1);
+    run(4);
+    expect(light[9]!.y).toBeGreaterThan(0.8);
+    expect(light[4]!.y).toBeLessThan(0.1);
+  });
+});
