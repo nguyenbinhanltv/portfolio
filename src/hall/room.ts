@@ -18,7 +18,7 @@ void main() {
   // Damp climbs from the floor and hangs below the ceiling.
   float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3;
   vec3 albedo = vec3(.36, .35, .335) * clamp(1. + tone * 2.1 + wide * 1.3, .15, 1.8) * (1. - damp);
-  vec3 c = albedo * relit(bakedAt(vL), n, bumped);
+  vec3 c = albedo * (relit(bakedAt(vL), n, bumped) + caustics(vP, bumped) * CAUSTICS);
   c += band(d) * vec3(.30, .50, 1.);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
@@ -33,6 +33,7 @@ void main() {
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
   vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tTone, q * .4).r * .6) * lightFrom(bakedAt(vL));
+  c += vec3(.11, .115, .12) * caustics(vP, n) * CAUSTICS;
   if (n.y < -.7) {
     float r = length(vP.xz), a = atan(vP.x, vP.z);
     vec2 cell = vec2(r / .115, a * floor(r / .115 + .5) * 1.2);
