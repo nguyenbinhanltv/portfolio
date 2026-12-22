@@ -10,6 +10,8 @@ import { hourOf } from "../hall/sky";
 import {
   advance,
   createWorld,
+  failOver,
+  hasStandby,
   isOverloaded,
   shutDown,
   STEP,
@@ -72,8 +74,10 @@ let tape: Tape | undefined;
 let replay: Replay | undefined;
 /** Whether a hand is on the timeline. */
 let grabbed = false;
-/** Services that an address wants down, and the seconds until they fall. */
-let due: { slug: string; ids: string[]; seconds: number } | undefined;
+/** Services that an address wants down, those whose standby takes over, and the seconds until then. */
+let due: { slug: string; ids: string[]; saved: string[]; seconds: number } | undefined;
+/** Seconds in which a visitor sees a store fall, before the standby of an address takes over. */
+const SEEN_FALLING = 2.4;
 
 function setLoad(load: number): void {
   controls.load = load;
@@ -145,6 +149,13 @@ function drop(id: string): void {
   readout();
 }
 
+/** What a click on a service does: it falls, or comes back at once. A store has a standby for that. */
+function strike(id: string): void {
+  if (!world || !hasStandby(world, id)) return drop(id);
+  failOver(world, id);
+  readout();
+}
+
 /** A request can be followed from where it starts: a screen or a device. */
 const isStart = (id: string | undefined) =>
   world?.def.nodes.some((n) => n.id === id && (n.kind === "client" || n.kind === "device"));
@@ -165,7 +176,7 @@ function reconnect(id: string): void {
 /**
  * Clicking where requests start follows one. Clicking a queue leaves it out, to see what it is good
  * for, then puts a circuit breaker in its place, then the queue again. Clicking any other shape takes
- * it down.
+ * it down, and a store that is down hands over to its standby.
  */
 function press(id: string | undefined): void {
   // What was cannot be changed.
@@ -175,7 +186,7 @@ function press(id: string | undefined): void {
     hall.ride(id);
     rode = true;
   } else if (isQueue(id)) reconnect(id);
-  else drop(id);
+  else strike(id);
   if (id && !isStart(id)) record();
   readout();
 }
@@ -194,7 +205,8 @@ function record(): void {
     bypass: which((s) => s.bypassed && !s.breaker),
     breaker: which((s) => s.breaker),
     // One that was just brought back is up at the next step.
-    down: which((s) => s.down > STEP),
+    down: which((s) => s.down > STEP && s.standby <= 0),
+    standby: which((s) => s.standby > 0),
   });
   history.replaceState(history.state, "", hash || location.pathname + location.search);
 }
@@ -212,20 +224,25 @@ function play(scene: Scene, seconds = 0): void {
     const s = world.nodes[id]!;
     while (s.bypassed !== bypassed || s.breaker !== breaker) reconnect(id);
   }
-  const ids = nodes
-    .filter((n) => scene.down.includes(nameOf(n.label)) && n.kind !== "queue" && !isStart(n.id))
-    .map((n) => n.id);
-  due = { slug, ids, seconds };
+  const named = (names: string[]) =>
+    nodes
+      .filter((n) => names.includes(nameOf(n.label)) && n.kind !== "queue" && !isStart(n.id))
+      .map((n) => n.id);
+  const saved = named(scene.standby);
+  due = { slug, ids: [...new Set([...named(scene.down), ...saved])], saved, seconds };
   fall(0);
 }
 
 /** Counts down to the outage of a scene. */
 function fall(seconds: number): void {
   if (!due || (due.seconds -= seconds) > 0) return;
-  const { slug, ids } = due;
+  const { slug, ids, saved } = due;
   due = undefined;
   if (slug !== world?.def.slug) return;
   for (const id of ids) if (world.nodes[id]!.down <= 0) drop(id);
+  // The second time round everything is down already.
+  if (ids.length === 0) for (const id of saved) failOver(world, id);
+  else if (saved.length > 0) due = { slug, ids: [], saved, seconds: SEEN_FALLING };
 }
 
 /** Plays the scene of the address, if it has one. */
@@ -315,7 +332,13 @@ function readout(): void {
     const jobs = Math.round(s.queued * JOBS_PER_UNIT);
     let note = "";
     const spent = riding?.spent.get(n.id);
-    if (s.down > 0) note = `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
+    if (s.down > 0)
+      note =
+        s.standby > 0
+          ? "standby takes over"
+          : (traced === n.id || touch) && hasStandby(world!, n.id)
+            ? "use the standby"
+            : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
     else if (inside === n.id)
       note =
         n.kind === "queue"
@@ -348,6 +371,7 @@ function readout(): void {
     else if (traced === n.id && isStart(n.id))
       note = rode && !poured ? "hold for a crowd" : "follow a request";
     else if (traced === n.id && n.kind === "queue") note = "bypass it";
+    else if (s.standby > 0) note = "on the standby";
     else if (traced === n.id && opens(n.kind) && !looked) note = "hold to look in";
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
     else if (s.instances > 1) note = `${s.instances} instances`;
@@ -367,7 +391,7 @@ function readout(): void {
       isStart(n.id)
         ? `Follow a request from ${n.label}`
         : s.down > 0
-          ? `${n.label} is down. Bring it back`
+          ? `${n.label} is down. ${hasStandby(world!, n.id) ? "Use the standby" : "Bring it back"}`
           : n.kind === "queue"
             ? s.breaker
               ? `Put ${n.label} back`
@@ -411,6 +435,8 @@ function live(seconds: number): void {
 const asked = Number.parseFloat(new URLSearchParams(location.search).get("hour") ?? "");
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** A finger never hovers, so what a tap would do has to stand there already. */
+const touch = matchMedia("(pointer: coarse)").matches;
 
 /** The hall takes this long to appear. An outage before that would fall in the dark. */
 const OPENING_SECONDS = reducedMotion ? 1 : 5;
@@ -603,7 +629,7 @@ async function openHall(): Promise<void> {
     ]);
     hall = new Hall({
       canvas,
-      coarsePointer: matchMedia("(pointer: coarse)").matches,
+      coarsePointer: touch,
       reducedMotion,
       assets,
       world,

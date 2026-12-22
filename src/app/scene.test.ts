@@ -13,6 +13,7 @@ describe("a scene in an address", () => {
         bypass: ["mqtt"],
         breaker: ["rabbitmq"],
         down: ["core"],
+        standby: ["redis"],
       },
       { ...STANDARD, load: 9 },
       { ...STANDARD, down: ["api", "workers"] },

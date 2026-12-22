@@ -36,6 +36,7 @@ import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { skyAt } from "./sky";
 import { dissolved, gathered, leanTo, lookBack, type Pose, poseFor, Rig, type View } from "./shots";
 import { Spark } from "./spark";
+import { standing, STEP_ASIDE } from "./standby";
 import { Storm, STORMLIGHT } from "./storm";
 import { createUniforms } from "./uniforms";
 
@@ -713,6 +714,7 @@ export class Hall {
         else rise[i] = Math.min(1, rise[i]! + dt / RISE);
         u.y += ((s.down > 0 ? 1 : 0) - u.y) * toward(dt, 3);
       }
+      if (!this.options.reducedMotion) this.standBeside(i, s, dt);
       u.z += (overload - u.z) * quick * 0.5;
       // On the floor nobody sees them come and go.
       const lying = s.down > 0 || rise[i] === 0;
@@ -750,6 +752,17 @@ export class Hall {
     });
     const alarm = Math.min(1, (1 - world.success) * 4);
     uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
+  }
+
+  /** Moves a standby into its place beside the first copy, and back out of the way. */
+  private standBeside(i: number, s: NodeState, dt: number): void {
+    const aside = this.uniforms.uAside.value[i]!;
+    const { beside, lying } = standing(s);
+    // It never jumps, not even for a visitor who clicks faster than it moves. A replay is exact.
+    const way = this.story ? 1 : dt / STEP_ASIDE;
+    aside.w += THREE.MathUtils.clamp(beside - aside.w, -way, way);
+    aside.z = lying;
+    this.architecture.stand(i);
   }
 
   /** Moves the plates of a breaker. `b`: how far it is fitted, how far open, and the spark. */

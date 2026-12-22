@@ -27,6 +27,8 @@ export interface NodeState {
   again: number;
   /** Times in a row that a service came back and was run over by the calls that had waited for it. */
   overrun: number;
+  /** Seconds until the first copy is repaired, while a standby works for it. Below 0 both are down. */
+  standby: number;
 }
 
 export interface World {
@@ -63,6 +65,8 @@ export interface Controls {
 
 export const STEP = 1 / 60;
 export const OUTAGE_SECONDS = 9;
+/** A standby has a copy of everything, and only has to take over. */
+export const FAILOVER_SECONDS = 1.6;
 const WAKE_GAP = 0.3;
 /** Above this wait a node counts as overloaded. */
 export const OVERLOAD_WAIT = 0.25;
@@ -171,6 +175,7 @@ const freshNode = (n: SystemNode): NodeState => ({
   failing: 0,
   again: 0,
   overrun: 0,
+  standby: 0,
 });
 
 export function createWorld(def: SystemDef): World {
@@ -192,8 +197,26 @@ export function createWorld(def: SystemDef): World {
 export function toggleOutage(world: World, id: string): void {
   const node = world.nodes[id];
   if (!node) return;
-  node.down = node.down > 0 ? STEP / 2 : OUTAGE_SECONDS;
+  const falls = node.down <= 0;
+  node.down = falls ? OUTAGE_SECONDS : STEP / 2;
   node.overrun = 0;
+  // The first copy is still being repaired, so there is no other one left.
+  if (falls && node.standby > 0) node.standby = -1;
+}
+
+/** Only what holds data has a standby, and only one. */
+export function hasStandby(world: World, id: string): boolean {
+  const { kind } = world.def.nodes.find((n) => n.id === id)!;
+  const { down, standby } = world.nodes[id]!;
+  return kind === "store" && standby === 0 && down > FAILOVER_SECONDS && Number.isFinite(down);
+}
+
+/** Lets the standby of a store take over. The first copy still needs its time. */
+export function failOver(world: World, id: string): void {
+  if (!hasStandby(world, id)) return;
+  const node = world.nodes[id]!;
+  node.standby = node.down;
+  node.down = FAILOVER_SECONDS;
 }
 
 /** Works out again who waits for whom, after a queue was left out or put back. */
@@ -273,7 +296,8 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
 
 /** Takes everything down for good, until `wake`. */
 export function shutDown(world: World): void {
-  for (const n of world.def.nodes) world.nodes[n.id]!.down = Infinity;
+  for (const n of world.def.nodes)
+    Object.assign(world.nodes[n.id]!, { down: Infinity, standby: 0 });
 }
 
 /** Brings a system back from `shutDown`, one node after another, without the work that piled up. */
@@ -312,8 +336,10 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
       if (s.down <= 0) {
         s.down = 0;
         s.instances = n.min;
+        if (s.standby < 0) s.standby = 0;
       }
     }
+    if (s.standby > 0) s.standby = Math.max(0, s.standby - dt);
 
     // A queue keeps its jobs while whoever reads it is down or behind.
     const isQueue = n.kind === "queue";
