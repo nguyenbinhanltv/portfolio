@@ -1,13 +1,10 @@
 import { expect, test } from "vitest";
 import { systems } from "../content/systems";
 import { HEIGHT, nodeScale } from "./shapes";
-import { Shells } from "./shells";
-import { createUniforms } from "./uniforms";
+import { glassFor } from "./shells";
 
 test.each(systems)("$slug fills every shape from the bottom up", (def) => {
-  const shells = new Shells(createUniforms());
-  shells.show(def, "wide");
-  const geometry = shells.mesh.geometry;
+  const geometry = glassFor(def, "wide");
   const position = geometry.getAttribute("position");
   const level = geometry.getAttribute("aLevel");
   const owner = geometry.getAttribute("aOwner");

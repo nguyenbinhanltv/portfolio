@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
+import { STACK } from "./stack";
 import type { Uniforms } from "./uniforms";
 
 /** A flat patch knows how far each point is from its border, so the shader can draw a crisp edge. */
@@ -55,7 +56,8 @@ const PARTS: Record<NodeKind, () => Part[]> = {
 const vertex = /* glsl */ `
 ${HALL}
 ${RISING}
-attribute float aOwner, aLevel;
+${STACK}
+attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch;
 uniform vec3 uC[${MAX_NODES}];
 uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}];
@@ -65,17 +67,20 @@ varying float vLevel, vShow;
 void main() {
   int k = int(aOwner + .5);
   vec4 s = uN[k];
-  // Grows with the dots, so the shell stays just inside them.
-  vP = uC[k] + position * (1. + .13 * max(s.w - 1., 0.));
+  // One body for every instance. A new one gets its glass when its dots have settled.
+  vec2 place = storey(aInstance, s.w);
+  float later = aInstance - floor(s.w);
+  float there = later < 0. ? 1. : later < 1. ? smoothstep(.8, 1., fract(s.w)) : 0.;
+  vP = uC[k] + vec3(position.x, place.x * uTall[k] + position.y * place.y, position.z);
   vP.y -= sunk(k, uC[k].y, uTall[k]);
   vN = normal;
-  vPatch = aPatch;
+  vPatch = aPatch * vec4(1., abs(normal.y) < .5 ? place.y : 1., 1., abs(normal.y) < .5 ? place.y : 1.);
   // The number of instances is only needed above, so the light travels in its place.
   vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
   vLevel = aLevel;
   // Only around a finished shape: not while dots fly in, change system or fall.
-  vShow = smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y)) * smoothstep(.2, 0., uAway);
-  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  vShow = there * smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * (1. - smoothstep(0., .3, s.y)) * smoothstep(.2, 0., uAway);
+  gl_Position = there > 0. ? projectionMatrix * viewMatrix * vec4(vP, 1.) : vec4(2., 2., 2., 1.);
 }`;
 
 const fragment = /* glsl */ `
@@ -149,57 +154,65 @@ export class Shells {
     this.mesh.frustumCulled = false;
   }
 
-  show(def: SystemDef, layout: Layout): void {
-    const position: number[] = [];
-    const normal: number[] = [];
-    const patch: number[] = [];
-    const level: number[] = [];
-    const owner: number[] = [];
-    const p = new THREE.Vector3();
-    const n = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0);
-    const lying = new THREE.Vector3(0, 0, 1);
-
-    // Nodes far from the visitor first, so near glass is drawn over them.
-    const order = def.nodes
-      .map((node, k) => ({ node, k, z: placeNode(node, layout).z }))
-      .sort((a, b) => a.z - b.z);
-    for (const { node, k } of order) {
-      for (const part of PARTS[node.kind]()) {
-        const flat = part.geometry.toNonIndexed();
-        const at = flat.getAttribute("position");
-        const facing = flat.getAttribute("normal");
-        for (let i = 0; i < at.count; i++) {
-          p.fromBufferAttribute(at, i);
-          n.fromBufferAttribute(facing, i);
-          patch.push(...part.patch(p, n));
-          level.push(part.level(p));
-          owner.push(k);
-          p.x += part.offset ?? 0;
-          if (node.kind === "queue") {
-            // Queues lie down, and fill like a tank.
-            p.applyAxisAngle(lying, -Math.PI / 2);
-            n.applyAxisAngle(lying, -Math.PI / 2);
-          }
-          p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(layout));
-          n.applyAxisAngle(up, NODE_TURN);
-          position.push(p.x, p.y, p.z);
-          normal.push(n.x, n.y, n.z);
-        }
-        part.geometry.dispose();
-        flat.dispose();
-      }
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    const set = (name: string, values: number[], size: number) =>
-      geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
-    set("position", position, 3);
-    set("normal", normal, 3);
-    set("aPatch", patch, 4);
-    set("aLevel", level, 1);
-    set("aOwner", owner, 1);
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = geometry;
+  show(glass: THREE.BufferGeometry): void {
+    this.mesh.geometry = glass;
   }
+}
+
+/** The glass bodies of a system, one for every instance it may ever have. */
+export function glassFor(def: SystemDef, layout: Layout): THREE.BufferGeometry {
+  const position: number[] = [];
+  const normal: number[] = [];
+  const patch: number[] = [];
+  const level: number[] = [];
+  const owner: number[] = [];
+  const instance: number[] = [];
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const lying = new THREE.Vector3(0, 0, 1);
+
+  // Nodes far from the visitor first, so near glass is drawn over them.
+  const order = def.nodes
+    .map((node, k) => ({ node, k, z: placeNode(node, layout).z }))
+    .sort((a, b) => a.z - b.z);
+  for (const { node, k } of order) {
+    for (const part of PARTS[node.kind]()) {
+      const flat = part.geometry.toNonIndexed();
+      const at = flat.getAttribute("position");
+      const facing = flat.getAttribute("normal");
+      for (let j = 0; j < at.count * node.max; j++) {
+        const i = j % at.count;
+        instance.push(Math.floor(j / at.count));
+        p.fromBufferAttribute(at, i);
+        n.fromBufferAttribute(facing, i);
+        patch.push(...part.patch(p, n));
+        level.push(part.level(p));
+        owner.push(k);
+        p.x += part.offset ?? 0;
+        if (node.kind === "queue") {
+          // Queues lie down, and fill like a tank.
+          p.applyAxisAngle(lying, -Math.PI / 2);
+          n.applyAxisAngle(lying, -Math.PI / 2);
+        }
+        p.applyAxisAngle(up, NODE_TURN).multiplyScalar(nodeScale(layout));
+        n.applyAxisAngle(up, NODE_TURN);
+        position.push(p.x, p.y, p.z);
+        normal.push(n.x, n.y, n.z);
+      }
+      part.geometry.dispose();
+      flat.dispose();
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  const set = (name: string, values: number[], size: number) =>
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+  set("position", position, 3);
+  set("normal", normal, 3);
+  set("aPatch", patch, 4);
+  set("aLevel", level, 1);
+  set("aOwner", owner, 1);
+  set("aInstance", instance, 1);
+  return geometry;
 }

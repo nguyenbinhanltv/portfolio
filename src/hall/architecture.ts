@@ -16,9 +16,10 @@ import {
   RISING,
   WORKING,
 } from "./shaders";
-import { Shells } from "./shells";
+import { glassFor, Shells } from "./shells";
 import { HEIGHT, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
 import { seededRandom, type Random } from "./random";
+import { instanceOf, STACK, storey } from "./stack";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
 const matterVertex = /* glsl */ `
@@ -26,6 +27,7 @@ ${HALL}
 ${AIR_GLSL}
 ${WORKING}
 ${RISING}
+${STACK}
 attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute float aOwner;
@@ -50,8 +52,29 @@ void main() {
   float t = clamp((uMix - delay) / .35, 0., 1.);
   float e = t * t * (3. - 2. * t);
   float mid = 4. * e * (1. - e);
-  // More instances make the shape bigger, overload makes it shiver.
-  vec3 l = (position - c) * (1. + .13 * max(s.w - 1., 0.));
+  vec3 l = position - c;
+  float drop = 0.;
+  if (s.w > 1.) {
+    // One layer of the stack for every instance.
+    float whole = floor(s.w), grow = s.w - whole, size = uTall[k];
+    vec2 mine = storey(instanceOf(aSeed.y, whole), s.w);
+    vec3 there = vec3(l.x, mine.x * size + l.y * mine.y, l.z);
+    if (grow > 0. && instanceOf(aSeed.y, whole + 1.) == whole) {
+      // This dot goes over to the new one: through a narrow neck into a drop, which flattens into
+      // the next layer.
+      vec2 next = storey(whole, s.w);
+      vec3 layer = vec3(l.x, l.y * next.y, l.z);
+      vec3 round = normalize(l + 1e-3) * size * .27 * (.8 + .2 * aSeed.w);
+      layer = mix(round, layer, smoothstep(.5, .95, grow));
+      layer.y += next.x * size;
+      float over = smoothstep(0., 1., clamp(grow * 2.2 - aSeed.x * .8, 0., 1.));
+      drop = smoothstep(0., .25, grow) * smoothstep(1., .6, grow) * over;
+      there = mix(there, layer, over);
+      there.xz *= 1. - .8 * sin(3.14159 * over);
+    }
+    l = there;
+  }
+  // Overload makes it shiver.
   l += normalize(l + 1e-3) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
   vec3 p = mix(aFrom, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
   p.y += mid * .5 * aSeed.w;
@@ -183,6 +206,8 @@ void main() {
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
+  // So many dots in one drop would burn out.
+  col *= 1. - .62 * drop;
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
@@ -272,6 +297,14 @@ export function points(
   return cloud;
 }
 
+/** Where every dot of a system belongs, and its glass. */
+interface Body {
+  layout: Layout;
+  to: Float32Array;
+  owner: Float32Array;
+  glass: THREE.BufferGeometry;
+}
+
 /** The system in the middle of the hall: its nodes, the traffic between them, and the dust. */
 export class Architecture {
   readonly group = new THREE.Group();
@@ -279,6 +312,8 @@ export class Architecture {
   readonly flow = list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1));
   private readonly shells: Shells;
   private readonly random = seededRandom(7);
+  private readonly seeds: Float32Array;
+  private readonly bodies = new Map<string, Body>();
   private readonly from: THREE.BufferAttribute;
   private readonly to: THREE.BufferAttribute;
   private readonly owner: THREE.BufferAttribute;
@@ -295,6 +330,7 @@ export class Architecture {
   ) {
     const { random } = this;
     const count = quality.particles;
+    this.seeds = fillRandom(random, count, 4);
     this.from = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     this.to = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     this.owner = new THREE.BufferAttribute(new Float32Array(count), 1);
@@ -315,7 +351,7 @@ export class Architecture {
         position: this.to,
         aFrom: this.from,
         aOwner: this.owner,
-        aSeed: new THREE.BufferAttribute(fillRandom(random, count, 4), 4),
+        aSeed: new THREE.BufferAttribute(this.seeds, 4),
       },
       matterVertex,
       { ...withAir, uSize: { value: pointSize } },
@@ -369,18 +405,54 @@ export class Architecture {
     value.set(turn(value.x, this.knobs[0], held, dt), turn(value.y, this.knobs[1], held, dt));
   }
 
+  /** Where the dots are now, stacked by instance, is where they set out from. */
+  private leave(from: Float32Array, to: Float32Array): void {
+    from.set(to);
+    const owner = this.owner.array;
+    const { uN, uC, uTall } = this.uniforms;
+    const stacks = uN.value.map(({ w }, k) => {
+      const whole = Math.round(w);
+      const layers = Array.from({ length: whole }, (_, i) => storey(i, whole));
+      return { whole, layers, y: uC.value[k]!.y, tall: uTall.value[k]! };
+    });
+    for (let i = 0; i < owner.length; i++) {
+      const { whole, layers, y, tall } = stacks[owner[i]!]!;
+      if (whole < 2) continue;
+      const [middle, height] = layers[instanceOf(this.seeds[i * 4 + 1]!, whole)]!;
+      from[i * 3 + 1] = y + middle * tall + (to[i * 3 + 1]! - y) * height;
+    }
+  }
+
+  /**
+   * Works out where a system stands. This takes longer than a frame may last on a slow computer, so
+   * the hall does it before the reader scrolls there.
+   */
+  prepare(def: SystemDef, layout: Layout): Body {
+    const known = this.bodies.get(def.slug);
+    if (known?.layout === layout) return known;
+    known?.glass.dispose();
+    const count = this.seeds.length / 4;
+    const to = new Float32Array(count * 3);
+    const owner = new Float32Array(count);
+    sampleSystem(def, layout, this.random, to, owner);
+    const body = { layout, to, owner, glass: glassFor(def, layout) };
+    this.bodies.set(def.slug, body);
+    return body;
+  }
+
   /** Rebuilds for a system. With `morph`, the current dots fly into the new shape. */
   show(def: SystemDef, layout: Layout, morph: boolean): void {
     if (def.nodes.length > MAX_NODES || def.links.length > MAX_LINKS)
       throw new Error(`${def.slug} is too big for the hall`);
-    const to = this.to.array as Float32Array;
+    const { to, owner, glass } = this.prepare(def, layout);
     const from = this.from.array as Float32Array;
-    if (morph) from.set(to);
-    sampleSystem(def, layout, this.random, to, this.owner.array as Float32Array);
-    if (!morph) from.set(to);
+    if (morph) this.leave(from, this.to.array as Float32Array);
+    else from.set(to);
+    this.to.array = to;
+    this.owner.array = owner;
     this.from.needsUpdate = this.to.needsUpdate = this.owner.needsUpdate = true;
 
-    this.shells.show(def, layout);
+    this.shells.show(glass);
     const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, layout)]));
     this.uniforms.uCount.value = def.nodes.length;
     def.nodes.forEach((n, i) => {
