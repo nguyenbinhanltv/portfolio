@@ -4,6 +4,7 @@ import { isOverloaded, RETRY, type NodeState, type World } from "../sim/engine";
 import { Air } from "./air";
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
+import { Blaze } from "./blaze";
 import { Crowd } from "./crowd";
 import { Floor } from "./floor";
 import { Gates } from "./gates";
@@ -133,6 +134,7 @@ export class Hall {
   private readonly knot: Knot;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
+  private readonly blaze: Blaze;
   private readonly spark: Spark;
   private readonly answer: Spark;
   private quality: Quality;
@@ -244,6 +246,7 @@ export class Hall {
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
+    this.blaze = new Blaze(this.uniforms, reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(
@@ -492,6 +495,7 @@ export class Hall {
     this.gates.step(dt, this.world, this.layout, (x, z) =>
       this.floor.water.drop(x, z, uniforms.uT.value, 0.4),
     );
+    this.blaze.step(dt, [this.gates.fire, this.knot.fire], this.world, this.layout);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;

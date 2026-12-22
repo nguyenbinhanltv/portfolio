@@ -1,12 +1,16 @@
 import { LAMPS } from "./lamps";
+import { NODE_TURN } from "./shapes";
 
 /** GLSL shared by everything that stands in the hall. */
 export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
 
+const [COS, SIN] = [Math.cos(NODE_TURN).toFixed(4), Math.sin(NODE_TURN).toFixed(4)];
+
 export const HALL = /* glsl */ `
 uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash;
-uniform vec4 uStrike;
+uniform vec4 uStrike, uBlaze;
+uniform vec3 uBlazeTint;
 uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
@@ -51,6 +55,28 @@ vec3 lampLight(vec3 p) {
 vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }
 vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z; }`;
 
+/** Needs HALL. */
+const SHADE = /* glsl */ `
+uniform vec3 uMid[${MAX_NODES}], uBulk[${MAX_NODES}];
+// How much of the hot light gets past the shapes to this point. The second vector leads to the light.
+float past(vec3 p, vec3 to, float d2) {
+  float a = 1.;
+  for (int k = 0; k < ${MAX_NODES}; k++) {
+    if (uBulk[k].y < .05) continue;
+    // Where the ray to the light passes the shape, and how far off, as the shape is turned.
+    vec3 off = uMid[k] - p;
+    float t = clamp(dot(off, to) / d2, 0., .98);
+    off -= to * t;
+    off.xz = vec2(off.x * ${COS} - off.z * ${SIN}, off.x * ${SIN} + off.z * ${COS});
+    vec3 q = off / uBulk[k];
+    q *= q;
+    // The further behind the shape, the softer the edge.
+    float soft = .05 + .42 * t;
+    a *= smoothstep(1. - soft, 1. + soft, sqrt(sqrt(dot(q, q))));
+  }
+  return a;
+}`;
+
 /** The same, plus what every surface needs: distance haze and the wave that builds the room. */
 export const HALL_FRAGMENT = /* glsl */ `
 ${HALL}
@@ -60,6 +86,15 @@ vec3 fog(vec3 c, vec3 p, vec3 eye) {
   // Thicker near the ground, so the lamps glow through it and the oculus stays crisp.
   float air = 1. - exp(-far * mix(.075, .035, smoothstep(0., 9., p.y)));
   return mix(c, uCool * .022, air);
+}
+${SHADE}
+// The light of sparks, or of calls that pile up. It hangs among the shapes, so their shadows fall on
+// the walls many times as large.
+vec3 blaze(vec3 p, vec3 n) {
+  if (uBlaze.w < .004) return vec3(0.);
+  vec3 to = uBlaze.xyz - p;
+  float d2 = dot(to, to), a = max(dot(n, to) / sqrt(d2), 0.) * uBlaze.w * 74. / (d2 + 26.);
+  return a < .003 ? vec3(0.) : uBlazeTint * a * mix(.12, 1., past(p, to, d2));
 }
 // Surfaces only exist inside the wave. uPulse is the fainter ring sent on a system change.
 float band(float d) {
@@ -81,6 +116,7 @@ float moonAt(vec3 p) {
 /** Light hanging in the air: the moon beam and the glow around the system. Drawn once, small. */
 export const AIR_LIGHT = /* glsl */ `
 ${HALL}
+${SHADE}
 ${MOON}
 float beam(vec3 eye, vec3 ray, float far) {
   // In coordinates sheared along the moonlight, the beam is an upright cylinder.
@@ -97,11 +133,31 @@ float beam(vec3 eye, vec3 ray, float far) {
   for (float i = 0.; i < uBeamSteps; i++, t += dt) sum += moonAt(eye + ray * t);
   return sum * dt;
 }
+// The hot light in the wet air, with the shadows of the shapes in it: shafts that fan out between them.
+vec3 blazing(vec3 eye, vec3 r, float l) {
+  if (uBlaze.w < .004) return vec3(0.);
+  float at = dot(uBlaze.xyz - eye, r), off = max(length(uBlaze.xyz - eye - r * at), .22);
+  float from = atan(-at / off), to = atan((l - at) / off), seen = .66;
+  // Without steps there are no shafts, and as much light would only be fog.
+  if (uBeamSteps >= 1.) {
+    // Steps at equal angles around the light: each one stands for as much light as the next.
+    float step_ = 1. / uBeamSteps;
+    float x = step_ * fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135)) + floor(uT * 24.)) * 43758.5);
+    seen = 0.;
+    for (float i = 0.; i < uBeamSteps; i++, x += step_) {
+      vec3 p = eye + r * (at + off * tan(mix(from, to, x))), way = uBlaze.xyz - p;
+      seen += past(p, way, max(dot(way, way), .01)) * step_;
+    }
+  }
+  // It fades more slowly than real light, so that the shafts reach the walls.
+  return uBlazeTint * uBlaze.w * (to - from) * pow(off, -.55) * seen * seen * (.076 + .028 * uRain);
+}
 vec3 airLight(vec3 eye, vec3 r, float l) {
   vec3 c = uBeam * beam(eye, r, l) * .018;
   vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
   float along = dot(m, r), away = max(length(m - r * along), .5);
   c += uGlow * uHolo * (atan((l - along) / away) + atan(along / away)) / away * .017;
+  c += blazing(eye, r, l);
   // Mist over the water, drifting. Rain beats more of it out of the basin.
   vec3 p = eye + r * l;
   float mist = exp(-max(p.y, 0.) * 1.1) * smoothstep(9., 3., length(p.xz)) * fbm(p.xz * .5 + vec2(uT * .05, uT * .03));

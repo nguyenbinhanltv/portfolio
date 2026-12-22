@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { World } from "../sim/engine";
+import { newFire } from "./blaze";
 import { seededRandom } from "./random";
 import type { Layout } from "./shapes";
 import { STREAK, streaks } from "./streak";
@@ -122,6 +123,8 @@ export class Gates {
   private readonly place = new THREE.Vector2();
   private readonly random = seededRandom(29);
   private sincePatter = 0;
+  /** The light that the sparks throw. */
+  readonly fire = newFire();
 
   constructor(
     private readonly uniforms: Uniforms,
@@ -178,6 +181,10 @@ export class Gates {
     let k = 0;
     let most = 0;
     let hail = 0;
+    let all = 0;
+    const { fire } = this;
+    const place = PLACES[layout][0];
+    fire.at.setScalar(0);
     def.links.forEach((link, i) => {
       if (!doors[i] || k === MOST) return;
       const [a, b] = [link.from, link.to].map((id) => def.nodes.findIndex((n) => n.id === id));
@@ -189,10 +196,16 @@ export class Gates {
       s.x += still ? goal - s.x : THREE.MathUtils.clamp(goal - s.x, -dt / FIT, dt / FIT);
       s.y += ((share ?? 1) - s.y) * ease(5);
       s.z += (hailOf(refused[i]!) - s.z) * ease(6);
-      if (s.z * s.x > hail) [hail, most] = [s.z * s.x, k];
+      const own = s.z * s.x;
+      if (own > hail) [hail, most] = [own, k];
+      // Between two gates, closer to the one with more sparks.
+      all += own;
+      fire.at.addScaledVector(from[k]!, own * (1 - place)).addScaledVector(to[k]!, own * place);
       k++;
     });
     for (; k < MOST; k++) state[k]!.set(0, 1, 0);
+    if (all > 0) fire.at.divideScalar(all);
+    fire.power = hail;
     this.iris.visible = state.some((s) => s.x > 0.01);
     this.sparks.visible = !still && hail > 0.01;
 

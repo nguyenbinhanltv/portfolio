@@ -18,7 +18,7 @@ void main() {
   // Damp climbs from the floor and hangs below the ceiling.
   float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3;
   vec3 albedo = vec3(.36, .35, .335) * clamp(1. + tone * 2.1 + wide * 1.3, .15, 1.8) * (1. - damp);
-  vec3 c = albedo * (relit(bakedAt(vL), n, bumped) + caustics(vP, bumped) * CAUSTICS);
+  vec3 c = albedo * (relit(bakedAt(vL), n, bumped) + caustics(vP, bumped) * CAUSTICS + blaze(vP, bumped));
   c += band(d) * vec3(.30, .50, 1.);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
@@ -33,7 +33,7 @@ void main() {
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
   vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tConcrete, q * .4).g * .6) * lightFrom(bakedAt(vL), vP);
-  c += vec3(.11, .115, .12) * caustics(vP, n) * CAUSTICS;
+  c += vec3(.11, .115, .12) * (caustics(vP, n) * CAUSTICS + blaze(vP, n));
   if (n.y < -.7) {
     float r = length(vP.xz), a = atan(vP.x, vP.z);
     vec2 cell = vec2(r / .115, a * floor(r / .115 + .5) * 1.2);
@@ -61,7 +61,7 @@ void main() {
   if (d > uWave) discard;
   vec3 n = normalize(vN);
   vec3 stored = bakedAt(vL);
-  vec3 c = vec3(.10, .105, .11) * lightFrom(stored, vP);
+  vec3 c = vec3(.10, .105, .11) * (lightFrom(stored, vP) + blaze(vP, n));
   if (vF.x > -.5) {
     float unit = .135, slot = min(floor(vF.x), 3.), across_ = (fract(vF.x) - .5) * .9;
     float bay = floor(atan(vP.x, -vP.z) / .314159 + .5);
@@ -111,7 +111,7 @@ void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
-  vec3 c = lightFrom(amounts(vA), vP) * (.10 + .22 * pow(abs(n.y), 2.));
+  vec3 c = lightFrom(amounts(vA), vP) * (.10 + .22 * pow(abs(n.y), 2.)) + blaze(vP, n) * .12;
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
@@ -147,7 +147,8 @@ void main() {
   vec3 albedo = mix(vec3(.018, .040, .012), vec3(.30, .40, .075), tone * tone);
   // Leaves let lamplight through, so they glow close to it.
   vec3 a3 = amounts(vA) * vec3(1.3, 3.2, 1.2);
-  vec3 c = albedo * lightFrom(a3, vP);
+  // They face every way, so all of them catch some of a light nearby.
+  vec3 c = albedo * (lightFrom(a3, vP) + blaze(vP, normalize(uBlaze.xyz - vP)) * .8);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), clamp(a, 0., 1.));
 }`;
 

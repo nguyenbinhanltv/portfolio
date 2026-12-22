@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../sim/engine";
 import { points } from "./architecture";
+import { newFire } from "./blaze";
 import { seededRandom } from "./random";
 import type { Uniforms } from "./uniforms";
 
@@ -12,6 +13,8 @@ const DOOR = 0.84;
 /** Seconds in which it comes undone. */
 const UNDONE = 1.3;
 const THREADS = 16;
+const PALE = new THREE.Vector3(0.62, 0.8, 1);
+const HOT = new THREE.Vector3(1, 0.5, 0.17);
 
 /** How big the knot is, 0 to 1, for this much work that will be tried again. */
 export const sizeOf = (again: number) => 1 - Math.exp(-again / FULL);
@@ -58,6 +61,8 @@ export class Knot {
   readonly place = new THREE.Vector4();
   private readonly state = new THREE.Vector3();
   private readonly end = new THREE.Vector3();
+  /** The light that it throws: pale while it is small, then hot. */
+  readonly fire = newFire();
   /** The queue it took the place of. */
   private queue = -1;
   /** 0 at the door, 1 inside the service. */
@@ -90,7 +95,7 @@ export class Knot {
 
   /** Another system hangs in the hall. */
   clear(): void {
-    this.size = this.inside = this.state.y = 0;
+    this.size = this.inside = this.state.y = this.fire.power = 0;
     this.queue = -1;
     this.mesh.visible = false;
   }
@@ -104,6 +109,7 @@ export class Knot {
         -1,
       );
     const i = this.queue;
+    this.fire.power = 0;
     if (i < 0) return void (this.mesh.visible = false);
 
     const s = nodes[def.nodes[i]!.id]!;
@@ -132,5 +138,8 @@ export class Knot {
       Math.min(1, uniforms.uLit.value[i]!) *
       (1 - Math.min(1, uniforms.uAway.value * 4));
     this.mesh.visible = this.size > 0.02 && state.z > 0.01;
+    this.fire.at.set(place.x, place.y, place.z);
+    this.fire.tint.copy(PALE).lerp(HOT, Math.min(1, this.size * 1.4));
+    this.fire.power = this.size * state.z * (1 - state.y);
   }
 }
