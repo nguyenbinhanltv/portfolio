@@ -23,7 +23,7 @@ attribute float aOwner;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}];
-uniform float uMix, uPx, uForm, uSize, uAway;
+uniform float uMix, uPx, uForm, uSize, uAway, uCount;
 varying vec4 vC;
 void main() {
   int k = int(aOwner + .5);
@@ -42,10 +42,15 @@ void main() {
   vec3 p = mix(aFrom, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
   p.y += mid * .5 * aSeed.w;
 
-  // First arrival: condensing out of the air.
-  float f = clamp(uForm * 1.35 - aSeed.w * .35, 0., 1.);
-  f = 1. - pow(1. - f, 3.);
-  p = mix(vec3(rd.x * 13., .2 + aSeed.y * 7., rd.z * 9.), p, f);
+  // First arrival: every node winds up out of the basin as a strand of its own, one after another,
+  // in the order a request meets them.
+  float turn = float(k) / max(uCount - 1., 1.);
+  float rise = clamp(uForm * 2.2 - turn * .7 - aSeed.w * .5, 0., 1.);
+  float f = rise * rise * (3. - 2. * rise);
+  float spin = turn * 5.4 + aSeed.x * .8 + f * 4.5;
+  float wide = mix(2.7, .7, smoothstep(0., .7, f)) + (aSeed.y - .5) * mix(.9, .3, f);
+  vec3 strand = vec3(cos(spin) * wide, .04 + f * c.y, sin(spin) * wide);
+  p = mix(strand, p, smoothstep(.3, 1., f));
 
   // Leaving the work behind: the shapes drift apart, and one dot in twelve stays in the air.
   float away = clamp(uAway * 1.4 - aSeed.w * .4, 0., 1.);
@@ -92,12 +97,13 @@ void main() {
   // A few beads shine. More of them while the node is busy, all of them while it is being moved.
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
-  col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .8);
+  col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
   col = mix(col, vec3(1.15), clamp(moved * 1.6, 0., .75));
   col *= 1. - .45 * away;
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
-  vC = vec4(col * smoothstep(0., .25, uForm) * mix(1., .55, down), 1.);
+  // Faint on the water, full once it has left it.
+  vC = vec4(col * smoothstep(.02, .5, rise) * mix(1., .55, down), 1.);
 }`;
 
 /** position holds three random numbers: role and visibility, start along the link, jitter. */
