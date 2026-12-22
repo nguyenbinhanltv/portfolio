@@ -419,6 +419,10 @@ nav [aria-current] {
 .dock .short {
   display: none;
 }
+.dock .wanted {
+  border-color: var(--hot);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--hot) 28%, transparent);
+}
 .dock [type="checkbox"]:checked {
   border-color: var(--ink);
   background: linear-gradient(var(--ink) 0 0) center / 8px 8px no-repeat;

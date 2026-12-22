@@ -1,7 +1,12 @@
 import { globSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { bareGlsl } from "./bare-glsl.mjs";
-import { STAND_INS, withoutBuiltInShaders, withoutUnusedParts } from "./bare-three.mjs";
+import {
+  STAND_INS,
+  withoutBuiltInShaders,
+  withoutUnusedCore,
+  withoutUnusedParts,
+} from "./bare-three.mjs";
 
 const three = readFileSync("node_modules/three/build/three.module.js", "utf8");
 
@@ -10,6 +15,8 @@ it("still finds the shaders in the installed three.js, and leaves the rest alone
   expect(three.length - bare.length).toBeGreaterThan(100_000);
   expect(bare).toContain("class WebGLRenderer");
   expect(bare).toMatch(/var colorspace_pars_fragment = ".{100}/);
+  // Those of whole materials as well.
+  expect(bare).toContain('const fragment$5 = "";');
 });
 
 it("stops the build when three.js looks different", () => {
@@ -23,6 +30,22 @@ it("is safe, because the hall brings all of its shaders", () => {
     // Every material that three.js would need its own shader for.
     expect(code, file).not.toMatch(/THREE\.(?!Shader|RawShader)\w+Material\b/);
   }
+});
+
+it("leaves out what the core can do but never has to here", () => {
+  const core = readFileSync("node_modules/three/build/three.core.js", "utf8");
+  const bare = withoutUnusedCore(core);
+  expect(core.length - bare.length).toBeGreaterThan(40_000);
+  const classes = (code) => [...code.matchAll(/^class (\w+)/gm)].map((m) => m[1]);
+  expect(classes(bare)).toEqual(classes(core));
+  // Every other method is still there.
+  const methods = (code) => [...code.matchAll(/^\t(?:static )?(\w+)\(/gm)].map((m) => m[1]);
+  expect(methods(bare)).toEqual(methods(core));
+  expect(() => withoutUnusedCore("export {}")).toThrow(/bare-three/);
+  for (const file of globSync("src/**/*.ts"))
+    expect(readFileSync(file, "utf8"), file).not.toMatch(
+      /\.(toJSON|raycast|intersectObjects?)\(|THREE\.(Animation|\w*KeyframeTrack|PropertyBinding)/,
+    );
 });
 
 it("leaves out the parts nobody uses, and nothing around them", () => {

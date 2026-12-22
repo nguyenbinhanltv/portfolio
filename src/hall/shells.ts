@@ -106,9 +106,22 @@ ${HALL}
 ${WORKING}
 ${INSIDE}
 uniform float uPx;
+uniform vec2 uSear;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
 varying float vLevel, vShow, vOpen, vId, vKept;
+
+// Cracks in the glass: x how close the next one is, y the number of the piece.
+vec2 cracks(vec2 p) {
+  vec2 cell = floor(p), f = p - cell;
+  float first = 9., second = 9., piece = 0.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 o = vec2(float(i), float(j)), c = cell + o;
+    float n = h1(c), d = length(o + vec2(n, h1(c + 17.3)) - f);
+    if (d < first) { second = first; first = d; piece = n; } else second = min(second, d);
+  }
+  return vec2(second - first, piece);
+}
 
 // What a mirror at p sees overhead: the oculus and the two rings of the lamp rig.
 vec3 overhead(vec3 p, vec3 r) {
@@ -145,6 +158,20 @@ void main() {
   // A store keeps its level, the jobs of a service are spread over all of it.
   float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
   c += fill * (body + smoothstep(.018, 0., abs(vLevel - full)) * line * step(.01, full)) * mix(.4, 1., front);
+
+  // It cannot bear what it has to do. The glass cracks piece by piece, and the heat shines through.
+  if (uSear.y > .01 && abs(floor(vId / 9.) - uSear.x) < .5) {
+    float sear = uSear.y;
+    vec2 at = abs(n.y) > .7 ? vAt.xz * 6. : vec2(atan(vAt.z, vAt.x) * 2.6, vAt.y * 5.5);
+    vec2 crack = cracks(at + 3.);
+    float broken = smoothstep(0., .25, sear * 1.25 - crack.y);
+    float wide = mix(.02, .10, sear * sear), soft = fwidth(at.y) * 1.2 + .01;
+    float slit = smoothstep(wide + soft, wide, crack.x) * broken, glow = exp(-crack.x * 7.) * broken;
+    vec3 heat = mix(vec3(1., .20, .03), vec3(1., .47, .17), sear);
+    // Between them it chars, so that they stand out.
+    c *= 1. - .75 * sear;
+    c += heat * (slit * (1.2 + 4.5 * sear) + glow * .45 * sear + .05 * sear * sear) * mix(.45, 1., front);
+  }
 
   // Above what it has there is only empty glass.
   float empty = vKept < .98 ? smoothstep(-.03, .03, vLevel - vKept) : 0.;

@@ -7,13 +7,14 @@ const KEPT = ["colorspace_pars_fragment"];
  */
 export function withoutBuiltInShaders(code) {
   const list = code.match(/const ShaderChunk = \{([^}]*)\};/)?.[1];
-  const chunks = [...(list ?? "").matchAll(/^\s*(\w+): (\w+),?$/gm)].filter(
+  const chunks = [...(list ?? "").matchAll(/^\s*(\w+): ([\w$]+),?$/gm)].filter(
     ([, name]) => !KEPT.includes(name),
   );
   let found = 0;
   for (const [, , variable] of chunks) {
-    const text = new RegExp(`^var ${variable} = "(?:[^"\\\\]|\\\\.)*";$`, "m");
-    code = code.replace(text, () => (found++, `var ${variable} = "";`));
+    const name = variable.replace("$", "\\$");
+    const text = new RegExp(`^(var|const) ${name} = "(?:[^"\\\\]|\\\\.)*";$`, "m");
+    code = code.replace(text, (_, kind) => (found++, `${kind} ${variable} = "";`));
   }
   if (found < 80 || found !== chunks.length)
     throw new Error(
@@ -114,10 +115,31 @@ export function withoutUnusedParts(code) {
   return code;
 }
 
+/** Saving to a file, and finding the shape under a pointer. The hall has its own ways, see pick.ts. */
+const METHODS = /^\t(toJSON|raycast)\([^)]*\) \{\n[^]*?^\t\}$/gm;
+/** Set from outside the classes for animation, so no bundler dares to leave those out. */
+const ANIMATION = /^(?:\w*KeyframeTrack|PropertyBinding)\.[\w.]+ = [^;]*;$/gm;
+
+/** What the shapes, materials and pictures of three.js can do, but never have to here. */
+export function withoutUnusedCore(code) {
+  let methods = 0;
+  let settings = 0;
+  code = code
+    .replace(METHODS, (_, name) => (methods++, `\t${name}() {}`))
+    .replace(ANIMATION, () => (settings++, ""));
+  if (methods < 50 || settings < 20)
+    throw new Error(
+      `Found ${methods} methods and ${settings} settings in three.js. Its files have changed: look at scripts/bare-three.mjs.`,
+    );
+  return code;
+}
+
 export const bareThree = {
   name: "bare-three",
   apply: "build",
   transform(code, id) {
+    if (id.endsWith("/three/build/three.core.js"))
+      return { code: withoutUnusedCore(code), map: null };
     if (!id.endsWith("/three/build/three.module.js")) return undefined;
     return { code: withoutUnusedParts(withoutBuiltInShaders(code)), map: null };
   },

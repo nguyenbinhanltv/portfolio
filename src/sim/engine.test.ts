@@ -4,6 +4,7 @@ import {
   createWorld,
   failOver,
   fallbackOf,
+  GIVES_WAY,
   FAILOVER_SECONDS,
   HANDOVER,
   hasStandby,
@@ -613,5 +614,75 @@ describe("the copy of a standby", () => {
     expect(world.nodes.pg!.lag).toBe(lag);
     run(world, 0, 3);
     expect(world.nodes.pg!.lag).toBeCloseTo(TRANSIT);
+  });
+});
+
+describe("a store that answers for a service", () => {
+  const systems = [
+    ["warranty", "bull", "work", "pg", 6],
+    ["pinbus", "rab", "ej", "redis", 10],
+    ["vitachain", "sns", "idx", "redis", 10],
+  ] as const;
+  const play = (slug: string, queue: string, load: number, limit = false) => {
+    const w = createWorld(findSystem(slug));
+    for (let i = 0; i < 3; i++) nextConnection(w, queue);
+    const go = (seconds: number, on = limit) => {
+      for (let i = 0; i < seconds * 60; i++) step(w, { load, autoscale: true, limit: on });
+    };
+    go(20);
+    return { w, go };
+  };
+
+  it.each(systems)(
+    "%s: falls as well when there is too much to do",
+    (slug, queue, reader, store, load) => {
+      const { w, go } = play(slug, queue, load);
+      toggleOutage(w, reader);
+      let fell = false;
+      for (let t = 0; t < 8 && !fell; t += 0.1) {
+        go(0.1);
+        fell = w.nodes[store]!.down > 0;
+      }
+      expect(fell).toBe(true);
+      expect(w.nodes[store]!.overrun).toBe(1);
+      expect(w.nodes[reader]!.down).toBeGreaterThan(0);
+      go(1);
+      expect(w.nodes[queue]!.served).toBe(0);
+      expect(w.success).toBeLessThan(0.8);
+      // Everything comes back by itself.
+      go(30);
+      expect(w.nodes[store]!.down).toBe(0);
+      expect(w.nodes[store]!.overrun).toBe(0);
+      expect(w.success).toBeGreaterThan(0.99);
+    },
+  );
+
+  it.each(systems)("%s: holds out behind a rate limit", (slug, queue, reader, store, load) => {
+    const { w, go } = play(slug, queue, load, true);
+    toggleOutage(w, reader);
+    for (let i = 0; i < 9; i++) {
+      go(1);
+      expect(w.nodes[store]!.down).toBe(0);
+    }
+    expect(w.nodes[store]!.overrun).toBe(0);
+  });
+
+  it("can be saved at the last moment", () => {
+    const { w, go } = play("warranty", "bull", 8);
+    toggleOutage(w, "work");
+    while (w.nodes.pg!.strain < GIVES_WAY - 0.3) go(0.05);
+    for (let i = 0; i < 40; i++) {
+      go(0.1, true);
+      expect(w.nodes.pg!.down).toBe(0);
+    }
+    expect(w.nodes.pg!.strain).toBe(0);
+  });
+
+  it("stands a load that is not too high", () => {
+    const { w, go } = play("warranty", "bull", 5);
+    toggleOutage(w, "work");
+    go(8);
+    expect(w.nodes.pg!.strain).toBe(0);
+    expect(w.success).toBeGreaterThan(0.99);
   });
 });
