@@ -9,9 +9,14 @@ const OWN_ARROWS = "input, textarea, select, video, [contenteditable]";
 
 /**
  * Dragging the hall turns it. Fingers turn it sideways only, because up and down scrolls the page.
- * Returns a test for clicks: true when the press that led to one was a drag.
+ * `onTurn` runs when somebody starts to look around. Returns a test for clicks: true when the press
+ * that led to one was a drag.
  */
-export function turning(canvas: HTMLElement, orbit: () => Orbit | undefined): () => boolean {
+export function turning(
+  canvas: HTMLElement,
+  orbit: () => Orbit | undefined,
+  onTurn: () => void,
+): () => boolean {
   let press: { id: number; x: number; y: number } | undefined;
   let dragging = false;
 
@@ -27,6 +32,7 @@ export function turning(canvas: HTMLElement, orbit: () => Orbit | undefined): ()
       dragging = true;
       canvas.setPointerCapture(e.pointerId);
       document.documentElement.classList.add("turning");
+      onTurn();
       orbit()?.grab();
     }
     orbit()?.drag(x / innerWidth, e.pointerType === "touch" ? 0 : y / innerHeight);
@@ -45,6 +51,7 @@ export function turning(canvas: HTMLElement, orbit: () => Orbit | undefined): ()
     const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!way || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if ((e.target as Element).closest?.(OWN_ARROWS)) return;
+    onTurn();
     orbit()?.nudge(way * STEP);
   });
   return () => dragging;

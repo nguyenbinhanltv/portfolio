@@ -43,7 +43,8 @@ export const OVERLOAD_WAIT = 0.25;
 
 const QUEUE_LIMIT = 200;
 const SERVICE_LIMIT = 8;
-const HOP_SECONDS = 0.018;
+/** What a service that is not busy adds to the response time. */
+export const HOP_SECONDS = 0.018;
 const SCALE_UP_AFTER = 1.2;
 const SCALE_DOWN_AFTER = 5;
 
