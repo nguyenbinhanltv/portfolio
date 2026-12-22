@@ -241,10 +241,11 @@ export class Hall {
     this.readWorld(dt);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
-    const { uAway, uFigure } = uniforms;
+    const { uAway, uFigure, uTower } = uniforms;
     const ease = this.options.reducedMotion ? 1 : toward(dt, 2.6);
     uAway.value += (away - uAway.value) * ease;
-    uFigure.value += (gathered(this.view) - uFigure.value) * ease;
+    uFigure.value += (gathered(this.view, "lab") - uFigure.value) * ease;
+    uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     this.moveCamera(dt);
 
     if (this.frames < 3 || this.frames % quality.reflectionEvery === 0) {

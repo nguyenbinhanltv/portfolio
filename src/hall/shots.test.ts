@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { dip, dissolved, OPENING, poseFor, Rig, travel, type Frame, type View } from "./shots";
+import {
+  dip,
+  dissolved,
+  gathered,
+  OPENING,
+  poseFor,
+  Rig,
+  travel,
+  type Frame,
+  type View,
+} from "./shots";
 
 const desktop: Frame = { width: 1920, height: 1080, layout: "wide" };
 const phone: Frame = { width: 390, height: 844, layout: "tall" };
@@ -116,4 +126,20 @@ describe("rig", () => {
     expect(turns.at(-1)).toBeCloseTo(goal.turn, 3);
     expect(Math.min(...turns)).toBeGreaterThanOrEqual(goal.turn);
   });
+});
+
+it("the dust stands as one picture at a time", () => {
+  const at = (from: string, to: string, blend: number) => {
+    const view = { from, to, blend, textBeside: false };
+    return [gathered(view, "lab"), gathered(view, "about")];
+  };
+  expect(at("vitachain", "lab", 0)).toEqual([0, 0]);
+  expect(at("vitachain", "lab", 1)).toEqual([1, 0]);
+  expect(at("lab", "about", 1)).toEqual([0, 1]);
+  expect(at("about", "contact", 1)).toEqual([0, 0]);
+  // On the way the two never add up to more than one picture.
+  for (let b = 0; b <= 1; b += 0.1) {
+    const [lab, about] = at("lab", "about", b);
+    expect(lab! + about!).toBeCloseTo(1);
+  }
 });
