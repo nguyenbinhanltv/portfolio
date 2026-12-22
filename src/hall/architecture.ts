@@ -585,8 +585,10 @@ export class Architecture {
   /** Moves a node toward the place of its standby, as far as `uAside` says, and its links with it. */
   stand(i: number): void {
     const aside = this.uniforms.uAside.value[i]!;
-    const [home, berth] = [this.homes[i]!, this.berths[i]!];
-    const [x, y] = [berth.x * aside.w, berth.y * aside.w];
+    const home = this.homes[i]!;
+    const berth = this.berths[i]!;
+    const x = berth.x * aside.w;
+    const y = berth.y * aside.w;
     if (x === aside.x && y === aside.y) return;
     aside.x = x;
     aside.y = y;

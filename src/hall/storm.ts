@@ -24,7 +24,8 @@ export function flashAt(t: number): number {
 /** What the flash adds to the light of the sky, at its brightest. */
 export const STORMLIGHT = new THREE.Vector3(1.5, 1.85, 2.5);
 
-const BRANCHES = 5;
+/** The last one goes on from the service down to the water. */
+const BRANCHES = 6;
 
 const vertex = /* glsl */ `
 ${HALL}
@@ -44,6 +45,11 @@ vec3 trunk(float t) {
 }
 vec3 way(float t, float branch) {
   if (branch < .5) return trunk(t);
+  if (branch > ${BRANCHES}. - .5) {
+    vec3 p = mix(uStrike.xyz, vec3(uStrike.x, .03, uStrike.z), t);
+    p.xz += (jag(t * 5., uStrike.w + 9.) * .8 + jag(t * 13., uStrike.w + 8.) * .3) * min(1., min(t, 1. - t) * 5.);
+    return p;
+  }
   float n = uStrike.w + branch * 3.1;
   vec3 out_ = vec3(h1(vec2(n, 3.)) - .5, -.35 - .4 * h1(vec2(n, 4.)), h1(vec2(n, 6.)) - .5);
   vec3 p = trunk(.08 + .14 * branch) + normalize(out_) * t * (1.2 + 2.2 * h1(vec2(n, 7.)));
@@ -53,7 +59,7 @@ vec3 way(float t, float branch) {
 void main() {
   float t = position.x, branch = position.z;
   vec3 p = way(t, branch), ahead = way(t + .01, branch) - p, eye = cameraPosition - p;
-  float pixel = length(eye) / uPx, thin = branch < .5 ? 1. : .55 * (1. - t);
+  float pixel = length(eye) / uPx, thin = branch < .5 ? 1. : branch > ${BRANCHES}. - .5 ? .7 : .55 * (1. - t);
   vec3 side = normalize(cross(ahead, eye) + 1e-5);
   p += side * position.y * max(.16 * thin, pixel * 2.5);
   vAcross = position.y;
@@ -77,7 +83,7 @@ export class Storm {
   since = Infinity;
   private readonly bolt = { value: 0 };
   /** Whether the hall stays dark around the lightning. */
-  private faint = false;
+  faint = false;
 
   constructor(private readonly uniforms: Uniforms) {
     const position: number[] = [];

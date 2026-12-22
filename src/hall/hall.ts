@@ -59,6 +59,7 @@ import {
 } from "./shots";
 import { Spark } from "./spark";
 import { FLIGHT, missingAt, NEARER, returning, standing, STEP_ASIDE } from "./standby";
+import { Scar } from "./scar";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { Blueprint } from "./blueprint";
@@ -175,6 +176,7 @@ export class Hall {
   private readonly lamps: Lamps;
   private readonly rain: Rain;
   private readonly storm: Storm;
+  private readonly scar: Scar;
   private readonly knot: Knot;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
@@ -310,6 +312,8 @@ export class Hall {
     );
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
+    const wisps = coarsePointer ? 9 : 18;
+    this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
@@ -329,6 +333,8 @@ export class Hall {
       this.architecture.group,
       this.rain.mesh,
       this.storm.mesh,
+      this.scar.current,
+      this.scar.steam,
       this.knot.mesh,
       this.crowd.mesh,
       this.gates.iris,
@@ -746,7 +752,12 @@ export class Hall {
     const way = this.options.reducedMotion ? real * 0.15 : real * this.tempo;
     uniforms.uT.value = Math.max(0, uniforms.uT.value + way);
     this.holdStorm();
+    // Seconds since the strike, as the picture of this frame shows it.
+    const { since, faint } = this.storm;
     this.storm.step(dt);
+    this.scar.step(dt, since, faint, (x, z) =>
+      this.floor.water.drop(x, z, uniforms.uT.value, 0.22),
+    );
     this.powerOn(real);
     this.follow(dt);
     this.readWorld(dt);
@@ -755,7 +766,7 @@ export class Hall {
     this.gates.step(dt, this.world, this.layout, (x, z) =>
       this.floor.water.drop(x, z, uniforms.uT.value, 0.4),
     );
-    this.blaze.step(dt, [this.gates.fire, this.knot.fire], this.world, this.layout);
+    this.blaze.step(dt, [this.gates.fire, this.knot.fire, this.scar.fire], this.world, this.layout);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;
