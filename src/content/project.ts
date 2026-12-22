@@ -1,5 +1,6 @@
 /** What a Lab project may say, and the order projects appear in. A project that breaks these rules stops the build. */
 import { z } from "astro/zod";
+import { type FormName, FORMS } from "../hall/forms/registry";
 
 const words = (max: number) =>
   z
@@ -35,6 +36,8 @@ export const projectSchema = z
     role: words(5),
     status: z.enum(Object.keys(STATUS) as [keyof typeof STATUS, ...(keyof typeof STATUS)[]]),
     built: z.array(words(3)).min(1).max(4),
+    /** How it stands in the hall. Each kind has a form of its own, so most projects need none. */
+    form: z.enum(Object.keys(FORMS) as [FormName, ...FormName[]]).optional(),
     /** Place on the home page. Leave it out for the full list only. */
     featured: z.number().int().min(1).max(3).optional(),
     /** Drafts stay off the site until someone says otherwise. */
@@ -60,6 +63,14 @@ export interface Entry {
   id: string;
   data: Project;
 }
+
+const USUAL_FORM: Record<Kind, FormName> = {
+  tool: "gauge",
+  game: "level",
+  app: "screens",
+  experiment: "lattice",
+};
+export const formOf = ({ form, kind }: Project): FormName => form ?? USUAL_FORM[kind];
 
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
 

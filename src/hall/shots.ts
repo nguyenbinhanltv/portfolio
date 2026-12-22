@@ -36,6 +36,8 @@ export interface Frame {
   layout: Layout;
   /** Pixels at the bottom that a phone hides behind its address bar. */
   hidden?: number;
+  /** Size of the form that stands in the Lab, in metres. */
+  statue?: { tall: number; wide: number } | undefined;
 }
 
 export const OPENING = "opening";
@@ -86,6 +88,7 @@ const FREE = new Set([...DISSOLVED, "nothing"]);
  * list of About is long, so the foot of the tower may stand behind its heading.
  */
 const STATUES: Record<string, { tall: number; wide: number; words: number; fov: number }> = {
+  // The hall says how large the form of a project is. This is the walking person.
   lab: { tall: 5.3, wide: 3.2, words: 255, fov: 53 },
   about: { tall: 5.3, wide: 3.4, words: 345, fov: 62 },
 };
@@ -133,8 +136,9 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     pose.turn *= 0.6;
     pose.shift = 0;
-    const statue = STATUES[name];
-    if (statue) {
+    const usual = STATUES[name];
+    if (usual) {
+      const statue = name === "lab" ? { ...usual, ...frame.statue } : usual;
       // Step back until it fits between the menu and the words, like a system.
       const room = frame.height - (frame.hidden ?? 0) - statue.words - MENU;
       const scale = Math.min(room / statue.tall, (frame.width - 24) / statue.wide);

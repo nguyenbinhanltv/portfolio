@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { allParts } from "./forms/motion";
 import { MAX_NODES } from "./shaders";
 
 export type Uniforms = ReturnType<typeof createUniforms>;
@@ -29,8 +30,14 @@ export function createUniforms() {
     uLit: { value: list(MAX_NODES, () => 1) },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },
-    /** 1: the dust stands as a walking person. Only counts where uAway does. */
-    uFigure: { value: 0 },
+    /** 1: the dust stands as the form of a project. Only counts where uAway does. */
+    uShown: { value: 0 },
+    /** Two places for forms: what each does, its glowing part, and the way from one to the other. */
+    uMotion: { value: new THREE.Vector2() },
+    uEmber: { value: new THREE.Vector2(-1, -1) },
+    uSwap: { value: 0 },
+    /** 1 for the parts of a form in the light. */
+    uParts: { value: allParts() },
     /** The same for the tower of About. */
     uTower: { value: 0 },
     uCount: { value: 1 },

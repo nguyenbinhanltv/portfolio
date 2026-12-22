@@ -28,16 +28,17 @@ It tests and builds, commits the result to the `release` branch, and rolls out t
 
 ## How it fits together
 
-| Folder                     | What it does                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| `src/content`              | All copy and the system definitions. Start here to change the site.            |
-| `src/content/lab`          | One folder per Lab project. `project.ts` holds the rules each one must meet.   |
-| `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                    |
-| `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers.     |
-| `art`                      | Blender scripts that model the hall and bake its light into `public/hall`.     |
-| `k8s`                      | What runs on the cluster: nginx settings, two pods, a service and the ingress. |
-| `src/app/main.ts`          | Joins the page, the simulation and the hall.                                   |
-| `src/pages`, `src/layouts` | Static HTML built by Astro.                                                    |
+| Folder                     | What it does                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `src/content`              | All copy and the system definitions. Start here to change the site.               |
+| `src/content/lab`          | One folder per Lab project. `project.ts` holds the rules each one must meet.      |
+| `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                       |
+| `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers.        |
+| `src/hall/forms`           | The shapes the particles take in the Lab, one file each, listed in `registry.ts`. |
+| `art`                      | Blender scripts that model the hall and bake its light into `public/hall`.        |
+| `k8s`                      | What runs on the cluster: nginx settings, two pods, a service and the ingress.    |
+| `src/app/main.ts`          | Joins the page, the simulation and the hall.                                      |
+| `src/pages`, `src/layouts` | Static HTML built by Astro.                                                       |
 
 - **The text never waits for 3D.** Pages are static HTML. The hall loads afterwards, and if WebGL is missing the text, controls and numbers still work.
 - **One hall for every page.** The canvas survives page changes (`transition:persist`), so opening a project morphs the particles instead of reloading.

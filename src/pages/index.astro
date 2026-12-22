@@ -1,7 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { experience, profile } from "../content/profile";
-import { featured, grouped } from "../content/project";
+import { featured, formOf, grouped } from "../content/project";
 import { systems } from "../content/systems";
 import Drawers from "../layouts/Drawers.astro";
 import Page from "../layouts/Page.astro";
@@ -32,7 +32,7 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
     </section>
   ))}
 
-  <section class="solid" id="lab" data-view="lab">
+  <section class="solid" id="lab" data-view="lab" data-form={chosen[0] && formOf(chosen[0].data)}>
     <div class="wrap">
       <h2>Lab</h2>
       <Rows

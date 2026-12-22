@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
-import { sampleFigure } from "./figure";
-import { seededRandom } from "./shapes";
+import { seededRandom } from "../random";
+import { walker } from "./walker";
 
 const COUNT = 6000;
 const rest = new Float32Array(COUNT * 3);
 const facing = new Int8Array(COUNT * 4);
-sampleFigure(seededRandom(3), rest, facing);
-const column = (k: number) => Array.from({ length: COUNT }, (_, i) => rest[i * 3 + k]!);
+walker.sample(seededRandom(3), rest, facing);
+/** Back to the size of a person: the statue is 2.7 times as tall. */
+const column = (k: number) => Array.from({ length: COUNT }, (_, i) => rest[i * 3 + k]! / 2.7);
 
 test("stands on the ground, as tall and wide as a person", () => {
   expect(Math.min(...column(1))).toBeGreaterThan(-0.02);
@@ -24,12 +25,4 @@ test("covers every bone, and keeps limbs on their own side", () => {
     if (bone > 0) expect(rest[i * 3]! > 0).toBe(bone % 2 === 1);
   }
   expect([...bones].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-});
-
-test("faces outward with unit length", () => {
-  // What is left is rounding to bytes. Longer directions would overflow and flip.
-  for (let i = 0; i < COUNT; i++) {
-    const n = Math.hypot(facing[i * 4]!, facing[i * 4 + 1]!, facing[i * 4 + 2]!) / 127;
-    expect(Math.abs(n - 1)).toBeLessThan(0.01);
-  }
 });

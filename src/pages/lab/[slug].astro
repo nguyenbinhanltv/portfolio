@@ -1,6 +1,6 @@
 ---
 import { getCollection, type CollectionEntry } from "astro:content";
-import { grouped, STATUS, years } from "../../content/project";
+import { formOf, grouped, STATUS, years } from "../../content/project";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
 
@@ -23,11 +23,12 @@ const facts: [string, string][] = [
   ["Status", STATUS[status]],
   ["Built with", built.join(", ")],
 ];
+const form = formOf(project.data);
 if (credit) facts.push(["Credit", credit]);
 ---
 
 <Page title={title} description={summary}>
-  <section class="live work" id="top" data-view="lab">
+  <section class="live work" id="top" data-view="lab" data-form={form}>
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
@@ -43,7 +44,7 @@ if (credit) facts.push(["Credit", credit]);
   </section>
 
   {steps.map((step) => (
-    <section class="live step" data-view="lab">
+    <section class="live step" data-view="lab" data-form={form}>
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
@@ -52,7 +53,7 @@ if (credit) facts.push(["Credit", credit]);
   ))}
 
   {next.id !== project.id && (
-    <section class="live slide next" id="next" data-view="lab">
+    <section class="live slide next" id="next" data-view="lab" data-form={formOf(next.data)}>
       <div>
         <p class="tag">Next</p>
         <h2>

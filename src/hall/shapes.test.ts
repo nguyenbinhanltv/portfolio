@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { systems } from "../content/systems";
-import { layoutFor, sampleSystem, seededRandom } from "./shapes";
+import { layoutFor, sampleSystem } from "./shapes";
+import { seededRandom } from "./random";
 
 test("the random numbers do not loop", () => {
   const random = seededRandom(7);
