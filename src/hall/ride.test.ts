@@ -60,6 +60,34 @@ describe("a ride along a request", () => {
     expect(ride.passed("s3")).toBe(true);
   });
 
+  it("answers before the work behind the queue is done", () => {
+    const { world, ride, run } = setOff("warranty", "portal");
+    toggleOutage(world, "work");
+    run(5);
+    // The workers are down, and the visitor has the answer all the same.
+    expect(ride.answered).toBeLessThan(0.1);
+    expect(ride.done).toBeUndefined();
+    run(25);
+    expect(ride.done).toBeGreaterThan(1);
+    expect(ride.over).toBe(true);
+  });
+
+  it("answers at the end where nothing is left for later", () => {
+    const { ride, run } = setOff("dashcam", "book");
+    run(30);
+    expect(ride.answers).toBe(ride.route.length - 1);
+    expect(ride.answered).toBeGreaterThan(0);
+    expect(ride.over).toBe(true);
+  });
+
+  it("has no answer to wait for when the first step is a message", () => {
+    const { ride, run } = setOff("pinbus", "cab");
+    run(30);
+    expect(ride.answered).toBeUndefined();
+    expect(ride.done).toBeGreaterThan(0);
+    expect(ride.over).toBe(true);
+  });
+
   it("never hangs in a system that stays down", () => {
     const { world, ride, run } = setOff("warranty", "portal");
     for (const s of Object.values(world.nodes)) s.down = Infinity;

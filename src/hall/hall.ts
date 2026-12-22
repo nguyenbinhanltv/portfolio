@@ -41,6 +41,9 @@ export interface HallOptions {
 }
 
 const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
+/** Tails of a request and of its answer. */
+const COOL = new THREE.Vector3(0.45, 0.75, 1);
+const GOLD = new THREE.Vector3(1, 0.62, 0.22);
 const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
@@ -69,6 +72,8 @@ const DRIPPING = [
 /** Light on the node under the pointer, and on those it has nothing to do with. 1 is normal. */
 const TRACED = 2;
 const STRANGER = 0.3;
+/** At this much work a second, every dot of a connection is in use. */
+const FULL_FLOW = 4.5;
 
 /** Frame-rate independent easing: how far to move toward a target this frame. */
 const toward = (seconds: number, rate: number) => 1 - Math.exp(-seconds * rate);
@@ -93,6 +98,7 @@ export class Hall {
   private readonly governor: Governor;
   private readonly lamps: Lamps;
   private readonly spark: Spark;
+  private readonly answer: Spark;
   private quality: Quality;
 
   private world: World;
@@ -120,6 +126,9 @@ export class Hall {
   private readonly labels: Label[] = [];
   /** Where the request is that the camera follows. */
   private readonly packet = new THREE.Vector3();
+  private readonly reply = new THREE.Vector3();
+  /** What the camera looks at on a ride. */
+  private readonly gaze = new THREE.Vector3();
 
   /** Forms are cut on another thread, then handed over here. */
   private readonly worker = new Worker(new URL("./forms/worker.ts", import.meta.url), {
@@ -180,13 +189,15 @@ export class Hall {
       this.quality,
       coarsePointer ? 0.03 : 0.0215,
     );
-    this.spark = new Spark(this.uniforms);
+    this.spark = new Spark(this.uniforms, COOL);
+    this.answer = new Spark(this.uniforms, GOLD);
     this.post = new Post(this.uniforms, this.quality);
     this.scene.add(
       createRoom(this.uniforms, options.assets),
       this.floor.mesh,
       this.architecture.group,
       this.spark.mesh,
+      this.answer.mesh,
     );
 
     this.worker.onmessage = ({ data }: MessageEvent<Cut>) => this.relay.deliver(data);
@@ -217,9 +228,9 @@ export class Hall {
    * scrolls and answers meanwhile. Built on first use, they would block it for seconds.
    */
   private async build(): Promise<void> {
-    const { renderer, scene, camera, post, floor, spark } = this;
+    const { renderer, scene, camera, post, floor, spark, answer } = this;
     renderer.setRenderTarget(post.main);
-    spark.mesh.visible = true;
+    spark.mesh.visible = answer.mesh.visible = true;
     const surfaces = renderer.compileAsync(scene, camera);
     const effects = [post.compile(renderer), floor.water.compile(renderer)];
     // This thread has nothing to do until the shaders are ready.
@@ -240,7 +251,7 @@ export class Hall {
       pass();
       await breathe();
     }
-    spark.mesh.visible = false;
+    spark.mesh.visible = answer.mesh.visible = false;
     this.ready = true;
     if (this.wanted) this.resume();
   }
@@ -433,14 +444,23 @@ export class Hall {
     this.riding?.step(dt, this.world);
     if (this.riding?.over) this.leave();
     // Without motion only the light moves on, from one service to the next.
-    const at = this.options.reducedMotion ? undefined : this.riding?.at(this.packet, this.place);
+    const riding = this.options.reducedMotion ? undefined : this.riding;
+    const now = riding?.at(this.packet, this.place);
+    // Done: its light goes out, and the whole way shines instead.
+    const at = riding?.closing ? undefined : now;
+    const answer = riding?.answerAt(this.reply, this.place);
     this.spark.step(dt, at);
+    this.answer.step(dt, answer);
+    // While the answer leaves, the camera turns toward it, but keeps the request in the picture.
+    this.gaze.copy(this.packet);
+    if (answer) this.gaze.lerp(answer, 0.5);
   }
 
   private readWorld(dt: number): void {
     const { world, uniforms, focus, riding } = this;
     const { traced, near } = this;
     const lit = (id: string) => {
+      if (riding?.closing) return riding.route.includes(id) ? TRACED : STRANGER;
       if (riding) return id === riding.here ? TRACED : riding.passed(id) ? 1 : STRANGER;
       if (id === traced) return TRACED;
       if (traced) return near.has(id) ? 1 : STRANGER;
@@ -479,10 +499,13 @@ export class Hall {
     this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);
     world.flow.forEach((rate, i) => {
       const f = this.architecture.flow[i]!;
-      f.x += (rate - f.x) * quick;
       const { from, to } = world.def.links[i]!;
+      const shining = riding?.closing && riding.takes(from, to);
+      f.x += ((shining ? Math.max(rate, FULL_FLOW) : rate) - f.x) * quick;
       const own = riding
-        ? riding.link?.[0] === from && riding.link[1] === to
+        ? riding.closing
+          ? riding.takes(from, to)
+          : riding.link?.[0] === from && riding.link[1] === to
         : from === traced || to === traced;
       // Nothing hangs between two nodes that both lie on the floor.
       const gone = world.nodes[from]!.down > 0 && world.nodes[to]!.down > 0;
@@ -495,7 +518,8 @@ export class Hall {
 
   /** Phones keep the whole system in frame, so only wide screens lean in. */
   private goal(): Pose {
-    if (this.riding && !this.options.reducedMotion) return rideAlong(this.packet, this.layout);
+    if (this.riding && !this.riding.closing && !this.options.reducedMotion)
+      return rideAlong(this.gaze, this.layout);
     const pose = poseFor(this.view, this);
     if (this.focus.size === 0 || this.layout !== "wide") return pose;
     const middle = this.scratch.set(0, 0, 0);
@@ -512,7 +536,7 @@ export class Hall {
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
-      rig.follow(goal, dt, this.riding ? RIDE_STIFFNESS : CAMERA_STIFFNESS);
+      rig.follow(goal, dt, this.riding?.closing === false ? RIDE_STIFFNESS : CAMERA_STIFFNESS);
       mouse.sx += (mouse.x - mouse.sx) * toward(dt, 3);
       mouse.sy += (mouse.y - mouse.sy) * toward(dt, 3);
     }
