@@ -32,7 +32,7 @@ void main() {
   if (d > uWave) discard;
   vec3 n = normalize(vN), u, v;
   vec2 q = across(vP, n, u, v);
-  vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tTone, q * .4).r * .6) * lightFrom(bakedAt(vL));
+  vec3 c = vec3(.11, .115, .12) * (.7 + texture2D(tTone, q * .4).r * .6) * lightFrom(bakedAt(vL), vP);
   c += vec3(.11, .115, .12) * caustics(vP, n) * CAUSTICS;
   if (n.y < -.7) {
     float r = length(vP.xz), a = atan(vP.x, vP.z);
@@ -61,7 +61,7 @@ void main() {
   if (d > uWave) discard;
   vec3 n = normalize(vN);
   vec3 stored = bakedAt(vL);
-  vec3 c = vec3(.10, .105, .11) * lightFrom(stored);
+  vec3 c = vec3(.10, .105, .11) * lightFrom(stored, vP);
   if (vF.x > -.5) {
     float unit = .135, slot = min(floor(vF.x), 3.), across_ = (fract(vF.x) - .5) * .9;
     float bay = floor(atan(vP.x, -vP.z) / .314159 + .5);
@@ -73,7 +73,7 @@ void main() {
 
     // A soft gleam of the lamps and the system on the steel.
     vec3 r = reflect(normalize(vP - cameraPosition), n);
-    c += lightFrom(stored * vec3(.2, .8, 1.)) * pow(max(1. - abs(r.y), 0.), 6.) * .05 * groove;
+    c += lightFrom(stored * vec3(.2, .8, 1.), vP) * pow(max(1. - abs(r.y), 0.), 6.) * .05 * groove;
 
     vec4 s = uN[int(mod(id, uCount))];
     if (frame < .5) {
@@ -111,7 +111,7 @@ void main() {
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
-  vec3 c = lightFrom(amounts(vA)) * (.10 + .22 * pow(abs(n.y), 2.));
+  vec3 c = lightFrom(amounts(vA), vP) * (.10 + .22 * pow(abs(n.y), 2.));
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
@@ -147,7 +147,7 @@ void main() {
   vec3 albedo = mix(vec3(.018, .040, .012), vec3(.30, .40, .075), tone * tone);
   // Leaves let lamplight through, so they glow close to it.
   vec3 a3 = amounts(vA) * vec3(1.3, 3.2, 1.2);
-  vec3 c = albedo * lightFrom(a3);
+  vec3 c = albedo * lightFrom(a3, vP);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), clamp(a, 0., 1.));
 }`;
 

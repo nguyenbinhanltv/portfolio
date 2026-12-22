@@ -10,6 +10,7 @@ import type { Cut, Order } from "./forms/worker";
 import { Orbit } from "./orbit";
 import { Post } from "./post";
 import { Governor, pickTier, qualityFor, recallRung, rememberRung, type Quality } from "./quality";
+import { Lamps } from "./lamps";
 import { neighbours, pick, type Target } from "./pick";
 import { createRoom } from "./room";
 import { HEIGHT, type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
@@ -34,7 +35,7 @@ export interface HallOptions {
 }
 
 const MOON = new THREE.Vector3(0.42, 0.64, 1.15).multiplyScalar(1.5);
-const LAMPS = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
+const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
 /** How far a label hangs below the middle of its shape. */
 const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 };
 /** In units of ten jobs. */
@@ -70,6 +71,7 @@ export class Hall {
   private readonly architecture: Architecture;
   private readonly post: Post;
   private readonly governor: Governor;
+  private readonly lamps: Lamps;
   private quality: Quality;
 
   private world: World;
@@ -141,6 +143,7 @@ export class Hall {
       this.resize();
     });
 
+    this.lamps = new Lamps(this.uniforms.uLamps.value, reducedMotion);
     this.uniforms.uLightScale.value.copy(options.assets.lightScale);
     this.floor = new Floor(this.uniforms, options.assets);
     this.architecture = new Architecture(
@@ -323,7 +326,7 @@ export class Hall {
     u.uLines.value = smooth(intro, 0, 2.4) * 52;
     u.uWave.value = intro > 4.4 ? 60 : smooth(intro, 0.8, 4.4) * 50;
     u.uCool.value.copy(MOON).multiplyScalar(0.35 + 0.65 * smooth(intro, 1.4, 4));
-    u.uWarm.value.copy(LAMPS).multiplyScalar(smooth(intro, 3, 4.6) * this.flicker(intro));
+    u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(smooth(intro, 3, 4.6) * this.flicker(intro));
     u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
     // The harder the system works, the more light it throws on the hall.
     u.uHolo.value = u.uForm.value * (0.8 + 0.8 * this.effort);
@@ -366,6 +369,8 @@ export class Hall {
       light[i]! += (lit(n.id) - light[i]!) * dim;
     });
     this.effort += (effort - this.effort) * toward(dt, 2);
+    const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
+    this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);
     world.flow.forEach((rate, i) => {
       const f = this.architecture.flow[i]!;
       f.x += (rate - f.x) * quick;

@@ -1,3 +1,5 @@
+import { LAMPS } from "./lamps";
+
 /** GLSL shared by everything that stands in the hall. */
 export const MAX_NODES = 8;
 export const MAX_LINKS = 10;
@@ -6,6 +8,7 @@ export const HALL = /* glsl */ `
 uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir;
 uniform vec3 uGlow, uCool, uWarm, uLightScale;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
+uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
 
 float h1(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -33,7 +36,17 @@ vec3 amounts(vec3 stored) {
   stored = clamp(stored, 0., 1.);
   return stored * stored * stored * uLightScale;
 }
-vec3 lightFrom(vec3 a) { return uCool * a.x + uWarm * a.y + uGlow * uHolo * a.z; }`;
+// All lamps were baked into one picture. The nearest one gives most of the light at a wall, so
+// dimming by direction looks like switching off single lamps. In the middle they all count alike.
+vec3 lampLight(vec3 p) {
+  float a = clamp(atan(p.x, -p.z) / .314159 + 6.5, 0., ${LAMPS - 1}.);
+  int i = int(min(a, ${LAMPS - 2}.));
+  vec2 near = mix(uLamps[i], uLamps[i + 1], smoothstep(.25, .75, a - float(i)));
+  vec2 all = (uLamps[3] + uLamps[5] + uLamps[8] + uLamps[10]) * .25;
+  vec2 l = mix(all, near, smoothstep(3., 9., length(p.xz)));
+  return uWarm * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
+}
+vec3 lightFrom(vec3 a, vec3 p) { return uCool * a.x + lampLight(p) * a.y + uGlow * uHolo * a.z; }`;
 
 /** The same, plus what every surface needs: distance haze and the wave that builds the room. */
 export const HALL_FRAGMENT = /* glsl */ `
@@ -152,7 +165,7 @@ vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
   stored.x *= tilt(n, bumped, OCULUS - vP);
   stored.y *= tilt(n, bumped, lampNear(vP) - vP);
   stored.z *= tilt(n, bumped, vec3(clamp(vP.x, -3., 3.), 3., 0.) - vP);
-  return lightFrom(stored);
+  return lightFrom(stored, vP);
 }`;
 
 /** Colour of a node at work: moon blue with room to spare, amber as it nears its limit. */
