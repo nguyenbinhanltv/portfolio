@@ -10,6 +10,7 @@ import {
   poseFor,
   poseOnPaper,
   Rig,
+  standStill,
   travel,
   type Frame,
   type View,
@@ -226,4 +227,16 @@ describe("the look down on the embers", () => {
         expect(above.look).toBeLessThanOrEqual(pose.look);
       }
   });
+});
+
+it("comes close to what hangs in the air, and never turns by itself", () => {
+  for (const frame of [desktop, phone])
+    for (const { slug } of systems) {
+      const pose = poseFor(at(slug), frame);
+      const close = standStill(pose, { x: 2, y: 1.4 }, frame.layout);
+      expect(close.turn).toBe(pose.turn);
+      expect(close.back).toBeLessThan(pose.back);
+      // Far enough to stay outside of the shapes.
+      expect(close.back).toBeGreaterThan(6);
+    }
 });

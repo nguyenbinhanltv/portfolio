@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { HallFile } from "./files";
 import { readColumns, readSteps } from "./steps";
 
-/** Written by art/pack.py. Every entry is [byte offset, number of values]. */
+/** Written by art/pack.py. Every entry is [byte offset, number of values] in the file of its part. */
 type Span = [at: number, count: number];
 type PartName = "room" | "rig" | "floor" | "racks" | "metal" | "plants";
 interface Manifest {
@@ -14,6 +14,10 @@ interface Manifest {
 export interface HallAssets {
   lightScale: THREE.Vector3;
   parts: Record<PartName, THREE.BufferGeometry>;
+  /** Those that stay empty until `whole`. */
+  late: ReadonlySet<THREE.BufferGeometry>;
+  /** Resolves once all shapes are there, or it is clear that the last ones will not come. */
+  whole: Promise<void>;
   /** Even grey until `dress` has put the pictures in their place. */
   textures: Record<PictureName, { value: THREE.Texture }>;
   /** Waits for the pictures. Each goes through `upload` first. One that never comes stays grey. */
@@ -23,6 +27,9 @@ export interface HallAssets {
 }
 
 type PictureName = "tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves";
+
+/** Over half of all shapes by weight. The hall begins as lines, and these have none. */
+const REST: readonly PartName[] = ["metal", "plants"];
 
 const UNITS_PER_METRE = 512;
 type Bytes = Int8ArrayConstructor | Uint8ArrayConstructor;
@@ -37,8 +44,7 @@ const LAYOUT = {
   leaf: { type: Uint8Array, size: 2, name: "aLeaf", normalized: true },
 } as const;
 
-function readPart(data: ArrayBuffer, spans: Record<string, Span>): THREE.BufferGeometry {
-  const geometry = new THREE.BufferGeometry();
+function readPart(geometry: THREE.BufferGeometry, data: ArrayBuffer, spans: Record<string, Span>) {
   const units = readSteps(data, spans.position!, 3, Int16Array);
   const metres = Float32Array.from(units, (v) => v / UNITS_PER_METRE);
   geometry.setAttribute("position", new THREE.BufferAttribute(metres, 3));
@@ -59,7 +65,8 @@ function readPart(data: ArrayBuffer, spans: Record<string, Span>): THREE.BufferG
     const buffer = new THREE.InterleavedBuffer(padded, width);
     geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, 0, normalized));
   }
-  return geometry;
+  // Whoever has measured it while it was empty has to look again.
+  geometry.boundingSphere = null;
 }
 
 /** Milliseconds before a file that did not arrive is asked for once more. */
@@ -123,8 +130,8 @@ function blank(): THREE.Texture {
 }
 
 /**
- * Resolves as soon as the shapes are there. The pictures are four times as heavy, and the hall begins
- * as lines, which need none. So they are asked for last, once the shapes and the `code` have arrived.
+ * Resolves as soon as the shapes of the building are there. The hall begins as lines, which need neither
+ * plants nor pictures. So those are asked for last, once the building and the `code` have arrived.
  * `urlOf` says where each file is. The page asks for the shapes at the same address ahead of time.
  */
 export async function loadHall(
@@ -136,6 +143,7 @@ export async function loadHall(
     get(urlOf("data")).then((b) => b.arrayBuffer()),
   ]);
   const first = Promise.all([shapes, code]);
+  const last = first.then(() => get(urlOf("rest"))).then((b) => b.arrayBuffer());
   const files = new Map<THREE.Texture, Blob>();
   const textures = {} as HallAssets["textures"];
   const image = async (name: PictureName, tiles = false, grey = true) => {
@@ -159,15 +167,25 @@ export async function loadHall(
     image("tLeaves"),
   ];
   const [manifest, data] = await shapes;
-  const parts = Object.fromEntries(
-    Object.entries(manifest.parts).map(([name, spans]) => [name, readPart(data, spans)]),
-  ) as HallAssets["parts"];
+  const parts = {} as HallAssets["parts"];
+  const read = (file: ArrayBuffer, rest: boolean) => {
+    for (const [name, spans] of Object.entries(manifest.parts))
+      if (REST.includes(name as PartName) === rest) readPart(parts[name as PartName], file, spans);
+  };
+  for (const name of Object.keys(manifest.parts))
+    parts[name as PartName] = new THREE.BufferGeometry();
+  read(data, false);
   const { cool, warm, holo } = manifest.light;
   // Whoever builds the hall from this has a lot to do. The page may answer first.
   await new Promise((done) => setTimeout(done));
   return {
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,
+    late: new Set(REST.map((name) => parts[name])),
+    whole: last.then(
+      (file) => read(file, true),
+      (error) => console.warn("Plants and railings did not arrive.", error),
+    ),
     textures,
     dress: async (upload) => {
       for (const picture of pictures) {

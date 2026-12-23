@@ -245,6 +245,25 @@ export function overlook(pose: Pose, level: number, layout: Layout): Pose {
   };
 }
 
+/** Metres to the middle of the hall, for a look around one shape while time stands still. */
+const AROUND = 6.8;
+
+/** Comes closer to where something hangs in the air. The hand of the visitor does the turning. */
+export function standStill(pose: Pose, at: { x: number; y: number }, layout: Layout): Pose {
+  if (layout !== "wide")
+    return { ...pose, look: mix(pose.look, at.y, 0.35), pan: at.x * 0.3, back: pose.back * 0.86 };
+  return {
+    ...pose,
+    back: Math.min(pose.back, AROUND),
+    height: mix(pose.height, at.y, 0.4),
+    look: at.y,
+    pan: at.x * 0.85,
+    // Nobody reads now, so it stands in the middle.
+    shift: 0,
+    lift: 0.02,
+  };
+}
+
 /** Seconds in which the camera walks from the far side toward the middle, while an outage plays again. */
 const WALK = 13;
 

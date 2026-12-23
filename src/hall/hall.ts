@@ -72,6 +72,7 @@ import {
   poseFor,
   poseOnPaper,
   Rig,
+  standStill,
   type View,
 } from "./shots";
 import { Spark } from "./spark";
@@ -143,6 +144,9 @@ const CAMERA_STIFFNESS = 3.6;
 const RISE = 1.7;
 /** Beside a request it keeps up more closely, or the request would leave the picture. */
 const RIDE_STIFFNESS = 5;
+/** How quickly a hand stops time, and how quickly it runs again, per second. */
+const HALTS = 18;
+const GOES_ON = 4;
 /** Lean, in radians for each degree a second of turn. A fast scroll leans about one degree. */
 const LEAN = 0.0007;
 
@@ -235,7 +239,10 @@ export class Hall {
   private arrival: { id: string; seconds: number; next?: Next } | undefined;
   /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
   tempo = 1;
-  /** Seconds since that began, and the side the camera takes. */
+  /** The service that hangs in the air, while a hand on the hall makes time stand still. */
+  private still: string | undefined;
+  private readonly moment = new THREE.Vector3();
+  /** Seconds since a replay began, and the side the camera takes. */
   private returning = { seconds: 0, side: 1 };
   /** How big that crowd is, 0 to 1. */
   private press = 0;
@@ -462,7 +469,12 @@ export class Hall {
     // The first use of each shader costs time as well, so they do not all share one frame.
     const everything = camera.clone();
     everything.layers.enableAll();
+    // The last shapes may still be on their way, so they come last here as well.
+    const { late, whole } = this.options.assets;
+    const isLate = (o: THREE.Object3D) => Number(late.has((o as THREE.Mesh).geometry));
+    parts.sort((a, b) => isLate(a) - isLate(b));
     for (const part of parts) {
+      if (isLate(part)) await whole;
       const { visible } = part;
       part.visible = true;
       renderer.setRenderTarget(post.main);
@@ -548,8 +560,36 @@ export class Hall {
   leave(): void {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
     this.mending = this.squeezing = this.knot.held = undefined;
-    this.arrival = undefined;
+    this.arrival = this.still = undefined;
     this.tempo = 1;
+  }
+
+  /**
+   * Makes time stand still while something falls or rises, so that the visitor can walk around it. In a
+   * replay that is possible at any moment. Says whether there is anything to see.
+   */
+  stopTime(): boolean {
+    const { story, riding, inside, pouring, mending, squeezing } = this;
+    if (story) this.still = (story.incident.lastFall(story.at) ?? story.incident.falls[0])!.id;
+    else if (riding || inside || pouring || mending || squeezing) return false;
+    else this.still = this.midair;
+    return this.still !== undefined;
+  }
+
+  goOn(): void {
+    this.still = undefined;
+  }
+
+  /** What has fallen in the last two seconds, or else is on its way up. */
+  private get midair(): string | undefined {
+    if (this.options.reducedMotion) return undefined;
+    const { def, nodes } = this.world;
+    const { uN, uRise } = this.uniforms;
+    const falls = def.nodes.find(({ id }, i) => {
+      const { y } = uN.value[i]!;
+      return nodes[id]!.down > 0 && Number.isFinite(nodes[id]!.down) && y > 0.01 && y < 0.998;
+    });
+    return (falls ?? def.nodes.find((_, i) => uRise.value[i]! < 1))?.id;
   }
 
   /** Whether everything is there: the opening is over, and there is something to draw with. */
@@ -849,6 +889,12 @@ export class Hall {
     if (!this.waiting) this.intro += passed;
 
     this.options.onFrame(real);
+    if (!this.story) {
+      const goal = this.still ? 0 : 1;
+      this.tempo += (goal - this.tempo) * toward(real, this.still ? HALTS : GOES_ON);
+      if (Math.abs(goal - this.tempo) < 0.004) this.tempo = goal;
+    }
+    uniforms.uStill.value = 1 - Math.min(1, Math.abs(this.tempo));
     // Rain, sparks and dust follow this clock wherever it goes, so they also fall upward. What has a
     // memory, like the water, only knows forward: slower or faster.
     const dt = THREE.MathUtils.clamp(real * Math.abs(this.tempo), 1e-4, 0.05);
@@ -951,6 +997,7 @@ export class Hall {
       this.squeezing !== undefined ||
       this.recalled !== undefined ||
       this.arrival !== undefined ||
+      this.still !== undefined ||
       this.press > 0 ||
       !this.blueprint.shut ||
       this.travel > STEADY
@@ -1235,8 +1282,18 @@ export class Hall {
     });
   }
 
-  /** Phones keep the whole system in frame, so only wide screens lean in. */
   private goal(): Pose {
+    const pose = this.shot();
+    if (!this.still || this.options.reducedMotion) return pose;
+    const i = this.world.def.nodes.findIndex((n) => n.id === this.still);
+    // Between its place in the air and the water, a little ahead of the dots.
+    const { y: deep } = this.uniforms.uN.value[i]!;
+    this.moment.copy(this.uniforms.uC.value[i]!).multiply({ x: 1, y: 1 - 0.55 * deep, z: 1 });
+    return standStill(pose, this.moment, this.layout);
+  }
+
+  /** Phones keep the whole system in frame, so only wide screens lean in. */
+  private shot(): Pose {
     if (this.riding && !this.riding.closing && !this.options.reducedMotion)
       return rideAlong(this.gaze, this.layout);
     if (this.inside && !this.options.reducedMotion) return this.closeTo(this.inside);
@@ -1266,7 +1323,8 @@ export class Hall {
   /** Close to one service the camera stands in the rain as well. */
   private wetLens(dt: number): void {
     const { iris, post, uniforms } = this;
-    const near = this.story || this.quality.rain === 0 ? 0 : smooth(iris.open, 0.4, 0.8);
+    const near =
+      this.story || this.still || this.quality.rain === 0 ? 0 : smooth(iris.open, 0.4, 0.8);
     post.drops.step(dt, uniforms.uRain.value * near, this.width / this.height, iris.aim);
   }
 
@@ -1275,6 +1333,7 @@ export class Hall {
     const { iris, camera, arrival, world, uniforms } = this;
     if (this.options.reducedMotion) return;
     if (this.riding && !this.riding.closing) return iris.step(dt, camera, this.gaze, 0.6);
+    if (this.still) return iris.step(dt, camera, this.moment, 0.9);
     const id = this.inside ?? (arrival && focusOf(arrival.id, arrival.seconds, arrival.next));
     const i = world.def.nodes.findIndex((n) => n.id === id);
     if (i < 0) return iris.step(dt, camera, undefined);
@@ -1295,9 +1354,9 @@ export class Hall {
 
   private moveCamera(dt: number): void {
     const { rig, mouse, camera, orbit } = this;
-    this.returning.seconds += dt;
+    if (!this.still) this.returning.seconds += dt;
     const { arrival } = this;
-    if (arrival && (arrival.seconds > 0 || this.world.nodes[arrival.id]!.down > 0)) {
+    if (arrival && !this.still && (arrival.seconds > 0 || this.world.nodes[arrival.id]!.down > 0)) {
       arrival.seconds += dt;
       const id = arrival.next ? undefined : troubled(this.world, arrival.id);
       if (id) arrival.next = { id, seconds: 0, over: 0 };

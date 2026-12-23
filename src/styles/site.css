@@ -187,6 +187,7 @@ nav [aria-current] {
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
+  transition: opacity 0.3s;
 }
 #labels button {
   position: absolute;
@@ -490,9 +491,17 @@ main {
     opacity 0.5s,
     visibility 0.5s;
 }
+.still main,
 .riding main {
   visibility: hidden;
   opacity: 0;
+}
+.still #labels {
+  opacity: 0;
+}
+/* The whole hall is there for the hand that stops time, also where names stand. */
+.replay #labels button {
+  pointer-events: none;
 }
 /* Up close, names come down as far as the controls. */
 .riding #labels {

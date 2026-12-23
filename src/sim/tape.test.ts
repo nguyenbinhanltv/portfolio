@@ -217,6 +217,31 @@ describe("the replay", () => {
       expect(fell).toEqual(["work"]);
     });
 
+    it("stands still for a hand on the hall, and runs on from there", () => {
+      const { replay, fell, run, fall } = start();
+      // Also while it is still on its way back to the beginning.
+      run(0.5);
+      replay.still = true;
+      run(0.5);
+      expect(Math.abs(replay.tempo)).toBeLessThan(0.01);
+      const early = replay.at;
+      run(5);
+      expect(replay.at).toBeCloseTo(early, 2);
+      replay.still = false;
+      run(4.5);
+      replay.still = true;
+      run(1);
+      const { at } = replay;
+      expect(at).toBeGreaterThan(fall);
+      run(60);
+      expect(replay.at).toBeCloseTo(at, 2);
+      expect([replay.held, replay.over]).toEqual([true, false]);
+      expect(fell).toEqual(["work"]);
+      replay.still = false;
+      run(60);
+      expect([replay.held, replay.over]).toEqual([false, true]);
+    });
+
     it("runs on once the hand lets go, even after a short tap", () => {
       const { replay, run, fall } = start();
       replay.seek(fall + 3);

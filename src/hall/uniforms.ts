@@ -29,6 +29,8 @@ export function createUniforms() {
     uStir: { value: 0 },
     /** How hard it rains through the oculus, 0 to 1. */
     uRain: { value: 0 },
+    /** 1 while time stands still, 0 while it runs as usual. */
+    uStill: { value: 0 },
     /** Lightning: how bright it is now, where it struck, and a number that shapes its way. */
     uFlash: { value: 0 },
     uStrike: { value: new THREE.Vector4() },

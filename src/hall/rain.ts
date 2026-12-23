@@ -19,7 +19,7 @@ export function rainAt(load: number): number {
 const vertex = /* glsl */ `
 ${HALL}
 ${MOON}
-uniform float uPx;
+uniform float uPx, uStill;
 attribute vec3 aDrop; // three numbers of its own
 varying vec2 vU;
 varying vec3 vC;
@@ -37,26 +37,37 @@ void main() {
 
   float away = max(-(viewMatrix * vec4(p, 1.)).z, .1);
   // Real drops are thinner than a pixel from here. One pixel wide and fainter looks the same.
-  float pixel = away / uPx, wide = max(.005, pixel * .8);
+  float pixel = away / uPx, wide = mix(max(.005, pixel * .8), max(.034, pixel * 1.6), uStill);
   vec3 side = normalize(vec3(cameraPosition.z - p.z, 0., p.x - cameraPosition.x));
-  // A streak while it falls, then a ring that lies on the water.
-  vec3 q = vHit > 0. ? p + vec3(vU.x, .06, vU.y * 2. - 1.) * .24 : p + side * vU.x * wide + vec3(0., vU.y * .42, 0.);
+  // A streak while it falls, then a ring that lies on the water. The slower time runs, the shorter the
+  // streak. When it stands still, every one is a round bead.
+  float tail = mix(vU.y * .42, (vU.y * 2. - 1.) * wide, uStill);
+  vec3 q = vHit > 0. ? p + vec3(vU.x, .06, vU.y * 2. - 1.) * .24 : p + side * vU.x * wide + vec3(0., tail, 0.);
   gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.);
 
   // It carries the light it falls through: the beam, a little sky, and the glow of the system.
   float near = length(p - vec3(clamp(p.x, -3., 3.), 3.2, 0.));
   vec3 light = uCool * .14 + uBeam * moonAt(p) * .55 + uGlow * uHolo * .5 * exp(-near * .8);
-  vC = light * smoothstep(1.5, 5., away) * mix(min(1., .011 / wide), 1.3 * (1. - vHit) * (1. - vHit), step(1e-4, vHit));
+  // Each bead shines from one side only, so they light up one after another as the visitor walks around.
+  float shine = pow(max(dot(normalize(fract(aDrop.yzx * 7.) - .5), normalize(cameraPosition - p)), 0.), 24.);
+  vC = light * smoothstep(1.5, 5., away) * mix(mix(min(1., .011 / wide), 2.6 + 16. * shine, uStill), 1.3 * (1. - vHit) * (1. - vHit), step(1e-4, vHit));
 }`;
 
 const fragment = /* glsl */ `
+uniform float uStill;
 varying vec2 vU;
 varying vec3 vC;
 varying float vHit;
 void main() {
   float a;
   if (vHit > 0.) a = smoothstep(.22, .0, abs(length(vec2(vU.x, vU.y * 2. - 1.)) - .12 - .66 * vHit));
-  else a = (1. - vU.x * vU.x) * smoothstep(0., .15, vU.y) * smoothstep(1., .3, vU.y);
+  else {
+    a = (1. - vU.x * vU.x) * smoothstep(0., .15, vU.y) * smoothstep(1., .3, vU.y);
+    // A drop of water: a bright edge, and the oculus as a small point of light.
+    vec2 q = vec2(vU.x, vU.y * 2. - 1.);
+    float r = length(q);
+    a = mix(a, smoothstep(1., .75, r) * (.22 + .8 * r * r * r + 2.2 * smoothstep(.34, .05, length(q - vec2(-.28, .38)))), uStill);
+  }
   // Alpha above 1 tells the lens to keep it sharp in front of soft walls.
   gl_FragColor = vec4(vC, .7) * a;
 }`;

@@ -2,6 +2,7 @@
 export const HALL_FILES = {
   manifest: "hall.json",
   data: "hall.bin",
+  rest: "hall-rest.bin",
   tCool: "light-cool.webp",
   tWarm: "light-warm.webp",
   tHolo: "light-holo.webp",
