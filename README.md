@@ -95,6 +95,12 @@ Change a heading and its address changes too.
 
 The About page has the same bar, with its own parts and a way to the work.
 
+The lines themselves are `src/layouts/Lines.astro`, and the front page has them too: one for each of its sections, with "Next" leading further down. On phones they are only a thin row along the upper edge there.
+
+## The map
+
+`/map/` shows the building in one picture, with every room, the project in it and something to try. `src/content/rooms.ts` lists the rooms. What there is to try in a project comes from its `scenario`, so the link starts the same drill as the button on its page. A new place in `src/hall/buildings.ts` needs an entry there and a cell in `src/pages/map.astro`; a test asks for the first. Rooms that somebody was in on this visit say "Seen" (`src/app/map.ts`). Nothing is stored for that.
+
 ## The work, by problem
 
 `work/problems/` lists what the platforms had to cope with, and what solved it. `src/content/problems.ts`

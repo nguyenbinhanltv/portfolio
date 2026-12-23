@@ -27,6 +27,7 @@ export const PICTURES: Record<string, string> = {
   work: "Moonlight falls through the roof of a round concrete hall onto a system of services.",
   lab: "A round timber workshop with drawings and tools on its walls, and a walking figure made of light.",
   about: "A shaft with six lit floors, seen from the one on top.",
+  surface: "A concrete roof at night with a round opening, over a valley full of lights.",
   ...Object.fromEntries(
     systems.map(({ slug, title }) => [
       slug,

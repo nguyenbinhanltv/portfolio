@@ -1,13 +1,21 @@
-/** The lines on a project page: one for each part of it, and the one that is being read stands out. */
+/** The lines in the menu: one for each part of the page, and the one that is being read stands out. */
 
 let watcher: IntersectionObserver | undefined;
 
-function mark(links: readonly HTMLElement[], at: number): void {
+function mark(links: readonly HTMLAnchorElement[], at: number): void {
   links.forEach((link, i) => {
     link.classList.toggle("past", i < at);
     if (i === at) link.setAttribute("aria-current", "step");
     else link.removeAttribute("aria-current");
   });
+  // On the home page the way on leads further down. Elsewhere it leads to another page, and stays.
+  const on = document.querySelector<HTMLAnchorElement>("#stops .on");
+  if (!on?.hash) return;
+  const next = links[at + 1];
+  on.hidden = !next;
+  if (!next) return;
+  on.hash = next.hash;
+  on.querySelector(".title")!.textContent = `: ${next.ariaLabel}`;
 }
 
 document.addEventListener("astro:page-load", () => {

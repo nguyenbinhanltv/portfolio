@@ -430,17 +430,6 @@ nav [aria-current] {
   border-color: var(--hot);
   color: var(--hot);
 }
-.answer {
-  margin: 16px 0 10px;
-  font-size: 15px;
-  color: var(--dim);
-}
-.answer:empty {
-  display: none;
-}
-.answer a {
-  color: var(--ink);
-}
 .menu {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -465,8 +454,7 @@ nav [aria-current] {
   font-weight: 300;
   color: var(--ink);
 }
-.menu small,
-.hits small {
+.menu small {
   flex: none;
   font-size: 15px;
   color: var(--dim);
@@ -484,51 +472,17 @@ nav [aria-current] {
   text-underline-offset: 5px;
 }
 .menu .alone {
-  display: grid;
+  display: flex;
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
 }
 .hush {
   display: none;
   padding: 0;
   border: 0;
   background: none;
-}
-.hits li + li {
-  border-top: 1px solid var(--line);
-}
-.hits a {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 2px 20px;
-  padding: 12px 0;
-  text-decoration: none;
-}
-.hits span {
-  font-size: 17px;
-  font-weight: 500;
-}
-.hits a:hover span {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-}
-.hits p {
-  grid-column: 1 / -1;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--soft);
-}
-.hits b {
-  margin-right: 6px;
-  font-weight: 400;
-  color: var(--dim);
-}
-.hits mark {
-  background: none;
-  color: var(--hot);
 }
 html:has(#finder[open]) {
   overflow: hidden;
@@ -626,9 +580,6 @@ html:has(#finder[open]) {
     grid-template-columns: 1fr;
     gap: 10px;
     margin-top: 12px;
-  }
-  .menu .alone {
-    grid-template-columns: 1fr;
   }
   .hush {
     display: flex;
@@ -870,66 +821,6 @@ body:not(.opening) :is(#watch, #dare),
 .drilling #tell :is(button, button + span),
 .replay #tell {
   display: none;
-}
-/* A sheet of paper that the hall was drawn on. It lies over the page until somebody puts it away. */
-#sheet {
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  overflow: visible;
-}
-#sheet::backdrop {
-  background: #06080acc;
-}
-#sheet img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 92vw;
-  max-height: calc(100dvh - 116px);
-  box-shadow: 0 30px 90px #000c;
-}
-#sheet div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 24px;
-  padding-top: 8px;
-}
-#sheet :is(a, button) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-decoration: none;
-}
-#sheet :is(a, button):hover {
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  /* It comes out of the hall from above, like a print. */
-  #sheet[open] img {
-    animation: print 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  #sheet[open]::backdrop,
-  #sheet[open] div {
-    animation: appear 0.8s;
-  }
-}
-@keyframes print {
-  from {
-    clip-path: inset(0 0 100%);
-    translate: 0 -24px;
-  }
-  to {
-    clip-path: inset(0);
-  }
 }
 @keyframes appear {
   from {
@@ -1248,23 +1139,10 @@ main {
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.scenario h2 {
-  margin-bottom: 6px;
-  font-size: 16px;
-  font-stretch: 100%;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0;
-}
 .lead {
   margin-top: 20px;
   font-size: 18px;
   color: var(--soft);
-}
-.scenario {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
 }
 .actions {
   display: flex;
@@ -1398,25 +1276,6 @@ main {
   min-height: 44px;
   text-decoration: none;
 }
-/* The row in hand is the one whose picture stands in the hall. */
-.list li:not(.on) span {
-  color: var(--soft);
-}
-.list .on small {
-  color: var(--soft);
-}
-/* The headings of the full list are quiet: the names below them are what people look for. */
-.group {
-  margin-top: 28px;
-  font-size: 16px;
-  font-stretch: 100%;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--dim);
-}
-.group + .rows {
-  margin-top: 8px;
-}
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -1511,45 +1370,6 @@ main::before {
     width: min(100%, 520px);
   }
 }
-/*
- * The full list. Its first row stands on the reading line, and there is room below for the last one
- * to get there. app/list.ts finds the line from where the first row is.
- */
-.solid.list[data-view] {
-  --top: 30svh;
-  align-items: flex-start;
-  padding-top: var(--top);
-  padding-bottom: 50svh;
-}
-/* A link to a heading brings it to where the first one stood, and its first row to the line. */
-.list .group {
-  scroll-margin-top: calc(var(--top) + 7px);
-}
-@media (max-height: 479px) {
-  .solid.list[data-view] {
-    --top: 76px;
-  }
-  .list .group {
-    scroll-margin-top: 62px;
-  }
-}
-@media (max-aspect-ratio: 17/20) {
-  /* The picture stands above, as shots.ts fits it, and rows fade before they cross it. */
-  .solid.list[data-view] {
-    --top: calc(100svh - 250px);
-    padding-bottom: 125px;
-  }
-  .list :is(h1, h2, li, .wrap > p) {
-    opacity: var(--near, 1);
-  }
-  .list li:focus-within {
-    opacity: 1;
-  }
-  .list .group {
-    margin-top: 14px;
-    scroll-margin-top: calc(var(--top) - 14px);
-  }
-}
 #contact {
   /* It grows upward when the message comes in. The browser would scroll away from the end for that. */
   overflow-anchor: none;
@@ -1609,9 +1429,6 @@ main::before {
   .rows > li > a,
   .rows summary {
     font-size: 20px;
-  }
-  .group {
-    font-size: 17px;
   }
 }
 /* A little shade under the words and the controls. */
@@ -1911,10 +1728,6 @@ main::after {
   }
   .solid[data-view] :is(h1, h2) {
     font-size: 21px;
-  }
-  .solid[data-view] .group {
-    margin-top: 14px;
-    font-size: 13px;
   }
   .links {
     gap: 8px 20px;

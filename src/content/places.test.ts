@@ -38,7 +38,7 @@ describe("the places of the site", () => {
     expect(groups.map((g) => g.name)).toEqual(["Work", "Lab", "An Nguyen"]);
     expect(groups[0]!.places.map((p) => p.to)).toEqual(systems.map((s) => `work/${s.slug}/`));
     expect(groups[1]!.places.map((p) => p.title).sort()).toEqual(["one", "small"]);
-    expect(groups[2]!.places.map((p) => p.to)).toEqual(["about/", "#contact"]);
+    expect(groups[2]!.places.map((p) => p.to)).toEqual(["map/", "about/", "#contact"]);
   });
 
   it("lead to the list where a project has no page of its own", () => {

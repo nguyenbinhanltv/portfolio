@@ -19,6 +19,7 @@ export const GET: APIRoute = async ({ site }) => {
       `work/${slug}/`,
       changedSystem(slug),
     ]),
+    ["map/", changedFiles("src/pages/map.astro", "src/content/rooms.ts")],
     ["about/", changedFiles("src/pages/about.astro", "src/content/profile.ts")],
     ["lab/", changedFiles("src/pages/lab/index.astro", "src/content/lab")],
     ...projects

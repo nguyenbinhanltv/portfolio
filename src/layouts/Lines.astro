@@ -1,0 +1,120 @@
+---
+interface Props {
+  /** The parts of the page, in reading order: the id of each section, and its heading. */
+  stops: [id: string, name: string][];
+}
+const { stops } = Astro.props;
+---
+
+{/* One line for each part of the page. The part in view stands out. */}
+<ol>
+  {stops.map(([id, name], i) => (
+    <li>
+      <a href={`#${id}`} aria-label={name} aria-current={i === 0 ? "step" : undefined} />
+    </li>
+  ))}
+</ol>
+<script>
+  import "../app/stops";
+</script>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  #stops {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition:
+      opacity 0.2s,
+      visibility 0.2s;
+  }
+  #stops ol {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #stops li {
+    position: relative;
+    flex: 1;
+  }
+  /* A thin line, and all the room above and below it to press. */
+  #stops li a {
+    display: grid;
+    align-items: center;
+    height: 44px;
+    padding: 0 3px;
+    text-decoration: none;
+  }
+  #stops li a::before {
+    content: "";
+    height: 3px;
+    background: #ffffff66;
+    transition: background 0.3s;
+  }
+  #stops li .past::before {
+    background: var(--dim);
+  }
+  #stops li [aria-current]::before {
+    height: 5px;
+    background: var(--ink);
+  }
+  #stops svg {
+    width: 16px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+  }
+  #stops > a {
+    gap: 8px;
+  }
+  @media (hover: hover) {
+    #stops li a:hover::before {
+      background: var(--ink);
+    }
+    /* What the line stands for. */
+    #stops li a::after {
+      content: attr(aria-label);
+      position: absolute;
+      top: 40px;
+      left: 0;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      background: #07090b;
+      font-size: 15px;
+      line-height: 1.4;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #stops li a:is(:hover, :focus-visible)::after {
+      opacity: 1;
+    }
+  }
+  /* Beside the name there is room on wide screens, and the list is in the menu there. */
+  @media (min-width: 861px) and (min-height: 480px) {
+    .name:has(+ #stops) {
+      margin-right: 0;
+    }
+    #stops {
+      margin-right: auto;
+    }
+    #stops ol {
+      width: 150px;
+    }
+  }
+  @media (max-width: 1359px) {
+    #stops ol {
+      width: 110px;
+    }
+  }
+  @media (max-width: 1279px) {
+    .on .title {
+      display: none;
+    }
+  }
+  @media (min-width: 861px) and (max-width: 1000px) {
+    #stops ol {
+      display: none;
+    }
+  }
+</style>

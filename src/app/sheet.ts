@@ -1,5 +1,6 @@
 import { profile } from "../content/profile";
 import type { Hall } from "../hall/hall";
+import css from "./sheet.css?inline";
 import { BAR, LEGS, LIFT, MIDDLE, type Mark } from "./mark";
 
 /** One number of the title block, as the controls show it. */
@@ -299,6 +300,9 @@ export async function showSheet(
   save.href = url;
   save.download = `${name}.jpg`;
   await picture.decode().catch(() => undefined);
+  // The styles come with this file: most visitors never ask for a sheet.
+  if (!dialog.querySelector("style"))
+    dialog.append(Object.assign(document.createElement("style"), { textContent: css }));
   dialog.showModal();
   dialog.addEventListener(
     "close",
