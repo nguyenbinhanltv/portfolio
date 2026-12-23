@@ -23,7 +23,7 @@ export class Teller {
   constructor(
     private readonly bar: HTMLElement,
     private readonly touch: boolean,
-    onBreak: (next: Break) => void,
+    private readonly onBreak: (next: Break) => void,
     onMend: (ids: string[]) => void,
   ) {
     this.button = bar.querySelector("button")!;
@@ -31,14 +31,19 @@ export class Teller {
     if (touch) bar.querySelector("span")!.textContent = "or tap any shape";
     this.button.addEventListener("click", () => {
       if (!this.world) return;
-      this.prepare();
-      const { def } = this.world;
+      const { breaks } = this.world.def;
       const down = this.down;
       if (down.length > 0) return onMend(down);
-      this.broken = def.breaks[this.turn++ % def.breaks.length]!;
-      this.story?.stage(this.broken);
-      onBreak(this.broken);
+      this.hit(breaks[this.turn++ % breaks.length]!);
     });
+  }
+
+  /** Breaks this, and tells what comes of it. */
+  hit(broken: Break): void {
+    this.prepare();
+    this.broken = broken;
+    this.story?.stage(broken);
+    this.onBreak(broken);
   }
 
   /** What is down, and could be brought back. */

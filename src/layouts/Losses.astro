@@ -1,0 +1,253 @@
+---
+import { several } from "../app/story";
+import { HARDLY, HURTS, LOAD, lossesOf } from "../content/losses";
+import { LOSSES } from "../content/places";
+import type { SystemPage } from "../content/types";
+import PlayIcon from "./PlayIcon.astro";
+
+interface Props {
+  system: SystemPage;
+  place: string;
+}
+const { system, place } = Astro.props;
+const rows = lossesOf(system);
+const share = (lost: number) => (lost === 0 ? "None" : lost < HARDLY ? "< 1%" : `${lost}%`);
+---
+
+<!-- Every part of the system that can fail, what catches it, and what it costs. A press shows it in the hall. -->
+<section
+  class="live step losses"
+  id={LOSSES}
+  data-system={system.slug}
+  data-view={`${system.slug}+table`}
+  data-place={place}
+  data-focus=""
+>
+  <div>
+    <h2>What if it fails?</h2>
+    <p>Press a row to see it happen. Simulated at {LOAD}× load.</p>
+    <div class="head" aria-hidden="true">
+      <span class="wide">Part</span>
+      <span class="slim">At {LOAD}× load</span>
+      <span>Caught by</span>
+      <span>
+        Lost<span class="wide">{` ${system.work}`}</span>
+      </span>
+    </div>
+    <ul>
+      {rows.map(({ breaks: [way, id], part, caught, lost }) => (
+        <li>
+          <button type="button" data-break={`${way} ${id}`} data-load={LOAD} data-id={id}>
+            <span>
+              <PlayIcon />
+              {part.replace("one of ", "one\u00a0of\u00a0")}
+            </span>
+            <span>
+              <i>{several(part) ? "are" : "is"} caught by </i>
+              {caught}
+            </span>
+            <span class:list={{ hurts: lost >= HURTS }}>
+              <i>. Lost {system.work}: </i>
+              {share(lost)}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+<script>
+  import "../app/parts";
+</script>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  /* Each step breaks what it speaks of, so the button over the controls would be one too many. */
+  body.stepping:has(.losses) #tell :is(button, button + span) {
+    display: none;
+  }
+  .step > div > button.cta {
+    min-width: 212px;
+    min-height: 44px;
+    margin-top: 20px;
+  }
+  /* The hall is bright behind the last column. */
+  .losses > div {
+    position: relative;
+    isolation: isolate;
+  }
+  .losses > div::before {
+    content: "";
+    position: absolute;
+    inset: -40px -90px -40px calc(-1 * var(--edge));
+    z-index: -2;
+    background: linear-gradient(90deg, #06080ae0 calc(100% - 86px), #06080a00);
+    mask-image: linear-gradient(#0000, #000 50px calc(100% - 50px), #0000);
+    pointer-events: none;
+  }
+  .losses .head,
+  .losses button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px 96px;
+    gap: 12px;
+    align-items: center;
+  }
+  .losses .head {
+    margin-top: 22px;
+    padding-bottom: 6px;
+    font-size: 14px;
+    color: var(--dim);
+  }
+  .losses .slim {
+    display: none;
+  }
+  .losses ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .losses li {
+    border-top: 1px solid var(--line);
+  }
+  .losses button {
+    position: relative;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    line-height: 1.25;
+    text-align: left;
+  }
+  .losses :is(.head, button) > span:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .losses button > span:nth-child(2) {
+    color: var(--soft);
+  }
+  .losses button > .hurts {
+    color: var(--down);
+  }
+  /* It hangs in front of the name, also of one with two lines. */
+  .losses button > span:first-child {
+    position: relative;
+    padding-left: 18px;
+  }
+  .losses .play-icon {
+    position: absolute;
+    top: 0.3em;
+    left: 0;
+    width: 10px;
+    height: 10px;
+    fill: var(--dim);
+  }
+  .losses button:is(:hover, :focus-visible, .on) .play-icon {
+    fill: currentColor;
+  }
+  /* Only for whoever hears the row instead of seeing it. */
+  .losses i {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The row in hand, and the one that was pressed last. */
+  .losses button::before {
+    content: "";
+    position: absolute;
+    inset: 0 -14px;
+    z-index: -1;
+    border-left: 2px solid #0000;
+  }
+  .losses button.on::before {
+    border-color: var(--hot);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  @media (hover: hover) {
+    .losses button:hover::before {
+      background: color-mix(in srgb, var(--ink) 11%, transparent);
+    }
+  }
+  .losses button:active::before {
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  /* Beside the system there is less room on small laptops, and on phones held sideways. */
+  @media (max-width: 1240px) {
+    .losses .head,
+    .losses button {
+      grid-template-columns: minmax(0, 1fr) 114px 42px;
+      gap: 8px;
+      font-size: 15px;
+    }
+    .losses .head {
+      font-size: 14px;
+    }
+    .losses .wide {
+      display: none;
+    }
+    .losses .slim {
+      display: inline;
+    }
+  }
+  @media (min-width: 861px) and (max-width: 1240px) {
+    .live.losses > div {
+      max-width: 35vw;
+    }
+  }
+  /* Without the line above it, which says the same, there is more room for the picture. */
+  @media (max-aspect-ratio: 17/20), (max-height: 479px) {
+    .losses > div > p {
+      display: none;
+    }
+    .losses .head {
+      margin-top: 12px;
+    }
+  }
+  @media (max-aspect-ratio: 17/20) {
+    /* The shade goes from edge to edge, and the table stays as wide as other words. */
+    .live.losses > div {
+      max-width: none;
+    }
+    .losses :is(.head, ul) {
+      max-width: 460px;
+    }
+    .losses > div::before {
+      inset: -50px calc(-1 * var(--edge)) -80px;
+      background: linear-gradient(#06080a00, #06080af2 70px);
+      mask-image: none;
+    }
+  }
+  /* The headings grow on large screens, so their lines do too. */
+  @media (min-width: 1500px) {
+    .live.step > div:has(> .cta) {
+      max-width: 580px;
+    }
+    .live.losses > div {
+      max-width: 520px;
+    }
+  }
+  @media (max-width: 600px) {
+    body:has(#stops) .step.losses {
+      padding-bottom: 58px;
+    }
+  }
+  @media (max-width: 600px) and (max-height: 700px) {
+    body:has(#stops) .step:has(> div > .cta) {
+      padding-bottom: 58px;
+    }
+    .step > div > button.cta {
+      margin-top: 12px;
+    }
+  }
+  /* On short phones the last row waits below the bar, or the table would stand in the system. */
+  @media (max-width: 600px) and (max-height: 760px) {
+    body:has(#stops) .step.losses {
+      min-height: calc(50svh + 398px);
+      justify-content: flex-start;
+      padding-top: calc(50svh + 14px);
+    }
+  }
+</style>

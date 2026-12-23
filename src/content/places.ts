@@ -17,8 +17,8 @@ export interface Place {
   /** What the page says, each line with the words above it there, and the name of that part of the page. */
   says: [where: string, text: string, at?: string][];
 }
-/** The parts of a page that have the same name on all of them, see Facts.astro and Scenario.astro. */
-export const [FACTS, DRILL] = ["facts", "drill"];
+/** The parts of a page that have the same name on all of them, see Facts.astro, Scenario.astro and Losses.astro. */
+export const [FACTS, DRILL, LOSSES] = ["facts", "drill", "what-if"];
 const inFacts = ([term, detail]: [string, string]): Place["says"][number] => [term, detail, FACTS];
 const inStep = ({ name, text }: { name: string; text: string }): Place["says"][number] => [
   name,

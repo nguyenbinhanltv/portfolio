@@ -50,7 +50,7 @@ import { markOf } from "./mark";
 import { Pour } from "./pour";
 import { type Box, findRoom } from "./room";
 import { isNewer } from "./release";
-import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
+import { nameOf, readScene, SEEN_FALLING, STANDARD, writeScene, type Scene } from "./scene";
 import { Sounding } from "./sounding";
 import { Teller } from "./teller";
 import { turning } from "./turning";
@@ -117,8 +117,6 @@ let grabbed = false;
 let due: { slug: string; ids: string[]; saved: string[]; seconds: number } | undefined;
 /** Seconds after a fall in which its replay says what a hand can do. */
 const HINT_SECONDS = 1.8;
-/** Seconds in which a visitor sees a store fall, before the standby of an address takes over. */
-const SEEN_FALLING = 2.4;
 
 function setLoad(load: number): void {
   controls.load = load;
@@ -458,11 +456,11 @@ const knotOf = (e: MouseEvent) =>
     ? hall?.knotAt(e.clientX, e.clientY)
     : undefined;
 
-/** The node a pointer event means: a name, the shape itself, or the calls that wait in place of it. */
+/** The node a pointer event means: a name, a row about it, the shape itself, or the calls that wait in place of it. */
 function nodeOf(e: MouseEvent): string | undefined {
   if (document.body.classList.contains("reading")) return undefined;
   if (e.target === canvas) return knotOf(e) ?? hall?.nodeAt(e.clientX, e.clientY);
-  return (e.target as Element).closest?.<HTMLElement>("#labels button")?.dataset.id;
+  return (e.target as Element).closest?.<HTMLElement>("[data-id]")?.dataset.id;
 }
 
 /** What stands on the plinths of the workshop: the project, its form, its name, and whether it has a page. */
@@ -1410,14 +1408,14 @@ labels.addEventListener("focusin", (e) => {
     trace((e.target as HTMLElement).closest("button")?.dataset.id);
 });
 labels.addEventListener("focusout", () => trace(undefined));
-document.addEventListener("click", (e) => {
-  const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-scenario]")?.dataset.scenario;
-  if (!slug || slug !== world?.def.slug) return;
-  const { load, drop: id } = world.def.scenario;
-  // The drill is about the system as it was built.
-  const target = world.def.nodes.find((n) => n.id === id);
-  play({ ...STANDARD, load, down: target ? [nameOf(target.label)] : [] });
-  record();
+// The buttons of a project page, see parts.ts. With a load of their own they speak of the system as it was built.
+document.addEventListener("break", ({ detail: { slug, load, broken } }: CustomEventInit) => {
+  if (slug !== world?.def.slug) return;
+  if (load) {
+    play({ ...STANDARD, load });
+    record();
+  }
+  if (broken && (broken[0] !== "one" || canLose(world!, broken[1]))) teller.hit(broken);
 });
 /** Where the hall stands beside a note. Elsewhere the text covers it. */
 const beside = matchMedia("(min-width: 861px) and (min-height: 480px)");

@@ -43,6 +43,9 @@ export const STANDARD: Scene = {
   standby: [],
 };
 
+/** Seconds for which a store lies there before its standby is called. A visitor sees it fall. */
+export const SEEN_FALLING = 2.4;
+
 /** The same range and steps as the slider. */
 const loadOf = (text: string | null) => {
   const load = Math.round(Number.parseFloat(text ?? "") * 2) / 2;

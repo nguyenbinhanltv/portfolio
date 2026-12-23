@@ -47,7 +47,7 @@ export class Challenge {
       </dl>
       <button type="button" class="cta" data-does="again">Try again</button>
       <button type="button" data-does="send">Send it</button>
-      <a href="${import.meta.env.BASE_URL}work/${world.def.slug}/">How it works</a>
+      <a href="${import.meta.env.BASE_URL}work/${world.def.slug}/#what-if">What caught it</a>
       <button type="button" data-does="end" aria-label="End the challenge">${CROSS}</button>`;
     // Its button goes. Whoever pressed it with a key goes on from here.
     const held = document.activeElement?.matches("#dare");

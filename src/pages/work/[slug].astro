@@ -6,11 +6,13 @@ import { systems } from "../../content/systems";
 import type { SystemPage } from "../../content/types";
 import Facts from "../../layouts/Facts.astro";
 import Intro from "../../layouts/Intro.astro";
+import Losses from "../../layouts/Losses.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
 import Stops from "../../layouts/Stops.astro";
 import { nameOf } from "../../app/scene";
 import { placeOf } from "../../hall/buildings";
+import { LOSSES } from "../../content/places";
 
 export function getStaticPaths() {
   return systems.map((system, i) => ({
@@ -41,6 +43,7 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
     stops={[
       ["top", "Overview"],
       ...system.steps.map(({ name }): [string, string] => [nameOf(name), name]),
+      [LOSSES, "What if it fails?"],
       ...(notes.length > 0 ? [["try", "Try it, then read why"] as [string, string]] : []),
     ]}
     next={{ title: next.title, href: `${base}work/${next.slug}/` }}
@@ -65,9 +68,14 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
+        <button type="button" class="cta" data-break={step.breaks.join(" ")}>
+          {step.action}
+        </button>
       </div>
     </section>
   ))}
+
+  <Losses system={system} place={place} />
 
   {system.decisions.length > 0 && (
     <section class="solid" id="decisions">

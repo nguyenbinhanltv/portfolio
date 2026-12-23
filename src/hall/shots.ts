@@ -149,6 +149,10 @@ const SIDE_LABELS = 100;
 /** Upright phones, in pixels: the menu on top, and the words with their margin below. */
 const MENU = 88;
 const WORDS: Record<string, number> = { [OPENING]: 276, contact: 280, work: 270, project: 242 };
+/** The least that five lines and a button need. */
+const STEP = 274;
+/** A table under the system needs more of them, but never more than half of the screen. */
+const TABLE = 398;
 /** Size of an upright system with its labels, in metres. */
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;
@@ -176,7 +180,9 @@ export function gathered(view: View, section: "lab" | "about"): number {
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   if (name === "contact" && frame.roof) return { ...ON_ROOF[frame.layout] };
-  const pose = { ...(POSES[name] ?? POSES[OPENING]!), pan: 0 };
+  // A system over its table is called "warranty+table".
+  const [system, table] = name.split("+") as [string, string?];
+  const pose = { ...(POSES[system] ?? POSES[OPENING]!), pan: 0 };
   if (frame.layout === "tall") {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
     if (!isDeep(name)) pose.turn *= 0.6;
@@ -205,7 +211,9 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
       return pose;
     }
     // Step back until the system fits between the menu and the words.
-    const words = WORDS[name] ?? (textBeside ? frame.height * 0.4 : WORDS.project!);
+    const words = table
+      ? Math.min(TABLE, frame.height * 0.5)
+      : (WORDS[name] ?? (textBeside ? Math.max(STEP, frame.height * 0.4) : WORDS.project!));
     const room = frame.height - (frame.hidden ?? 0) - words - MENU;
     const scale = Math.min(room / SYSTEM_TALL, (frame.width - 24) / SYSTEM_WIDE);
     pose.fov = 44;
