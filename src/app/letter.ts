@@ -139,14 +139,14 @@ export class Letter {
     const { value } = this.field;
     for (const [button, { text }] of this.choices)
       button.setAttribute("aria-pressed", String(value === text));
-    this.say(value.trim() ? "Change what you like. Continuing copies it." : "");
+    this.say(value.trim() ? "Change what you like. The button copies it." : "");
     // Whoever hires for a role can see first how well it fits.
     const role = this.choices.find(([, { name }]) => name === ROLE)![1];
     const link = document.createElement("a");
     link.href = `${import.meta.env.BASE_URL}work/match/`;
     link.textContent = "match the role first";
     if (value === role.text && link.pathname !== location.pathname)
-      this.note.replaceChildren("Continuing copies it. Or ", link, ".");
+      this.note.replaceChildren("The button copies it. Or ", link, ".");
   }
   private say(text: string, done = false): void {
     this.note.textContent = text;

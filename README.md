@@ -135,6 +135,9 @@ Every project page has a table of its parts: what catches the loss of each, and 
 - `src/content/proofs.ts` searches the site for each of them while it is built. What it finds becomes a row, with the sentence that shows the skill. So a new project brings its skills along, and nothing is claimed that no page says. A skill that the search would find by accident has `look: false`.
 - `src/app/match.ts` finds the skills in a text, and `src/app/matching.ts` picks the rows.
 
+"Print or PDF" keeps the result as one page. It is the same page in print styles (`@media print` in
+`match.astro`), with who it is about on top and the four projects below. The file is named after the result.
+
 ## Search, and the first message
 
 A result of the search leads to the part of the page that says it, and the words that were typed are lit there. `says` in `src/content/places.ts` holds each line with the name of its part. A sentence about what a tool was used for goes before the list that only names it (`src/app/find.ts`).

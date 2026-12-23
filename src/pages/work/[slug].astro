@@ -126,3 +126,18 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
     <Intro system={next} go="Next project" />
   </section>
 </Page>
+<style is:global>
+  /* Decisions come with the stories of the person who made them. */
+  #decisions .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    gap: 36px 48px;
+    margin-top: 40px;
+  }
+  #decisions p {
+    color: var(--soft);
+  }
+  #decisions .cost {
+    margin-top: 10px;
+  }
+</style>
