@@ -43,6 +43,8 @@ export interface Frame {
   hidden?: number;
   /** Size of the form that stands in the Lab, in metres. */
   statue?: { tall: number; wide: number } | undefined;
+  /** Pixels that the words below it take on upright phones, where a section says so. */
+  words?: number | undefined;
   /** Whether the last section is seen from the roof. Without that place it is seen from the hall. */
   roof?: boolean;
 }
@@ -200,7 +202,8 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     pose.shift = 0;
     const usual = STATUES[name];
     if (usual) {
-      const statue = name === "lab" ? { ...usual, ...frame.statue } : usual;
+      const own = { ...usual, ...frame.statue, words: frame.words || usual.words };
+      const statue = name === "lab" ? own : usual;
       // Step back until it fits between the menu and the words, like a system.
       const room = frame.height - (frame.hidden ?? 0) - statue.words - MENU;
       const scale = Math.min(room / statue.tall, (frame.width - 24) / statue.wide);

@@ -1,5 +1,7 @@
 ---
 import type { Entry } from "../content/project";
+import { FORMS } from "../hall/forms/registry";
+import type { FormInfo } from "../hall/forms/types";
 import PlayIcon from "./PlayIcon.astro";
 import { formOf, gist, playOf, STATUS } from "../content/project";
 
@@ -14,12 +16,14 @@ const { projects, full } = Astro.props;
 <ul class="rows">
   {projects.map(({ id, data }) => {
     const play = playOf(data);
+    const { draws }: FormInfo = FORMS[formOf(data)];
+    const page = `${import.meta.env.BASE_URL}lab/${id}/`;
     return (
       <li data-form={formOf(data)} data-project={id}>
         {data.steps.length > 0 ? (
-          <a href={`${import.meta.env.BASE_URL}lab/${id}/`} data-astro-prefetch="viewport">
+          <a href={page} data-astro-prefetch="viewport">
             <span>{data.title}</span>
-            {(!full || !play) && <small>{full ? STATUS[data.status] : data.tag}</small>}
+            {(!full || !(play || draws)) && <small>{full ? STATUS[data.status] : data.tag}</small>}
             {full && <p>{gist(data)}</p>}
           </a>
         ) : (
@@ -42,6 +46,14 @@ const { projects, full } = Astro.props;
           <a class="play" href={play} aria-label={`Play ${data.title}`}>
             <PlayIcon />
             Play
+          </a>
+        )}
+        {full && draws && (
+          <a class="play" href={`${page}#draw`} aria-label={`Draw with ${data.title}`}>
+            <svg class="play-icon" aria-hidden="true" viewBox="0 0 14 14">
+              <path d="m1.5 12.5.7-3.2 7-7 2.5 2.5-7 7z" />
+            </svg>
+            Draw
           </a>
         )}
       </li>

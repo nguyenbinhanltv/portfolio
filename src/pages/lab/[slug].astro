@@ -5,6 +5,7 @@ import { formOf, grouped, STATUS, years } from "../../content/project";
 import { projectPage } from "../../content/schema";
 import { FORMS } from "../../hall/forms/registry";
 import type { FormInfo } from "../../hall/forms/types";
+import Board from "../../layouts/Board.astro";
 import Go from "../../layouts/Go.astro";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
@@ -36,9 +37,11 @@ const facts: [string, string][] = [
   ["Built with", built.join(", ")],
 ];
 const form = formOf(project.data);
-const { knob }: FormInfo = FORMS[form];
+const { knob, draws }: FormInfo = FORMS[form];
 if (credit) facts.push(["Credit", credit]);
 const base = import.meta.env.BASE_URL;
+/** Pixels under the picture on phones: the title, three lines, the buttons and the row of pictures. */
+const WORDS_WITH_PICTURES = 372;
 const shown = !!clip || pictures.length > 0;
 const stops: [id: string, name: string][] = [
   ["top", "Overview"],
@@ -72,20 +75,38 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
+    data-words={pictures.length > 0 ? WORDS_WITH_PICTURES : undefined}
   >
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
-      {links.length > 0 && (
+      {(links.length > 0 || draws) && (
         <p class="actions">
+          {draws && (
+            <button class="cta" id="pen" type="button">
+              Draw your own
+            </button>
+          )}
           {links.map(({ label, href }, i) => (
-            <a class:list={{ cta: i === 0 }} href={href}>
+            <a class:list={{ cta: i === 0 && !draws }} href={href}>
               {label === "Play" && <PlayIcon />}
               {label}
             </a>
           ))}
         </p>
       )}
+      {pictures.length > 0 && (
+        <ul class="shots" aria-label="Pictures">
+          {pictures.map(({ file, alt }, i) => (
+            <li>
+              <a href={`#picture-${i + 1}`}>
+                <Image src={file} {alt} width={320} loading="eager" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {draws && <Board />}
       <Facts facts={facts} />
     </div>
   </section>
@@ -141,13 +162,16 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
             preload="none"
           />
         )}
-        {pictures.map(({ file, alt }) => (
-          <Image
-            src={file}
-            alt={alt}
-            widths={[640, 1100, 1600]}
-            sizes="(max-width: 860px) 94vw, 62vw"
-          />
+        {pictures.map(({ file, alt }, i) => (
+          <figure id={`picture-${i + 1}`}>
+            <Image
+              src={file}
+              alt={alt}
+              widths={[640, 1100, 1600]}
+              sizes="(max-width: 860px) 94vw, 62vw"
+            />
+            <figcaption aria-hidden="true">{alt}</figcaption>
+          </figure>
         ))}
       </div>
     </section>
@@ -201,5 +225,72 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
   .actions .cta {
     gap: 8px;
     text-decoration: none;
+  }
+  .shots {
+    display: flex;
+    gap: 8px;
+    max-width: 440px;
+    margin-top: 16px;
+  }
+  .shots li {
+    flex: 1;
+  }
+  .shots a {
+    display: block;
+    outline: 1px solid #ffffff52;
+    overflow: clip;
+  }
+  .shots a:is(:hover, :focus-visible) {
+    outline: 2px solid var(--ink);
+  }
+  .shots img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  /* On phones the words start higher, so the pictures end above the bar at the bottom. */
+  @media (max-aspect-ratio: 17/20) {
+    .work[data-view][data-words]:not([data-drawing]) {
+      padding-top: calc(100svh - 360px);
+    }
+  }
+  figure {
+    margin: 0;
+    scroll-margin-top: 84px;
+  }
+  figcaption {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--soft);
+    text-wrap: pretty;
+  }
+</style>
+<style is:global>
+  /* What a project looks like when it runs. The hall steps back behind it. */
+  .live.inside > div {
+    display: grid;
+    gap: 16px;
+    max-width: min(1080px, 62vw);
+  }
+  .inside :is(img, video) {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 72svh;
+    object-fit: contain;
+    object-position: left;
+    pointer-events: auto;
+  }
+  .inside #hall {
+    filter: brightness(0.35);
+  }
+  @media (max-width: 860px), (max-height: 479px) {
+    .live.inside > div {
+      width: 100%;
+      max-width: none;
+    }
   }
 </style>

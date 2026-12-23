@@ -214,7 +214,7 @@ How much it shows depends on how much you write:
 | and `pictures`, `clip`, `proof`        | What it looks like when it runs, and results they can check |
 | and `featured: 1` to `3` (needs steps) | A place on the home page                                    |
 
-The list shows the first sentence of the summary, so let that one say what the project is. A link with the label `Play` becomes a button in the list and on the page.
+The list shows the first sentence of the summary, so let that one say what the project is. A link with the label `Play` becomes a button in the list and on the page. Pictures from the project stand small on its first screen, and large with their alt text as a caption under "Inside".
 
 The dust gathers into the default shape of its `kind`. Name another one with `form`, and light its `parts` in a step. The names are in `src/hall/forms`. Pictures live beside `index.md`. Clips are 6 to 12 seconds, silent, under 2 MB, and live outside this repository.
 
@@ -227,6 +227,8 @@ pnpm build && pnpm lab:check
 ### Give it a shape of its own
 
 Add a file to `src/hall/forms` that fills two arrays with places and directions, using the solids and wires in `pieces.ts`, and list it in `registry.ts` and `worker.ts`. Visitors only load the shapes a page shows. The tests check its size, its parts, and that it fits every phone. A form may bring one `knob`, which then stands on the project page. Take its picture with `pnpm pictures <form>`; the tests ask for it.
+
+A form with `draws: true` can stand as a picture that a visitor draws. `src/layouts/Board.astro` and `src/app/board.ts` are the board, and `src/hall/forms/art.ts` writes the picture into the address: `/lab/pixel-kiln/#art=...` shows one, and `#draw` opens the board.
 
 ## Write a note
 

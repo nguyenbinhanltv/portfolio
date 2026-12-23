@@ -2,6 +2,11 @@ import type { FormName } from "./registry";
 import type { Cut } from "./worker";
 
 const FLIGHT_SECONDS = 1.5;
+/** For what a visitor draws. The hand should see what it did. */
+const DRAWN_SECONDS = 0.6;
+
+type Wish = Pick<Cut, "name" | "art">;
+const same = (a: Wish | undefined, b: Wish | undefined) => a?.name === b?.name && a?.art === b?.art;
 
 /**
  * Two places on the GPU hold a form each, and the dots fly from one to the other. This decides which
@@ -13,32 +18,34 @@ export class Relay {
   /** The form that stands, or that the dots are flying to. */
   shown: Cut | undefined;
   private front: 0 | 1 = 0;
-  private wanted: FormName | undefined;
+  private wanted: Wish | undefined;
   private next: Cut | undefined;
 
   constructor(
-    private readonly order: (name: FormName) => void,
+    private readonly order: (name: FormName, art?: string) => void,
     private readonly place: (slot: 0 | 1, cut: Cut) => void,
   ) {}
 
-  want(name: FormName): void {
-    if (name === this.wanted) return;
-    this.wanted = name;
+  want(name: FormName, art?: string): void {
+    const wish = { name, art };
+    if (same(wish, this.wanted)) return;
+    this.wanted = wish;
     this.next = undefined;
-    if (name !== this.shown?.name) this.order(name);
+    if (!same(wish, this.shown)) this.order(name, art);
   }
 
   deliver(cut: Cut): void {
     // Something else may have been asked for since.
-    if (cut.name === this.wanted && cut.name !== this.shown?.name) this.next = cut;
+    if (same(cut, this.wanted) && !same(cut, this.shown)) this.next = cut;
   }
 
   /** `cutTo` skips the flight, for dots nobody sees and for visitors who asked for less motion. */
   step(seconds: number, cutTo: boolean): void {
     const goal = this.front;
     if (this.swap !== goal) {
-      const hurry = this.wanted === this.shown?.name ? 1 : 2;
-      const way = cutTo ? 1 : (seconds / FLIGHT_SECONDS) * hurry;
+      const hurry = same(this.wanted, this.shown) ? 1 : 2;
+      const flight = this.shown?.art ? DRAWN_SECONDS : FLIGHT_SECONDS;
+      const way = cutTo ? 1 : (seconds / flight) * hurry;
       this.swap = goal ? Math.min(1, this.swap + way) : Math.max(0, this.swap - way);
       return;
     }

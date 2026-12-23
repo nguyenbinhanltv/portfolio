@@ -130,6 +130,29 @@ describe("the hand-over between two forms", () => {
     expect(relay.shown?.name).toBe("gauge");
   });
 
+  it("flies from one drawing to the next, and takes only the last one", () => {
+    const { relay, deliver, run, places } = make();
+    const draw = (art: string) => relay.deliver({ name: "pixels", art } as Cut);
+    relay.want("pixels");
+    deliver("pixels");
+    run(1);
+    relay.want("pixels", "a");
+    relay.want("pixels", "b");
+    draw("a");
+    run(1);
+    expect(relay.shown?.art).toBeUndefined();
+    draw("b");
+    // A drawing arrives sooner than another form does.
+    run(0.8);
+    expect(relay.shown?.art).toBe("b");
+    expect(relay.swap).toBe(1);
+    relay.want("pixels");
+    deliver("pixels");
+    run(3);
+    expect(relay.shown?.art).toBeUndefined();
+    expect(places).toHaveLength(3);
+  });
+
   it("goes back without asking again when a wish is taken back before the flight", () => {
     const { relay, orders, deliver, run } = make();
     relay.want("walker");

@@ -18,6 +18,8 @@ export interface FormInfo {
   /** The part that glows like the lamps. */
   warm?: string;
   knob?: Knob;
+  /** Whether visitors can draw a picture for it to stand as, see art.ts. */
+  draws?: true;
 }
 
 /** One way to arrange the dust. Every project in the Lab stands as one of these. */
@@ -26,5 +28,5 @@ export interface Form extends FormInfo {
    * Fills `rest` with places in metres and `facing` with directions in 127ths. A dot without a
    * direction shines by itself. The last byte of `facing` is the bone plus 16 times the part.
    */
-  sample(random: Random, rest: Float32Array, facing: Int8Array): void;
+  sample(random: Random, rest: Float32Array, facing: Int8Array, art?: string): void;
 }
