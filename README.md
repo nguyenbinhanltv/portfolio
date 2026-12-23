@@ -47,6 +47,7 @@ Then it tells Bing and other search engines, through [IndexNow](https://www.inde
 | `src/content/lab`          | One folder per Lab project. `project.ts` holds the rules each one must meet.      |
 | `src/sim`                  | The queueing model. Pure TypeScript, no DOM, no randomness.                       |
 | `src/hall`                 | The 3D hall: room, wet floor, particles, air, post effects, quality tiers.        |
+| `src/sound`                | What the hall sounds like, made in the browser. No file is loaded.                |
 | `src/hall/forms`           | The shapes the particles take in the Lab, one file each, listed in `registry.ts`. |
 | `art`                      | Blender scripts that model the hall and bake its light into `public/hall`.        |
 | `k8s`                      | What runs on the cluster: nginx settings, two pods, a service and the ingress.    |
@@ -72,6 +73,10 @@ Name another place to rebuild that one: `sh art/make.sh archive`, `dispatch`, `s
 Moonlight, lamps and the glow of the system are baked into three separate grey images. The site colours and dims each one live, which is how the lamps come on at the start and how the whole room turns red in an outage.
 
 The walls can change while the system stays: basin, lamp ring and system stand still in the middle, and `src/hall/surroundings.ts` puts another building around them. The list in that file says what a building has to keep for that. `src/hall/buildings.ts` says which project has a room of its own and which door leads there, and each room has its files in a folder in `public/hall`. The page starts in the room of its first section and fetches the next one once it stands. `src/hall/trip.ts` is the way between two of them: the building changes at the dark end of a corridor, or under the water on the way into the shaft. No system stands in the shaft, so what belongs to one is on a layer that its camera does not see. The workshop has none either: every project of the Lab stands there as a small figure on a plinth of its own, and the dust of the one in view gathers in the middle. A new project gets the next free plinth by itself, see `src/hall/plinths.ts`. The roof is no building but lies on all of them, and shows while the camera is high enough to see it. `src/hall/outside.ts` draws it with the valley and the mountains, and `src/hall/fall.ts` is the way in from there. It plays on the front page, unless the address asks for something else first, or the visitor for less motion or less data. If the roof takes too long to load, the visit begins in the hall. Without motion, or when a room is not there yet, it changes in a short blink of darkness.
+
+## Change the sound
+
+The hall is silent until somebody presses the loudspeaker in the menu, and only then its code is loaded. `src/sound/rooms.ts` says how each place sounds: its echo, its lowest note, and how much water, wind, hum or fire there is. `src/sound/mix.ts` turns what happens in the hall into levels, and `src/sound/sound.ts` plays them. Every service holds one note of a chord, so an outage can be heard. The numbers in `LEVEL` were set by rendering each scene with an `OfflineAudioContext` and measuring it: about -31 dBFS for the calm hall, -23 for a downpour, and no peak over -4.
 
 ## Send someone a scene
 

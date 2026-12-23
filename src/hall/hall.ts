@@ -68,6 +68,7 @@ import { along, Ride, rideAlong } from "./ride";
 import { Passage } from "./passage";
 import { roomOf, type PlaceName } from "./buildings";
 import { busyShops } from "./city";
+import type { Heard } from "../sound/heard";
 import { type Exhibit, MINI, Plinths } from "./plinths";
 import { DOORS_PER_JOB } from "./station";
 import { Projectors } from "./projectors";
@@ -105,7 +106,7 @@ import { Scar } from "./scar";
 import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
-import { Climb, type Dive, mouthFor, setOut, Stand, Trip, wayFrom } from "./trip";
+import { Climb, Dive, mouthFor, setOut, Stand, Trip, wayFrom } from "./trip";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
 import { Surroundings } from "./surroundings";
@@ -1080,6 +1081,32 @@ export class Hall {
     const stands = this.relay.shown && uniforms.uShown.value > 0.4;
     plinths.step(dt, stands ? this.project : undefined, options.reducedMotion);
     this.workshop.step(dt);
+  }
+
+  /** What can be heard right now. Filled in place, because it is asked for in every picture. */
+  listen(out: Heard): Heard {
+    const { uniforms, world, trip } = this;
+    out.place = this.here;
+    // The lamps come on with the opening, and those of the shaft have a supply of their own.
+    const supply = this.below ? this.supply : this.lamps.powered / LAMPS;
+    out.power = supply * smooth(this.intro, 3, 4.6);
+    out.rain = uniforms.uRain.value;
+    out.under = trip instanceof Dive ? uniforms.uVeil.value : 0;
+    out.pace = Math.abs(this.tempo);
+    out.speed = this.travel;
+    out.above = Math.max(0, this.camera.position.y);
+    out.kiln = uniforms.uKiln.value;
+    out.since = this.storm.since;
+    const form = this.relay.shown && uniforms.uShown.value > 0.5;
+    out.system = form || this.below ? undefined : world.def.slug;
+    out.services = world.def.nodes.length;
+    world.def.nodes.forEach(({ id }, i) => {
+      const node = world.nodes[id]!;
+      out.up[i] = Number(node.down <= 0 && !this.heart.asleep(id));
+      out.strain[i] = 0.7 * busyOf(world.def.nodes[i]!, node) + 0.6 * overloadOf(world, id);
+      out.side[i] = THREE.MathUtils.clamp(uniforms.uC.value[i]!.x / 7, -0.8, 0.8);
+    });
+    return out;
   }
 
   /** The project whose plinth is at this place on screen. */

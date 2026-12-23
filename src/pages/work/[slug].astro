@@ -30,7 +30,6 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   description={system.summary}
   picture={system.slug}
   place={place}
-  shows={`the services of the ${system.title}`}
   about={(home) => systemPage(home, system)}
 >
   <section class="live work" id="top" data-system={system.slug} data-place={place}>

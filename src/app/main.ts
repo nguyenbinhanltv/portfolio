@@ -45,6 +45,7 @@ import { markOf } from "./mark";
 import { Pour } from "./pour";
 import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
+import { Sounding } from "./sounding";
 import { turning } from "./turning";
 
 const READOUT_SECONDS = 0.12;
@@ -54,6 +55,7 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const stage = byId("stage");
 const canvas = byId<HTMLCanvasElement>("hall");
 const labels = byId("labels");
+const sounding = new Sounding(byId<HTMLButtonElement>("sound"));
 const dock = byId("dock");
 const mark = byId("mark");
 const loadInput = byId<HTMLInputElement>("load");
@@ -697,6 +699,7 @@ function readout(onPaper = false): void {
 }
 
 function tick(seconds: number): void {
+  if (hall) sounding.step(seconds, (out) => hall!.listen(out));
   if (!world) return;
   // Scrolling, Escape and turning the hall make it let go.
   if (replay && !hall?.recalled) endReplay();
@@ -1078,6 +1081,7 @@ async function openHall(): Promise<void> {
         otherButton.style.visibility = behind ? "hidden" : "visible";
       },
     });
+    sounding.ready();
     hall.focusOn(focus);
     hall.light(partsOf(current));
     if (due?.ids[0]) hall.arrive(due.ids[0]);

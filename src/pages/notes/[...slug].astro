@@ -4,7 +4,7 @@ import { changedFiles } from "../../../scripts/changed.mjs";
 import { dated, published } from "../../content/note";
 import { profile } from "../../content/profile";
 import { listPage, notePage } from "../../content/schema";
-import { findSystem, systems } from "../../content/systems";
+import { findSystem } from "../../content/systems";
 import Page from "../../layouts/Page.astro";
 
 /** The list and its notes. Until the first one is published there is neither. */
@@ -31,7 +31,6 @@ const next = note && notes[(notes.indexOf(note) + 1) % notes.length]!;
     title={note.data.search}
     description={note.data.description}
     picture={note.data.system}
-    shows={`the services of the ${findSystem(note.data.system).title}`}
     about={(home) => notePage(home, note, changedFiles(`src/content/notes/${note.id}.md`))}
   >
     <section class="live note" id="top" data-system={note.data.system}>
@@ -68,7 +67,6 @@ const next = note && notes[(notes.indexOf(note) + 1) % notes.length]!;
     title="Notes: failures you can try yourself"
     description="Short notes by An Nguyen on queues, retries, failover and real-time 3D. Each comes with an experiment that runs in the page, and with its numbers."
     picture={notes[0]!.data.system}
-    shows={`the services of the ${systems[0]!.title}`}
     about={(home) =>
       listPage(
         home,
