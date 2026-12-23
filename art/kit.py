@@ -125,6 +125,19 @@ class Builder:
         return ob
 
 
+def face_in(ob, tops=()):
+    """Turns the wall toward the room. Blender takes an open shell for a solid, and has it face the rock, where
+    no lamp shines. `tops` are the heights of what is looked at from above."""
+    for p in ob.data.polygons:
+        c = p.center
+        if 14.75 < math.hypot(c.x, c.y) < 15.05 and p.normal.x * c.x + p.normal.y * c.y > 0:
+            p.flip()
+        if any(abs(c.z - z) < 1e-3 for z in tops) and p.normal.z < 0:
+            p.flip()
+    ob.data.update()
+    return ob
+
+
 # --- The parts that every place has -----------------------------------------------------------------
 
 
@@ -135,13 +148,14 @@ def beam_to_oculus(room, r, deg):
     room.box((mid.x, mid.y, 11.6), (0.5, along.length, 0.8), math.degrees(math.atan2(along.x, along.y)))
 
 
-def corridor(room, deg, lift=4.2):
-    """Behind a portal in the wall: 11 m long, and the wall above it."""
+def corridor(room, deg, lift=4.2, floor=0.0):
+    """Behind a portal in the wall: 11 m long, and the wall above it. Under one upstairs, the wall as well."""
     half = STEP / 2
     c = polar(1, deg)
     w = polar(1, deg + 90) * 1.75
-    p = [c * 14.6 - w, c * 14.6 + w, c * 26 + w, c * 26 - w]
-    top, up = lift, Vector((0, 0, lift))
+    base = Vector((0, 0, floor))
+    p = [q + base for q in (c * 14.6 - w, c * 14.6 + w, c * 26 + w, c * 26 - w)]
+    top, up = floor + lift, Vector((0, 0, lift))
     room.face([p[0], p[1], p[2], p[3]])
     room.face([q + up for q in p][::-1])
     room.face([p[0], p[3], p[3] + up, p[0] + up])
@@ -149,19 +163,21 @@ def corridor(room, deg, lift=4.2):
     room.face([p[3], p[2], p[2] + up, p[3] + up])
     for r in (16.5, 18.8, 21.1, 23.4):
         for s in (-1, 1):
-            room.box(polar(r, deg, top / 2) + polar(1, deg + 90) * 1.6 * s, (0.35, 0.5, top), deg)
+            room.box(polar(r, deg, floor + lift / 2) + polar(1, deg + 90) * 1.6 * s, (0.35, 0.5, lift), deg)
         room.box(polar(r, deg, top - 0.2), (3.5, 0.5, 0.4), deg)
     room.face([polar(R, deg - half, top), polar(R, deg + half, top), polar(R, deg + half, H), polar(R, deg - half, H)][::-1])
+    if floor:
+        room.face([polar(R, deg - half, 0), polar(R, deg + half, 0), polar(R, deg + half, floor), polar(R, deg - half, floor)][::-1])
 
 
-def portal_lights(props, deg, lamps, z=4.42):
+def portal_lights(props, deg, lamps, z=4.42, floor=0.0):
     """As many small lamps over a portal as its number, and a frame of light at the far end."""
     to = frame(polar(0, 0), deg)
     for i in range(lamps):
         put(props, (1, 1, 1, 0.9), to, (i - (lamps - 1) / 2) * 0.22, 13.47, z, (0.09, 0.03, 0.09), deg)
     for x in (-1.05, 1.05):
-        put(props, (1, 1, 1, 0.8), to, x, 25.96, 1.45, (0.05, 0.03, 2.9), deg)
-    put(props, (1, 1, 1, 0.8), to, 0, 25.96, 2.92, (2.15, 0.03, 0.05), deg)
+        put(props, (1, 1, 1, 0.8), to, x, 25.96, floor + 1.45, (0.05, 0.03, 2.9), deg)
+    put(props, (1, 1, 1, 0.8), to, 0, 25.96, floor + 2.92, (2.15, 0.03, 0.05), deg)
 
 
 def ceiling(room):
@@ -251,12 +267,14 @@ def sheet(part, uv, *corners):
     part.face(list(corners), uv)
 
 
-def write_boxes(boxes, colour=(0.30, 0.30, 0.30)):
+def write_boxes(boxes, colour=(0.30, 0.30, 0.30), ghosts=()):
     """Things that the site draws as copies of one box: the middle of the lower edge of the front (x, y, z),
-    width, height, depth, direction of the back, kind. They stand in each other's light while that is baked."""
+    width, height, depth, direction of the back, kind. They stand in each other's light while that is baked,
+    apart from kinds that are not always there."""
     solid = Builder()
-    for x, y, z, w, h, d, deg, _ in boxes:
-        solid.box(Vector((x, y, z + h / 2)) + polar(1, deg) * d / 2, (w, d, h), deg)
+    for x, y, z, w, h, d, deg, kind in boxes:
+        if kind not in ghosts:
+            solid.box(Vector((x, y, z + h / 2)) + polar(1, deg) * d / 2, (w, d, h), deg)
     solid.make("boxes", material("boxes", colour), weld=False, recalc=False)
     with open(os.path.join(OUT, "files.json"), "w") as f:
         json.dump(boxes, f)

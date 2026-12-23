@@ -9,6 +9,7 @@ import { profile } from "../content/profile";
 import { published } from "../content/note";
 import { written, type Home } from "../content/schema";
 import { LIFT } from "../app/mark";
+import { formOf, grouped } from "../content/project";
 import { FIRST_FILES, placeUrl } from "../hall/files";
 import type { PlaceName } from "../hall/buildings";
 
@@ -43,6 +44,10 @@ const ICONS = "v=2";
 const mark = drawing.replace("<svg", '<svg aria-hidden="true"');
 const lift = `--lift: ${LIFT.x}px ${LIFT.y}px; --turn: ${LIFT.turn}deg`;
 const notes = published(await getCollection("notes"));
+// What stands in the workshop, see src/hall/plinths.ts.
+const exhibits = grouped(await getCollection("lab"))
+  .flatMap(([, projects]) => projects)
+  .map(({ id, data }) => [id, formOf(data), data.title, data.steps.length > 0]);
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
 const files = FIRST_FILES.map((file) => placeUrl(base, place, file)!);
 const roof = falls
@@ -143,7 +148,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
       </a>
     </nav>
 
-    <div id="stage" transition:persist>
+    <div id="stage" data-exhibits={JSON.stringify(exhibits)} transition:persist>
       <canvas id="hall" aria-hidden="true"></canvas>
       <div id="labels" role="group" aria-label="Services you can take down"></div>
       <button id="other" type="button" hidden aria-description="Compares both systems at the water">

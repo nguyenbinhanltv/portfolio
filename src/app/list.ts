@@ -75,12 +75,20 @@ export class ProjectList {
     }
   }
 
+  /** Somebody points at this project in the hall, or no longer at any. */
+  reach(project: string | undefined): void {
+    const row = this.rows.find((r) => project && r.dataset.project === project);
+    this.held = !!row;
+    if (row) this.choose(row);
+  }
+
   private choose(row: HTMLElement): void {
     if (row.classList.contains("on")) return;
     for (const r of this.rows) r.classList.toggle("on", r === row);
-    const { form, system } = row.dataset;
+    const { form, system, project } = row.dataset;
     const { dataset } = this.section;
-    if (form === dataset.form && system === dataset.system) return;
+    const same = form === dataset.form && system === dataset.system;
+    if (same && project === dataset.project) return;
     Object.assign(dataset, row.dataset);
     clearTimeout(this.timer);
     if (this.reducedMotion)

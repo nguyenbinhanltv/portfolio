@@ -6,6 +6,7 @@ import { SHAFT_GLSL } from "./shaft";
 import type { Uniforms } from "./uniforms";
 import { BASIN, Water, WATER_GLSL } from "./water";
 import { WHIRL_GLSL } from "./whirl";
+import { TIMBER } from "./wood";
 
 const fragment = /* glsl */ `
 ${HALL_FRAGMENT}
@@ -13,6 +14,8 @@ ${SURFACE}
 ${WATER_GLSL}
 ${WHIRL_GLSL}
 ${SHAFT_GLSL}
+${TIMBER}
+uniform float uBoards;
 uniform sampler2D tReflection;
 uniform vec2 uRes;
 uniform vec3 uOther;
@@ -31,6 +34,16 @@ void main() {
   // Puddles lie in the wide, low parts and leave the worn parts dry. The basin needs none of this.
   float wet = 1.;
   if (water < .5) wet = smoothstep(.40, .56, fbm(p * .38 + 3.) + .16 * fbm(p * 2.6) + tone * .25);
+  // Boards that run toward the back, sealed with oil. They shine a little, and there is no puddle on them.
+  vec3 boards = vec3(0.);
+  if (uBoards > .5 && r > 5.7) {
+    float seam, plank = floor(p.x / .26), joint = p.y / 3.1 + h1(vec2(plank, 6.)) * 5.;
+    boards = timber(p, .26, floor(joint), seam);
+    float end = min(fract(joint), 1. - fract(joint)) * 3.1, w = fwidth(p.y);
+    boards *= (1. - .75 * smoothstep(.004 + w, .003, end) * smoothstep(.05, .01, w)) * .82;
+    wet = clamp(.34 + (boards.r - .2) * .9 - seam * .3, 0., 1.);
+    relief *= .3;
+  }
   // Seen from the water, the whole floor is under it, so the picture has no gaps.
   wet = mix(wet, 1., uOther.y);
   float rough = mix(.60, .06 - .05 * uOther.y, wet), window = uOther.x * max(water, uOther.y);
@@ -57,6 +70,7 @@ void main() {
   k = mix(k, max(k, .34 + .5 * uOther.y), window);
   vec3 bumped = normalize(vec3(relief.x * 1.4 * (1. - wet), 1., relief.y * 1.4 * (1. - wet)));
   vec3 albedo = vec3(.155, .15, .145) * clamp(1. + tone * 2.4, .2, 1.8) * (1. - wet * .62) * (1. - water * .75);
+  if (uBoards > .5 && r > 5.7) albedo = boards;
   // The bottom of the basin is flat, so the baked light is right as it is.
   vec3 lit = water > .5 ? lightFrom(bakedAt(vL), vP) + struck(vP, up) : relit(bakedAt(vL), up, bumped);
   vec3 c = albedo * (lit + blaze(vP, bumped) + torch(vP, bumped)) + seen * k;

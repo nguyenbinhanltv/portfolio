@@ -77,11 +77,11 @@ export class Passage {
   }
 
   /** On the way out: the dark in the doorway behind this door. */
-  leave(door: number): void {
+  leave(door: number, floor = 0): void {
     const a = THREE.MathUtils.degToRad(door);
     this.way.visible = false;
     this.door.visible = true;
-    this.door.position.set(Math.sin(a) * (FAR_END + 0.33), 0, -Math.cos(a) * (FAR_END + 0.33));
+    this.door.position.set(Math.sin(a) * (FAR_END + 0.33), floor, -Math.cos(a) * (FAR_END + 0.33));
     this.door.rotation.y = -a;
   }
 

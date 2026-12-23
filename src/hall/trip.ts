@@ -26,6 +26,8 @@ export const PASSAGE = 9.5;
 /** The passage opens at the wall, or behind a camera that stands farther out than that. */
 const [GATE, BEHIND] = [14.6, 1.6];
 const EYE = 1.55;
+/** On the way up the camera is drawn toward this place, to the side of the stairs. */
+const BESIDE = [7.4, 5.5, 3] as const;
 /** The lens in the corridor. */
 const WIDE = 60;
 /** The camera follows the page like a spring. This is how firm that is, and when somebody is in a hurry. */
@@ -161,6 +163,8 @@ export class Trip extends Journey {
     /** Direction of the door on the way out, in degrees. 0 is the back. */
     readonly door: number,
     at = 0,
+    /** Metres from the floor to its sill. */
+    readonly floor = 0,
   ) {
     super(from, to, at);
     this.outward.setFromAxisAngle(UP, -THREE.MathUtils.degToRad(door));
@@ -171,10 +175,16 @@ export class Trip extends Journey {
     const [x, z] = [Math.sin(a), -Math.cos(a)];
     const { v0, v1, v2, v3 } = this.out.curve;
     v0.copy(start.position);
-    v3.set(x * FAR_END, EYE, z * FAR_END);
-    v2.set(x * 9.5, 1.35, z * 9.5);
-    // Down to the water first, so that the system passes overhead.
-    v1.lerpVectors(v0, v2, 0.42).setY(Math.min(v0.y, 0.85));
+    v3.set(x * FAR_END, this.floor + EYE, z * FAR_END);
+    if (this.floor) {
+      // Around what stands in the middle, rising outside of the lamp ring, and over the rail before the door.
+      v2.set(x * 6, this.floor + 2.8, z * 6);
+      v1.set(...BESIDE);
+    } else {
+      v2.set(x * 9.5, 1.35, z * 9.5);
+      // Down to the water first, so that the system passes overhead.
+      v1.lerpVectors(v0, v2, 0.42).setY(Math.min(v0.y, 0.85));
+    }
     this.out.measure();
 
     const mouth = mouthFor(end);
@@ -401,5 +411,22 @@ export class Climb extends Journey {
 export function wayFrom(from: PlaceName, to: PlaceName, at = 0): Trip | Dive | Climb {
   if (from === "surface" || to === "surface") return new Climb(from, to, at);
   if (from === "shaft" || to === "shaft") return new Dive(from, to, at);
-  return new Trip(from, to, doorTo(from, to), at);
+  const { bay, floor } = doorTo(from, to);
+  return new Trip(from, to, bay, at, floor);
+}
+
+/**
+ * How a journey starts. Between two buildings the camera follows the page. Where the page speaks of neither
+ * building any more, as after a click on the menu, it leaves for the one that is asked for.
+ */
+export function setOut(
+  here: PlaceName,
+  from: PlaceName,
+  to: PlaceName,
+  asked: PlaceName,
+  ready: ReadonlySet<PlaceName>,
+): "follow" | "leave" | undefined {
+  if (from !== to && (here === from || here === to) && ready.has(from) && ready.has(to))
+    return "follow";
+  return asked !== here && ready.has(asked) ? "leave" : undefined;
 }

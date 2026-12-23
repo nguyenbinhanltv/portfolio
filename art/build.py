@@ -13,6 +13,7 @@ FINS = range(-117, 118, STEP)          # degrees from the back of the hall, cloc
 BAYS = range(-108, 109, STEP)
 PORTALS = (-18, 36, 54, -54)           # corridors instead of racks: each is in the picture of its project
 GALLERY = (8, 100)                     # right-hand side only
+UPSTAIRS, FLOOR, LIFT = 18, 5.7, 3.3    # one more, at the top of the stairs: to the workshop
 
 # --- Structure -----------------------------------------------------------------------------------
 room = Builder()
@@ -26,7 +27,7 @@ for deg in FINS:
 
 for deg in BAYS:
     half = STEP / 2
-    if deg not in PORTALS:
+    if deg not in PORTALS and deg != UPSTAIRS:
         room.face([polar(R, deg - half, 0), polar(R, deg + half, 0), polar(R, deg + half, H), polar(R, deg - half, H)][::-1])
     # A deep beam over the racks, and a slot window above it.
     room.box(polar(14.3, deg, 4.55), (4.6, 1.6, 0.7), deg)
@@ -34,6 +35,7 @@ for deg in BAYS:
 
 for deg in PORTALS:
     corridor(room, deg)
+corridor(room, UPSTAIRS, LIFT, FLOOR)
 
 # Gallery on the right, with a kerb.
 room.arc(11.4, 15, 5.35, 5.7, *GALLERY)
@@ -156,6 +158,7 @@ stairs(props, metal, 12.0, -6.4, 7.8, 0, 5.7)
 
 for k, deg in enumerate(PORTALS):
     portal_lights(props, deg, k + 1)
+portal_lights(props, UPSTAIRS, len(PORTALS) + 1, FLOOR + LIFT + 0.12, FLOOR)
 
 # The gate: two leaves of steel, a small door in one of them, and lamps over it.
 to = frame(polar(0, 0), 180)

@@ -1,4 +1,5 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
+import { navigate } from "astro:transitions/client";
 import { findSystem, systems } from "../content/systems";
 import type { NodeKind, SystemDef } from "../content/types";
 import { type HallFile, isSmall, placeUrl } from "../hall/files";
@@ -411,6 +412,36 @@ function nodeOf(e: MouseEvent): string | undefined {
   return (e.target as Element).closest?.<HTMLElement>("#labels button")?.dataset.id;
 }
 
+/** What stands on the plinths of the workshop: the project, its form, its name, and whether it has a page. */
+const exhibits: [slug: string, form: FormName, title: string, page: boolean][] = JSON.parse(
+  stage.dataset.exhibits ?? "[]",
+);
+/** The project a pointer event means. The full list covers the hall, and lets it through where it is empty. */
+const plinthOf = (e: MouseEvent) =>
+  e.target === canvas || (e.target as Element).matches?.(".list")
+    ? hall?.plinthAt(e.clientX, e.clientY)
+    : undefined;
+
+/** A visitor who points at a plinth sees the name of the project, and its row in the list. */
+function reach(slug: string | undefined): void {
+  if (slug === reached) return;
+  reached = slug;
+  const title = exhibits.find((e) => e[0] === slug)?.[2] ?? "";
+  for (const el of [canvas, ...sections]) {
+    el.title = title;
+    el.style.cursor = slug ? "pointer" : "";
+  }
+  for (const list of lists) list.reach(slug);
+}
+let reached: string | undefined;
+
+/** Opens the page of a project, or the list if it has none. */
+function visit(slug: string): void {
+  const page = exhibits.find((e) => e[0] === slug)?.[3];
+  const to = `${import.meta.env.BASE_URL}lab/${page ? `${slug}/` : ""}`;
+  if (to !== location.pathname) void navigate(to);
+}
+
 /** What the hall needs to know to keep names apart. Read only when a text has changed. */
 const nameSizes: { text: string; wide: number; tall: number; above: number }[] = [];
 const words = document.createRange();
@@ -734,7 +765,7 @@ function still(name: string): void {
 function gather(section: HTMLElement | undefined): void {
   const form = section?.dataset.form;
   if (!form) return;
-  hall?.stage(form as FormName);
+  hall?.stage(form as FormName, section.dataset.project);
   still(form);
 }
 /** The parts of the form that a step explains. */
@@ -919,7 +950,9 @@ const behind = ({ pathname, hash }: HTMLAnchorElement): PlaceName =>
     ? "surface"
     : pathname.endsWith("/about/")
       ? "shaft"
-      : placeOf(/\/work\/([\w-]+)\/$/.exec(pathname)?.[1] ?? "");
+      : placeOf(
+          /\/(?:work\/([\w-]+)|(lab)(?:\/[\w-]+)?)\/$/.exec(pathname)?.slice(1).join("") ?? "",
+        );
 
 /** Where the links of a section lead. A list of several rooms does not say which one it will be. */
 function leadsTo(section: HTMLElement): PlaceName[] {
@@ -1019,6 +1052,7 @@ async function openHall(): Promise<void> {
       assets,
       roof,
       world,
+      exhibits: exhibits.map(([slug, form]) => ({ slug, form })),
       ahead: systems.filter((d) => document.querySelector(`main [data-system="${d.slug}"]`)),
       view: viewNow(),
       hour: () => (Number.isNaN(asked) ? hourOf(new Date()) : asked),
@@ -1181,7 +1215,9 @@ for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {
     if (wasHeld() || (surface === canvas && wasDrag())) return;
     const knot = knotOf(e);
-    if (knot) pinch(knot);
+    const plinth = plinthOf(e);
+    if (plinth) visit(plinth);
+    else if (knot) pinch(knot);
     else press(nodeOf(e));
   });
 // A finger has no hover: it would leave the light on after the tap.
@@ -1191,10 +1227,18 @@ document.addEventListener("pointermove", (e) => {
   const free = !document.documentElement.matches(".turning");
   const was = onKnot;
   onKnot = free && knotOf(e) !== undefined;
+  reach(free ? plinthOf(e) : undefined);
   trace(free ? nodeOf(e) : undefined);
   if (was !== onKnot) readout();
 });
-document.documentElement.addEventListener("pointerleave", () => trace(undefined));
+document.documentElement.addEventListener(
+  "pointerleave",
+  () => (trace(undefined), reach(undefined)),
+);
+document.addEventListener("click", (e) => {
+  const plinth = e.target !== canvas && plinthOf(e);
+  if (plinth) visit(plinth);
+});
 labels.addEventListener("focusin", (e) => {
   if ((e.target as Element).matches(":focus-visible"))
     trace((e.target as HTMLElement).closest("button")?.dataset.id);

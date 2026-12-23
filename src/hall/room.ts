@@ -16,14 +16,17 @@ import {
 } from "./shaders";
 import { TOP, WALL } from "./shaft";
 import { ADDITIVE, type Uniforms } from "./uniforms";
+import { WORKSHOP_BOXES, WORKSHOP_RACKS, WORKSHOP_WALLS } from "./workshop";
 
 /** The wall with the entrance. The camera often stands right before it, or even behind it. */
 const FRONT = "front";
 /** The disc over the oculus that shows the sky, for as long as nobody stands on the roof. */
 const SKY = "sky";
-const concreteFragment = /* glsl */ `
+/** `skin` may change what a wall is made of: its `albedo` and its `bumped` normal. */
+const wallFragment = ({ head, skin } = { head: "", skin: "" }) => /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
+${head}
 uniform vec3 uOther;
 void main() {
   // To compare two systems the water rises over the rim of the basin, so nothing stands between them.
@@ -43,6 +46,7 @@ void main() {
   // Water runs down the wall of the shaft, and leaves its marks.
   if (uWell > .5 && abs(n.y) < .5) damp = .42 * smoothstep(.45, .85, ns(vec2(atan(vP.x, vP.z) * 9., vP.y * .13)) * .6 + ns(vec2(atan(vP.x, vP.z) * 31., vP.y * .21)) * .4) + smoothstep(1.4, .1, vP.y) * .35;
   vec3 albedo = vec3(.36, .35, .335) * clamp(1. + tone * 2.1 + wide * 1.3, .15, 1.8) * (1. - damp);
+${skin}
   vec3 c = albedo * (relit(bakedAt(vL), n, bumped) + caustics(vP, bumped) * CAUSTICS + blaze(vP, bumped) + torch(vP, bumped));
   c += band(d) * vec3(.30, .50, 1.);
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
@@ -366,6 +370,7 @@ void main() {
 
 /** What the racks of a room are, where they hold no servers, and what it has many of. */
 interface Look {
+  walls?: { head: string; skin: string };
   racks?: string;
   boxes: readonly [vertex: string, fragment: string];
 }
@@ -375,6 +380,7 @@ const LOOKS: Record<string, Look> = {
   dispatch: { racks: CITY_RACKS, boxes: CITY_BOXES },
   station: { racks: STATION_RACKS, boxes: STATION_BOXES },
   vault: { racks: CHAIN_RACKS, boxes: CHAIN_BOXES },
+  workshop: { walls: WORKSHOP_WALLS, racks: WORKSHOP_RACKS, boxes: WORKSHOP_BOXES },
 };
 
 /** The layer of what the hall begins with, before the rest of it is ready. */
@@ -422,7 +428,7 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets, name: string)
   const above = new THREE.Mesh(sky, solid(wireVertex, skyFragment));
   above.name = SKY;
 
-  const concrete = solid(SURFACE_VERTEX, concreteFragment);
+  const concrete = solid(SURFACE_VERTEX, wallFragment(look.walls));
   const walls = [new THREE.Mesh(parts.room, concrete)];
   if (parts.front) {
     const front = new THREE.Mesh(parts.front, concrete);

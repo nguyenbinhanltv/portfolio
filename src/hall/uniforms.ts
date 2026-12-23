@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { allParts } from "./forms/motion";
-import { IDLE } from "./doors";
+import { DOORS, IDLE } from "./doors";
 import { LAMPS } from "./lamps";
 import { MAX_LINKS, MAX_NODES } from "./shaders";
 import { SHOCKS } from "./shock";
@@ -132,7 +132,15 @@ export function createUniforms() {
     uMains: { value: LAMPS },
     uLamps: { value: list(LAMPS, () => new THREE.Vector2(1, 0)) },
     /** How bright the light behind each door is. 1 is normal. See doors.ts. */
-    uDoors: { value: new THREE.Vector4().setScalar(IDLE) },
+    uDoors: { value: DOORS.map((): number => IDLE) },
+    /** 1 where the floor is made of boards. */
+    uBoards: { value: 0 },
+    /** The drawers of the workshop: how far they are out, which ones, and the share of them. */
+    uPull: { value: new THREE.Vector3() },
+    /** Its plinths: how many there are, the one whose project is in the middle, and how much of it. */
+    uStands: { value: new THREE.Vector3(0, -1, 0) },
+    /** The fire in its kiln. */
+    uKiln: { value: 0.62 },
     /** How bright the lamps in the shaft under the basin are. See shaft.ts. */
     uDeep: { value: 0 },
     /** 1 where leaves hang close to the lens. Phones have no picture to spare for that. */

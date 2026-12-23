@@ -40,10 +40,18 @@ if (credit) facts.push(["Credit", credit]);
   title={project.data.search ?? title}
   description={summary}
   picture={form}
+  place="workshop"
   shows={title}
   about={(home) => projectPage(home, project.id, project.data, form)}
 >
-  <section class="live work" id="top" data-view="lab" data-form={form}>
+  <section
+    class="live work"
+    id="top"
+    data-view="lab"
+    data-place="workshop"
+    data-form={form}
+    data-project={project.id}
+  >
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
@@ -69,7 +77,14 @@ if (credit) facts.push(["Credit", credit]);
   )}
 
   {steps.map((step) => (
-    <section class="live step" data-view="lab" data-form={form} data-parts={step.parts.join(" ")}>
+    <section
+      class="live step"
+      data-view="lab"
+      data-place="workshop"
+      data-form={form}
+      data-project={project.id}
+      data-parts={step.parts.join(" ")}
+    >
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
@@ -78,7 +93,13 @@ if (credit) facts.push(["Credit", credit]);
   ))}
 
   {(clip || pictures.length > 0) && (
-    <section class="live step inside" data-view="lab" data-form={form}>
+    <section
+      class="live step inside"
+      data-view="lab"
+      data-place="workshop"
+      data-form={form}
+      data-project={project.id}
+    >
       <div>
         <h2>Inside</h2>
         {clip && (
@@ -107,7 +128,13 @@ if (credit) facts.push(["Credit", credit]);
   )}
 
   {proof.length > 0 && (
-    <section class="live step" data-view="lab" data-form={form}>
+    <section
+      class="live step"
+      data-view="lab"
+      data-place="workshop"
+      data-form={form}
+      data-project={project.id}
+    >
       <div>
         <h2>Proof</h2>
         <ul class="proof">
@@ -122,7 +149,14 @@ if (credit) facts.push(["Credit", credit]);
   )}
 
   {next.id !== project.id && (
-    <section class="live slide next" id="next" data-view="lab" data-form={formOf(next.data)}>
+    <section
+      class="live slide next"
+      id="next"
+      data-view="lab"
+      data-place="workshop"
+      data-form={formOf(next.data)}
+      data-project={next.id}
+    >
       <div>
         <p class="tag">Next</p>
         <h2>

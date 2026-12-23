@@ -12,7 +12,7 @@ const { projects, full } = Astro.props;
 
 <ul class="rows">
   {projects.map(({ id, data }) => (
-    <li data-form={formOf(data)}>
+    <li data-form={formOf(data)} data-project={id}>
       {data.steps.length > 0 ? (
         <a href={`${import.meta.env.BASE_URL}lab/${id}/`} data-astro-prefetch="viewport">
           <span>{data.title}</span>
