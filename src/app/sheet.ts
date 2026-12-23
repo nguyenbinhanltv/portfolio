@@ -1,5 +1,6 @@
 import { profile } from "../content/profile";
 import type { Hall } from "../hall/hall";
+import { BAR, LEGS, LIFT, MIDDLE, type Mark } from "./mark";
 
 /** One number of the title block, as the controls show it. */
 export interface Figure {
@@ -16,6 +17,7 @@ export interface Facts {
   figures: Figure[];
   /** The names in the order of the system, with their notes. */
   names: { name: string; note: string; level: string }[];
+  mark: Mark;
 }
 
 interface Box {
@@ -71,7 +73,7 @@ export function planOf(upright: boolean): {
       figures: { x: MARGIN, y: top + rows[0]!, wide: inner, tall: rows[1]! },
       author: { x: MARGIN, y: top + rows[0]! + rows[1]!, wide: inner, tall: rows[2]! },
     };
-  const [title, author] = [500, 290];
+  const [title, author] = [500, 340];
   return {
     wide,
     tall,
@@ -102,6 +104,26 @@ function write(
   if (free) pen.strokeText(text, x, y);
   pen.fillStyle = color;
   pen.fillText(text, x, y);
+}
+
+/** The stamp of the author. Its crossbar is where the system had it at that moment. */
+const STAMP = 38;
+function stamp(pen: Pen, x: number, middle: number, mark: Mark): void {
+  const unit = STAMP / 178;
+  pen.save();
+  pen.translate(x - 44 * unit, middle - 149 * unit);
+  pen.scale(unit, unit);
+  pen.fillStyle = INK;
+  pen.fill(new Path2D(LEGS));
+  if (mark === "fallen") pen.fillStyle = LEVELS.down!;
+  else {
+    pen.translate(MIDDLE.x + LIFT.x, MIDDLE.y + LIFT.y);
+    pen.rotate(((LIFT.turn - (mark === "sags" ? 9 : 0)) * Math.PI) / 180);
+    pen.translate(-MIDDLE.x, -MIDDLE.y);
+    if (mark === "sags") pen.fillStyle = LEVELS.warn!;
+  }
+  pen.fill(new Path2D(BAR));
+  pen.restore();
 }
 
 /** Two lines around the drawing, and between them the marks by which people find a place on it. */
@@ -167,13 +189,15 @@ function titleBlock(pen: Pen, plan: ReturnType<typeof planOf>, facts: Facts, day
   });
 
   const middle = author.y + author.tall / 2;
-  write(pen, `${profile.name}, ${profile.role}`, author.x + pad, middle - 5, {
+  stamp(pen, author.x + pad, middle, facts.mark);
+  const beside = author.x + pad + STAMP * 1.2 + 14;
+  write(pen, `${profile.name}, ${profile.role}`, beside, middle - 5, {
     size: 15,
     weight: 500,
-    place: author.wide - 2 * pad,
+    place: author.x + author.wide - pad - beside,
   });
   const date = day.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
-  write(pen, date, author.x + pad, middle + 17, { color: SOFT });
+  write(pen, date, beside, middle + 17, { color: SOFT });
 }
 
 /** Draws the scene as it stands on a sheet with a title block. */
