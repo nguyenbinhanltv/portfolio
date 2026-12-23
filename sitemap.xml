@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://alandev.io.vn/</loc></url>
-  <url><loc>https://alandev.io.vn/work/warranty/</loc></url>
-  <url><loc>https://alandev.io.vn/work/dashcam/</loc></url>
-  <url><loc>https://alandev.io.vn/work/pinbus/</loc></url>
-  <url><loc>https://alandev.io.vn/work/vitachain/</loc></url>
-  <url><loc>https://alandev.io.vn/lab/</loc></url>
-  <url><loc>https://alandev.io.vn/lab/aaa-studio/</loc></url>
-  <url><loc>https://alandev.io.vn/lab/pixel-kiln/</loc></url>
+  <url><loc>https://alandev.io.vn/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/work/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/work/warranty/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/work/dashcam/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/work/pinbus/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/work/vitachain/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/about/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/lab/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/lab/aaa-studio/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://alandev.io.vn/lab/pixel-kiln/</loc><lastmod>2026-12-23</lastmod></url>
 </urlset>
