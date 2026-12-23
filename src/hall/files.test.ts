@@ -15,7 +15,7 @@ it("puts the version into the address", () => {
 it("gives phones the smaller picture where there is one", () => {
   expect(hallUrl("/", "tConcrete", true)).toMatch(/^\/hall\/concrete-small\.webp\?v=/);
   expect(hallUrl("/", "tConcrete")).toMatch(/^\/hall\/concrete\.webp\?v=/);
-  expect(hallUrl("/", "tLeaves", true)).toBe(hallUrl("/", "tLeaves"));
+  expect(hallUrl("/", "data", true)).toBe(hallUrl("/", "data"));
   expect([isSmall(true, 390), isSmall(true, 820), isSmall(false, 500)]).toEqual([
     true,
     false,

@@ -1,7 +1,7 @@
 """Packs the baked hall for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
 
 hall.bin   geometry, small integers, described by hall.json
-*.webp     one grey image per light group, the concrete, the leaves
+*.webp     one grey image per light group, the concrete, the leaves; the small ones are for phones
 Light is stored as (value / scale) ^ (1 / 3), which keeps dark corners smooth in 8 bits.
 """
 import json, os, subprocess, sys
@@ -43,7 +43,9 @@ for g in GROUPS:
     scale = float(np.percentile(v[v > 0], 99.7))
     light[g] = round(scale, 5)
     # The lamps and the system are close and soft. The beam has edges, so it keeps more pixels.
-    webp(f"light-{g}", np.clip(v / scale, 0, 1) ** (1 / 3), *((80, 1536) if g == "cool" else (82, 1024)))
+    stored = np.clip(v / scale, 0, 1) ** (1 / 3)
+    webp(f"light-{g}", stored, *((80, 1536) if g == "cool" else (82, 1024)))
+    webp(f"light-{g}-small", stored, *((80, 768) if g == "cool" else (82, 512)))
     print(g, "scale", scale, "median", float(np.median(v[v > 0])))
 
 tile = pixels(os.path.join(OUT, "concrete.png"))
@@ -54,6 +56,7 @@ webp("concrete-small", tile[..., [0, 2, 1]], 75, 512)
 leaf = pixels(os.path.join(OUT, "leaves.png"))
 # Even on sharp screens the leaves never show more than half of the drawn size.
 webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 1024)
+webp("leaves-small", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 512)
 
 
 def steps(a):

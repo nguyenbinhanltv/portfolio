@@ -1,30 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { findSystem, systems } from "../content/systems";
 import {
+  carries,
   createWorld,
   failOver,
-  fallbackOf,
-  GIVES_WAY,
   FAILOVER_SECONDS,
+  fallbackOf,
+  FIRST_PAUSE,
+  GIVES_WAY,
   HANDOVER,
   hasStandby,
   isOverloaded,
-  FIRST_PAUSE,
   LONGEST_PAUSE,
   nextConnection,
   OUTAGE_SECONDS,
   RESTORE,
   RETRY,
   shutDown,
+  squeeze,
   STEP,
   step,
   TIMEOUT,
   toggleBypass,
   toggleOutage,
+  TRANSIT,
   TRIP,
   wake,
   type World,
-  TRANSIT,
 } from "./engine";
 
 const run = (w: World, load: number, seconds: number, autoscale = true) => {
@@ -294,6 +296,41 @@ describe("callers that try again", () => {
       expect(falls).toBe(0);
       expect(w.success).toBeGreaterThan(0.99);
     }
+  });
+
+  it.each(["warranty", "pinbus", "vitachain"])("%s: do no harm within their budget", (slug) => {
+    const def = findSystem(slug);
+    const queue = def.nodes.find((n) => n.kind === "queue")!.id;
+    const most = carries(def, queue);
+    const within = (budget: number) => (w: World) => (bare(w), (w.nodes[queue]!.budget = budget));
+    for (const load of [4, 6, 10]) {
+      expect(storm(load, within(most), slug).falls).toBe(0);
+      expect(storm(load, within(most / 2), slug).falls).toBe(0);
+      // A little more, and they run it over as before.
+      expect(storm(load, within(most * 1.1), slug).falls).toBeGreaterThan(0);
+    }
+  });
+
+  it("leave at once when a hand makes the budget smaller", () => {
+    const w = createWorld(findSystem("warranty"));
+    const s = w.nodes.bull!;
+    bare(w);
+    squeeze(w, "bull", 1);
+    expect(s.budget).toBe(0);
+    toggleOutage(w, "work");
+    run(w, 6, 5);
+    const before = s.again;
+    expect([before > 4, s.shed]).toEqual([true, 0]);
+    for (let i = 0; i < 60; i++) {
+      squeeze(w, "bull", STEP);
+      step(w, { load: 6, autoscale: true });
+    }
+    expect(s.again).toBeLessThan(before / 2);
+    expect(s.again).toBeLessThanOrEqual(s.budget);
+    expect(s.shed).toBeGreaterThan(0);
+    // The next kind of connection has no use for it.
+    nextConnection(w, "bull");
+    expect(s.budget).toBe(0);
   });
 
   it("wait twice as long after every try, but never longer than the longest pause", () => {

@@ -11,6 +11,8 @@ export interface Scene {
   limit: boolean;
   /** Names of the queues that are left out. */
   bypass: string[];
+  /** The most jobs that may wait for another try where a queue is left out. 0 means no limit. */
+  budget: number;
   /** The same, with callers that wait longer after every failed try. */
   backoff: string[];
   /** Names of the queues with a direct call and a circuit breaker in their place. */
@@ -33,6 +35,7 @@ export const STANDARD: Scene = {
   autoscale: true,
   limit: false,
   bypass: [],
+  budget: 0,
   backoff: [],
   breaker: [],
   fallback: [],
@@ -56,6 +59,7 @@ export function readScene(hash: string): Scene | undefined {
       "autoscale",
       "limit",
       "bypass",
+      "budget",
       "backoff",
       "breaker",
       "fallback",
@@ -71,6 +75,7 @@ export function readScene(hash: string): Scene | undefined {
     autoscale: said.get("autoscale") !== "off",
     limit: said.get("limit") === "on",
     bypass: listOf(said.get("bypass")),
+    budget: Math.min(999, Math.max(0, Math.round(Number(said.get("budget")) || 0))),
     backoff: listOf(said.get("backoff")),
     breaker: listOf(said.get("breaker")),
     fallback: listOf(said.get("fallback")),
@@ -81,13 +86,14 @@ export function readScene(hash: string): Scene | undefined {
 
 /** The reverse. Empty when everything is as it was. */
 export function writeScene(scene: Scene): string {
-  const { section, load, autoscale, limit, bypass, backoff, breaker, fallback, down, standby } =
-    scene;
+  const { section, load, autoscale, limit, bypass, budget } = scene;
+  const { backoff, breaker, fallback, down, standby } = scene;
   const parts = [
     load !== STANDARD.load && `load=${load}`,
     !autoscale && "autoscale=off",
     limit && "limit=on",
     bypass.length > 0 && `bypass=${bypass.join(",")}`,
+    budget > 0 && `budget=${budget}`,
     backoff.length > 0 && `backoff=${backoff.join(",")}`,
     breaker.length > 0 && `breaker=${breaker.join(",")}`,
     fallback.length > 0 && `fallback=${fallback.join(",")}`,

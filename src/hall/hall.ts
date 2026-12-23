@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import {
   canMend,
+  canSqueeze,
   fallbackOf,
   hasStandby,
   isOverloaded,
@@ -109,6 +110,8 @@ export interface HallOptions {
   nameSizes(): readonly { wide: number; tall: number; above: number }[];
 }
 
+/** Room around the service at whose door a hand holds the calls. The rest of the system stays in view. */
+const SPACE_SQUEEZE = 2.5;
 /** Tails of a request and of its answer. */
 const COOL = new THREE.Vector3(0.45, 0.75, 1);
 const GOLD = new THREE.Vector3(1, 0.62, 0.22);
@@ -217,6 +220,8 @@ export class Hall {
   pouring: string | undefined;
   /** The fallen service that the visitor helps up, if any. */
   mending: string | undefined;
+  /** The queue whose waiting calls a hand squeezes, so that fewer of them try again. */
+  squeezing: string | undefined;
   private readonly mends = list(MAX_NODES, () => new Mend());
   private sinceRipple = 0;
   /** The service whose outage is shown once more, if any. */
@@ -358,6 +363,7 @@ export class Hall {
       this.scar.current,
       this.scar.steam,
       this.knot.mesh,
+      this.knot.ring,
       this.crowd.mesh,
       this.gates.iris,
       this.gates.sparks,
@@ -526,9 +532,17 @@ export class Hall {
     return true;
   }
 
+  /** Takes hold of the calls that wait at the door in place of this queue, until `leave`. */
+  squeeze(id: string): boolean {
+    if (!canSqueeze(this.world.nodes[id]!)) return false;
+    this.leave();
+    this.squeezing = this.knot.held = id;
+    return true;
+  }
+
   leave(): void {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
-    this.mending = undefined;
+    this.mending = this.squeezing = this.knot.held = undefined;
     this.arrival = undefined;
     this.tempo = 1;
   }
@@ -652,6 +666,27 @@ export class Hall {
       halfHeight: t.halfHeight * 1.3,
     }));
     return pick(targets, x, y);
+  }
+
+  /** The queue whose callers wait at this place on screen in one big knot. */
+  knotAt(x: number, y: number): string | undefined {
+    const i = this.knot.reachable;
+    if (i === undefined || this.uniforms.uAway.value > 0.1) return undefined;
+    const { place } = this.knot;
+    const p = this.scratch.set(place.x, place.y, place.z);
+    const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    // Big enough for a finger.
+    const reach = Math.max(26, (place.w * perMetre) / p.distanceTo(this.camera.position));
+    p.project(this.camera);
+    const knot = {
+      id: "",
+      x: (p.x * 0.5 + 0.5) * this.width,
+      y: (0.5 - p.y * 0.5) * this.height,
+      halfWidth: reach,
+      halfHeight: reach,
+    };
+    // The outline of the service that is down hangs right behind it.
+    return pick([knot, ...this.outlines()], x, y) === "" ? this.world.def.nodes[i]!.id : undefined;
   }
 
   /** Where each shape stands on screen. */
@@ -903,6 +938,7 @@ export class Hall {
       this.riding !== undefined ||
       this.inside !== undefined ||
       this.mending !== undefined ||
+      this.squeezing !== undefined ||
       this.recalled !== undefined ||
       this.arrival !== undefined ||
       this.press > 0 ||
@@ -984,10 +1020,11 @@ export class Hall {
     const { world, uniforms, focus, riding, pouring } = this;
     const { traced, near, inside } = this;
     if (this.mending && world.nodes[this.mending]!.down <= 0) this.mending = undefined;
-    const { mending } = this;
+    const { mending, squeezing } = this;
+    if (squeezing && !canSqueeze(world.nodes[squeezing]!)) this.leave();
     const lit = (id: string) => {
       // What lies on the water should shrink, not light up under the hand.
-      if (mending) return 1;
+      if (mending || squeezing) return 1;
       if (pouring) return id === pouring ? TRACED : 1;
       if (inside) return id === inside ? 1 : BYSTANDER;
       if (riding?.closing) return riding.shines(id) ? TRACED : STRANGER;
@@ -1063,7 +1100,9 @@ export class Hall {
       if (mend.level > 0 && !fate) u.w = n.min;
       else u.w = lying || this.options.reducedMotion ? s.instances : count(u.w, s.instances, dt);
       const kept = uniforms.uKept.value[i]!;
-      kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w);
+      // The lines behind the calls step back while a hand holds those.
+      const behind = 1 - 0.72 * this.knot.grasp;
+      kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w) * behind;
       kept.y = mendedOf(s);
       kept.z = s.down > 0 ? storeysOf(s, n.min) : u.w;
       keeping ||= kept.x > 0;
@@ -1093,7 +1132,7 @@ export class Hall {
       const gone = (a.down > 0 && b.down > 0) || a.open > 0 || b.open > 0;
       const goal = gone
         ? 0
-        : (inside || traced || riding) && !pouring
+        : (inside || traced || riding) && !pouring && !squeezing
           ? own
             ? TRACED
             : STRANGER
@@ -1191,6 +1230,11 @@ export class Hall {
     if (this.riding && !this.riding.closing && !this.options.reducedMotion)
       return rideAlong(this.gaze, this.layout);
     if (this.inside && !this.options.reducedMotion) return this.closeTo(this.inside);
+    if (this.squeezing && !this.options.reducedMotion) {
+      // The calls wait at the door of the service behind the queue.
+      const { to } = this.world.def.links.find((l) => l.from === this.squeezing)!;
+      return this.closeTo(to, SPACE_SQUEEZE);
+    }
     const pose = poseFor(this.view, this);
     if (this.recalled && !this.options.reducedMotion) {
       const { seconds, side } = this.returning;

@@ -78,6 +78,7 @@ https://alandev.io.vn/work/vitachain/#bypass=sns-events&down=chain-indexer
 | `autoscale=off`           | On if not named                                                            |
 | `limit=on`                | Off if not named                                                           |
 | `bypass=job-queue`        | Queues to leave out                                                        |
+| `budget=24`               | Lets no more than 24 of its callers wait for another try                   |
 | `backoff=job-queue`       | The same, with callers that wait longer after every failed try             |
 | `breaker=job-queue`       | The same, with a circuit breaker on the direct call                        |
 | `fallback=job-queue`      | The same, and a store gives the last answers while the breaker is open     |

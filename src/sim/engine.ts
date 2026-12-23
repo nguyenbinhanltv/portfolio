@@ -37,6 +37,10 @@ export interface NodeState {
   failing: number;
   /** Failed direct calls that will be tried again. */
   again: number;
+  /** The most of them that may wait at a time. 0 means there is no limit. */
+  budget: number;
+  /** Calls per second that are over it. They are given up at once. */
+  shed: number;
   /** Times in a row that a service came back and was run over by the calls that had waited for it. */
   overrun: number;
   /** Seconds until the first copy is repaired, while a standby works for it. Below 0 both are down. */
@@ -226,6 +230,8 @@ const freshNode = (n: SystemNode): NodeState => ({
   open: 0,
   failing: 0,
   again: 0,
+  budget: 0,
+  shed: 0,
   overrun: 0,
   standby: 0,
   lag: n.kind === "store" ? TRANSIT : 0,
@@ -305,7 +311,7 @@ export function toggleBypass(world: World, id: string): void {
   queue.bypassed = !queue.bypassed;
   queue.backoff = queue.breaker = queue.fallback = false;
   queue.queued = queue.open = queue.failing = queue.again = queue.served = queue.age = 0;
-  queue.pause = queue.next = 0;
+  queue.pause = queue.next = queue.budget = queue.shed = 0;
   recouple(world);
 }
 
@@ -325,9 +331,11 @@ export function fallbackOf({ nodes, links }: SystemDef, queue: string): string |
  */
 export function nextConnection(world: World, id: string): void {
   const queue = world.nodes[id];
-  if (queue?.bypassed && !queue.backoff && !queue.breaker) queue.backoff = true;
-  else if (queue?.bypassed && !queue.breaker) queue.breaker = true;
-  else if (queue?.breaker && !queue.fallback && fallbackOf(world.def, id)) queue.fallback = true;
+  if (!queue) return;
+  queue.budget = 0;
+  if (queue.bypassed && !queue.backoff && !queue.breaker) queue.backoff = true;
+  else if (queue.bypassed && !queue.breaker) queue.breaker = true;
+  else if (queue.breaker && !queue.fallback && fallbackOf(world.def, id)) queue.fallback = true;
   else toggleBypass(world, id);
 }
 
@@ -370,6 +378,38 @@ function backOff(s: NodeState, reader: NodeState, capacity: number, dt: number):
   if (s.again <= 0.1) reader.overrun = s.pause = s.next = 0;
 }
 
+/** Seconds in which a hand squeezes the calls that wait to a third, and the fewest it leaves. */
+const SQUEEZE = 1.1;
+const LEAST = 0.5;
+
+/** Whether a budget would change anything: calls wait, and nothing else holds them back. */
+export const canSqueeze = (s: NodeState): boolean =>
+  s.bypassed && !s.backoff && !s.breaker && s.again > 0.1;
+
+/** Gives the calls that wait for another try a budget, and makes it smaller for as long as this goes on. */
+export function squeeze(world: World, queue: string, seconds: number): void {
+  const s = world.nodes[queue]!;
+  if (!canSqueeze(s)) return;
+  const now = s.budget > 0 ? Math.min(s.budget, Math.max(s.again, LEAST)) : s.again;
+  s.budget = Math.max(LEAST, now * Math.exp(-seconds / SQUEEZE));
+}
+
+/** How many calls a service that has just started can take on top without falling again. */
+const bears = (instances: number, capacity: number) => FLOOD * instances * capacity;
+
+/** The biggest budget that does no harm once the service behind this queue is back. */
+export function carries({ nodes, links }: SystemDef, queue: string): number {
+  const reader = nodes.find((n) => n.id === links.find((l) => l.from === queue)!.to)!;
+  return bears(reader.min, reader.capacity);
+}
+
+/** What is over the budget is given up at once. */
+function shed(s: NodeState, dt: number): void {
+  const over = s.budget > 0 ? Math.max(0, s.again - s.budget) : 0;
+  s.again -= over;
+  s.shed = over / dt;
+}
+
 /** Tries per second of the calls that wait at this place for another go. */
 const triesOf = ({ again, pause }: NodeState) => again / (pause || TRY_EVERY);
 
@@ -378,6 +418,7 @@ const triesOf = ({ again, pause }: NodeState) => again / (pause || TRY_EVERY);
  * at its door, and once it is back they all come in together. If they are too many, it falls again.
  */
 function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): void {
+  s.shed = 0;
   if (s.breaker) {
     // Told at once that nobody is there, the callers stop.
     s.again *= Math.exp(-dt / 0.35);
@@ -389,12 +430,15 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
   s.again *= Math.exp(-dt / PATIENCE[reader.overrun]!);
   if (reader.down > 0) {
     s.again += s.throughput * dt;
+    shed(s, dt);
     s.failing = 0;
     return;
   }
   // Seconds since it came back, while the calls still press.
   s.failing = s.again > 0.1 ? s.failing + dt : 0;
-  const pressing = s.again + reader.queued > FLOOD * reader.instances * capacity;
+  const most = bears(reader.instances, capacity);
+  // Within a small budget nothing piles up: what finds the door full is given up, not tried again.
+  const pressing = (!s.budget || s.budget > most) && s.again + reader.queued > most;
   if (pressing && s.failing > HOLDS && reader.overrun < MOST_OVERRUNS) {
     reader.overrun++;
     reader.down = OVERRUN_SECONDS;
