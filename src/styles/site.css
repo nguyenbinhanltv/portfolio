@@ -576,6 +576,16 @@ main {
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
+.pairs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+.pairs small {
+  font-size: 15px;
+  color: var(--dim);
+  white-space: nowrap;
+}
 .scenario h2 {
   margin-bottom: 6px;
   font-size: 16px;

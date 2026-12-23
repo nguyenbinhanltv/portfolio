@@ -633,7 +633,9 @@ const touch = matchMedia("(pointer: coarse)").matches;
 
 /** The hall takes this long to appear. An outage before that would fall in the dark. */
 const OPENING_SECONDS = reducedMotion ? 1 : 5;
-/** The address counts once, on arrival. */
+/** The same after a link on another page, when only the camera still has to arrive. */
+const FOLLOWED_SECONDS = 2.5;
+/** The address counts once, on arrival. Going back repeats nothing. */
 let arrived = false;
 
 /** The shot a section asks for. Sections without one cover the hall. */
@@ -815,7 +817,7 @@ function mount(): void {
   else if (!world) stand(systems[0]!.slug);
   setDark(sections.some((s) => "dark" in s.dataset));
   follow();
-  if (!arrived) playAddress(OPENING_SECONDS);
+  if (!arrived) playAddress(hall ? FOLLOWED_SECONDS : OPENING_SECONDS);
   arrived = true;
   gatherFirst();
   for (const s of sections) if (stopOf(s)) covered.observe(s);
@@ -1029,6 +1031,7 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && hall?.leave())
 const LEAVE = 220;
 document.addEventListener("astro:before-preparation", (e) => {
   if (sheet.open) sheet.close();
+  arrived = e.navigationType === "traverse";
   const { loader } = e;
   const root = document.documentElement;
   root.classList.remove("arriving");

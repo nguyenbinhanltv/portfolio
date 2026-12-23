@@ -9,11 +9,11 @@ export const profile = {
     "Solution architect and tech lead for enterprise platforms: command and query separation, job queues, distributed locks and Kubernetes.",
   /** Only what the projects on this site show. */
   knows: [
-    "Solution architecture",
-    "Technical leadership",
+    "solution architecture",
+    "technical leadership",
     "CQRS",
-    "Message queues",
-    "Distributed locks",
+    "message queues",
+    "distributed locks",
     "MQTT",
     "Kubernetes",
     "GitOps",

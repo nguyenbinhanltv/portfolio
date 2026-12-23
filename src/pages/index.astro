@@ -57,6 +57,11 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
     <div class="wrap">
       <h2>Six years building, four of them leading</h2>
       <Drawers items={experience} group="about" />
+      <p class="actions">
+        <a href={`${base}about/`} data-astro-prefetch="viewport">
+          More about me
+        </a>
+      </p>
     </div>
   </section>
 </Page>
