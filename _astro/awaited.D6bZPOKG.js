@@ -1,1 +1,0 @@
-import{ht as e,mt as t}from"./Page.astro_astro_type_script_index_0_lang.LSTSwC2g.js";function n(...n){let r=new e;for(let e of n)r.setAttribute(e,new t(new Float32Array,3));return r}export{n as t};
