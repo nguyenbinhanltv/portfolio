@@ -15,6 +15,7 @@ pnpm build     # static site in dist/
 pnpm lab:new   # start a Lab project
 pnpm lab:check # dead links, heavy pictures and drafts in the Lab
 pnpm pictures  # link previews, photographed in the hall
+pnpm icons     # icons of every size, from art/mark.svg
 ```
 
 `dist/` is plain static files, so any static host works. Set `SITE_URL` when building, for example `SITE_URL=https://example.com`, so links and canonical addresses match where the site lives.
