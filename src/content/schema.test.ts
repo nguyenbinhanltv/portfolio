@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { changedFiles, changedSystem } from "../../scripts/changed.mjs";
 import { profile } from "./profile";
 import type { Project } from "./project";
-import { homePage, listPage, person, projectPage, systemPage, written } from "./schema";
+import {
+  homePage,
+  listPage,
+  person,
+  profilePage,
+  projectPage,
+  systemPage,
+  written,
+} from "./schema";
 import { systems } from "./systems";
 
 const HOME = new URL("https://example.com/");
@@ -22,6 +30,13 @@ describe("what the pages say to machines", () => {
     expect(me.sameAs).toHaveLength(profile.links.length);
     expect(Object.keys(me)).not.toContain("email");
     expect(Object.keys(me)).not.toContain("telephone");
+  });
+
+  it("has a page about that person, which is where the others point", () => {
+    const [page, me] = profilePage(HOME, "2026-12-23");
+    expect(page).toMatchObject({ "@type": "ProfilePage", mainEntity: { "@id": me!["@id"] } });
+    expect(page!.url).toBe(me!.url);
+    expect(profilePage(HOME)[0]).not.toHaveProperty("dateModified");
   });
 
   it("links every work to its author on the same page", () => {

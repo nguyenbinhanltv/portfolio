@@ -28,8 +28,9 @@ const systems = [...(await read("src/content/systems.ts")).matchAll(/^\s+slug: "
 const forms = (await read("src/hall/forms/registry.ts")).match(/FORMS = \{(.+?)\}/s)[1];
 const all = [
   { name: "home", page: "/", view: "opening" },
+  // Here, too, the camera leans to the left, to leave room for words.
+  { name: "about", page: "/about/", view: "about", at: 0.67 },
   ...systems.map(([, slug]) => ({ name: slug, page: `/work/${slug}/`, view: slug })),
-  // In the Lab the camera leans to the left, to leave room for words.
   ...forms
     .match(/\w+/g)
     .map((name) => ({ name, page: "/lab/", view: "lab", form: name, at: 0.67 })),
