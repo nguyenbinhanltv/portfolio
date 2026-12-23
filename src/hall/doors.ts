@@ -1,17 +1,27 @@
-import type * as THREE from "three";
 import type { View } from "./shots";
 
+interface Door {
+  /** The project behind it, or the view that shows all of them. */
+  slug: string;
+  bay: number;
+  tint: readonly [number, number, number];
+  /** Metres from the floor of the hall to its sill. */
+  floor?: number;
+}
+
 /**
- * The doors in the wall of the hall, one to each project. They stand in the bays that art/build.py calls
- * PORTALS, where the camera sees them while it looks at that project: degrees, 0 is the back. The tint is
- * what burns behind the door, as a share of the light of the lamps.
+ * The doors in the wall of the hall, one to each project, and one to the workshop at the top of the stairs.
+ * They stand in the bays that art/build.py calls PORTALS and UPSTAIRS, where the camera sees them while it
+ * looks at what they lead to: degrees, 0 is the back. The tint is what burns behind the door, as a share of
+ * the light of the lamps.
  */
-export const DOORS = [
+export const DOORS: readonly Door[] = [
   { slug: "warranty", bay: -18, tint: [1.05, 0.86, 0.66] },
   { slug: "dashcam", bay: 36, tint: [0.34, 0.86, 2.15] },
   { slug: "pinbus", bay: 54, tint: [0.52, 1.28, 1.35] },
   { slug: "vitachain", bay: -54, tint: [0.78, 1.05, 1.75] },
-] as const;
+  { slug: "lab", bay: 18, tint: [1.3, 0.8, 0.4], floor: 5.7 },
+];
 
 /** How bright it is behind a door: usually, while its project is shown, and behind the others then. */
 export const IDLE = 1.3;
@@ -32,7 +42,7 @@ const cases = DOORS.map(({ bay, tint }, i) => ({ bay, light: `${vec3(tint)} * uD
   });
 
 export const DOORS_GLSL = /* glsl */ `
-uniform vec4 uDoors;
+uniform float uDoors[${DOORS.length}];
 // What burns behind the door in this direction: its colour, and how much of it there is.
 vec3 behindDoor(vec3 p) {
   float a = degrees(atan(p.x, -p.z));
@@ -53,10 +63,9 @@ export const lightAt = (bay: number): number =>
   );
 
 /** Moves the light toward one door, or evenly behind all of them. */
-export function lightDoors(doors: THREE.Vector4, shown: number, dt: number): void {
-  DOORS.forEach((_, i) => {
+export function lightDoors(doors: number[], shown: number, dt: number): void {
+  doors.forEach((now, i) => {
     const goal = shown < 0 ? IDLE : i === shown ? HERE : BESIDE;
-    const now = doors.getComponent(i);
-    doors.setComponent(i, now + (goal - now) * (1 - Math.exp(-dt * EASE)));
+    doors[i] = now + (goal - now) * (1 - Math.exp(-dt * EASE));
   });
 }

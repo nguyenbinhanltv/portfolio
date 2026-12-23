@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { landing, TOP, WALL } from "./shaft";
 import { ROOF } from "./outside";
-import { Climb, Dive, FAR_END, mouthFor, Stand, Trip, wayFrom } from "./trip";
+import type { PlaceName } from "./buildings";
+import { Climb, Dive, FAR_END, mouthFor, setOut, Stand, Trip, wayFrom } from "./trip";
 
 function standAt(x: number, y: number, z: number): Stand {
   const stand = new Stand();
@@ -88,6 +89,67 @@ describe.each(ways)("the way between two buildings on $name", ({ start, end }) =
 
   it("comes in through a passage that ends behind the camera", () => {
     expect(mouthFor(end)).toBeGreaterThan(Math.hypot(end.position.x, end.position.z) + 1);
+  });
+});
+
+describe.each(ways)("the way up to the workshop on $name", ({ start, end }) => {
+  const at = (share: number) => {
+    const trip = wayFrom("hall", "workshop", share) as Trip;
+    trip.lay(start, end);
+    const now = new Stand();
+    trip.stand(start, end, now);
+    return { trip, now };
+  };
+  const up = Array.from({ length: 400 }, (_, i) => at(i / 400)).filter(
+    ({ trip }) => trip.place === "hall",
+  );
+  const outOf = ({ x, z }: THREE.Vector3) => Math.hypot(x, z);
+
+  it("goes over the rail of the gallery, and through the door behind it", () => {
+    for (const { now } of up) {
+      const { x, y, z } = now.position;
+      const r = outOf(now.position);
+      // The rail stands 11.5 m out, and its upper edge is at 6.98 m.
+      if (r > 10.9 && z < 0) expect(y).toBeGreaterThan(7.15);
+      if (r < 15 || z > 0) continue;
+      const a = THREE.MathUtils.degToRad(18);
+      expect(Math.abs(x * Math.cos(a) + z * Math.sin(a))).toBeLessThan(1.1);
+      expect(y).toBeLessThan(5.7 + 2.9);
+    }
+  });
+
+  it("passes beside whatever stands in the middle, and under or outside of the lamp ring", () => {
+    for (const { now } of up) {
+      const r = outOf(now.position);
+      expect(r).toBeGreaterThan(2.4);
+      if (now.position.y > 7) expect(r).toBeGreaterThan(4.6);
+    }
+  });
+
+  it("comes back on the ground", () => {
+    const back = wayFrom("workshop", "hall") as Trip;
+    expect([back.door, back.floor]).toEqual([54, 0]);
+  });
+});
+
+describe("setting out", () => {
+  const ready = new Set<PlaceName>(["hall", "surface", "workshop"]);
+
+  it("follows a page that leads from this building to the next", () => {
+    expect(setOut("hall", "hall", "surface", "hall", ready)).toBe("follow");
+    expect(setOut("surface", "hall", "surface", "surface", ready)).toBe("follow");
+  });
+
+  it("leaves a building that the page has nothing to do with", () => {
+    // From the Lab to the list of work: it begins in the hall, and ends on the roof.
+    expect(setOut("workshop", "hall", "surface", "hall", ready)).toBe("leave");
+    expect(setOut("workshop", "hall", "hall", "hall", ready)).toBe("leave");
+  });
+
+  it("stays while the other building is not there yet", () => {
+    expect(setOut("hall", "archive", "archive", "archive", ready)).toBeUndefined();
+    expect(setOut("hall", "hall", "archive", "hall", ready)).toBeUndefined();
+    expect(setOut("hall", "hall", "hall", "hall", ready)).toBeUndefined();
   });
 });
 

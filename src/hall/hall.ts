@@ -62,11 +62,13 @@ import { mendedOf, seenOf, storeysOf } from "./outline";
 import { busyOf, glowOf, overloadOf } from "./signs";
 import { Heart } from "./heart";
 import { Whirl } from "./whirl";
+import { Workshop } from "./workshop";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Passage } from "./passage";
 import { roomOf, type PlaceName } from "./buildings";
 import { busyShops } from "./city";
+import { type Exhibit, MINI, Plinths } from "./plinths";
 import { DOORS_PER_JOB } from "./station";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
@@ -103,7 +105,7 @@ import { Scar } from "./scar";
 import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
-import { Climb, type Dive, mouthFor, Stand, Trip, wayFrom } from "./trip";
+import { Climb, type Dive, mouthFor, setOut, Stand, Trip, wayFrom } from "./trip";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
 import { Surroundings } from "./surroundings";
@@ -127,6 +129,8 @@ export interface HallOptions {
   /** What lies on the roof, for a visit that begins there and falls in. */
   roof?: HallAssets | undefined;
   world: World;
+  /** The projects of the Lab, newest first. */
+  exhibits: readonly Exhibit[];
   /** Other systems the reader can scroll to on this page. */
   ahead: readonly SystemDef[];
   view: View;
@@ -382,7 +386,13 @@ export class Hall {
   private readonly iris: Iris;
 
   /** Forms are cut on another thread, then handed over here. */
-  private readonly cutter = new Cutter((cut) => this.relay.deliver(cut));
+  private readonly cutter = new Cutter((cut) =>
+    (cut.facing.length === MINI * 4 ? this.plinths : this.relay).deliver(cut),
+  );
+  /** The project whose form stands in the middle. */
+  private project: string | undefined;
+  private readonly plinths: Plinths;
+  private readonly workshop: Workshop;
   private lit: readonly string[] = [];
   private held: number | undefined;
   private readonly relay = new Relay(
@@ -390,6 +400,7 @@ export class Hall {
     (slot, cut) => {
       this.architecture.place(slot, cut);
       this.statue = cut.info.size;
+      this.workshop.make(true);
     },
   );
   /** Size of the form in the hall, for the camera. */
@@ -448,6 +459,9 @@ export class Hall {
     this.surroundings.add(options.place, options.assets);
     this.surroundings.enter(options.place);
     this.prepared.add(options.place);
+    this.workshop = new Workshop(this.uniforms, reducedMotion);
+    this.plinths = new Plinths(this.uniforms, options.exhibits, (o) => this.cutter.order(o));
+    this.surroundings.group.add(this.plinths.group);
     this.wish = { place: options.place, seconds: 0 };
     this.passage = new Passage(this.uniforms, options.assets.textures.tConcrete);
     this.architecture = new Architecture(
@@ -581,6 +595,7 @@ export class Hall {
     await this.options.assets.dress(upload);
     this.dressed = true;
     this.open();
+    if (this.options.place === "workshop") this.plinths.prepare();
   }
 
   /** Resolves once there is light on the roof, if the visit begins there. */
@@ -636,6 +651,7 @@ export class Hall {
       place === "surface"
         ? this.surroundings.raise(assets, this.options.assets.textures.tConcrete)
         : this.surroundings.add(place, assets);
+    if (place === "workshop") this.plinths.prepare();
     this.tidy(place);
     // It can be forgotten again before it is ready. What the GPU gets after that would stay there.
     const gone = () => !room.parent;
@@ -649,7 +665,8 @@ export class Hall {
     everything.layers.enableAll();
     // Most of its shaders exist, but the GPU has not seen its shapes yet.
     this.renderer.setRenderTarget(this.post.main);
-    const parts = [...room.children, ...this.passage.group.children];
+    const own = place === "workshop" ? this.plinths.group.children : [];
+    const parts = [...room.children, ...own, ...this.passage.group.children];
     await Promise.all(parts.map((o) => this.renderer.compileAsync(o, everything, this.scene)));
     for (const part of parts) if (!gone()) await this.prime(part, everything);
     if (!gone()) this.prepared.add(place);
@@ -1055,6 +1072,36 @@ export class Hall {
     return pick(targets, x, y);
   }
 
+  /** What goes on in the workshop, while somebody is there. */
+  private tend(dt: number): void {
+    const { plinths, surroundings, options, uniforms } = this;
+    plinths.group.visible = surroundings.building === "workshop";
+    if (!plinths.group.visible) return;
+    const stands = this.relay.shown && uniforms.uShown.value > 0.4;
+    plinths.step(dt, stands ? this.project : undefined, options.reducedMotion);
+    this.workshop.step(dt);
+  }
+
+  /** The project whose plinth is at this place on screen. */
+  plinthAt(x: number, y: number): string | undefined {
+    if (this.here !== "workshop" || this.trip) return undefined;
+    const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    const targets: Target[] = [];
+    for (const { slug, at, tall, wide } of this.plinths.places()) {
+      const scale = perMetre / at.distanceTo(this.camera.position);
+      at.project(this.camera);
+      if (at.z > 1) continue;
+      targets.push({
+        id: slug,
+        x: (at.x * 0.5 + 0.5) * this.width,
+        y: (0.5 - at.y * 0.5) * this.height,
+        halfWidth: (wide / 2) * scale,
+        halfHeight: (tall / 2) * scale,
+      });
+    }
+    return pick(targets, x, y);
+  }
+
   /** The queue whose callers wait at this place on screen in one big knot. */
   knotAt(x: number, y: number): string | undefined {
     const i = this.knot.reachable;
@@ -1100,17 +1147,21 @@ export class Hall {
   }
 
   /** Gathers the dust into this form wherever a Lab shot is on. */
-  stage(form: FormName): void {
+  stage(form: FormName, project?: string): void {
+    this.project = project;
     this.relay.want(form);
   }
 
   /** Lights some parts of the form and leaves the rest in the dark. None means all of it. */
   light(parts: readonly string[]): void {
+    if (parts.join() !== this.lit.join()) this.workshop.make(false);
     this.lit = parts;
   }
 
   /** Turns the knob of the form in view to a stop. Without one, the form goes its own way. */
   turn(stop: number | undefined): void {
+    if (stop !== undefined && this.held !== undefined && stop !== this.held)
+      this.workshop.make(false);
     this.held = stop;
   }
 
@@ -1308,6 +1359,7 @@ export class Hall {
       all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
+    this.tend(dt);
     const door = this.trip instanceof Trip ? lightAt(this.trip.door) : doorInView(this.view);
     lightDoors(uniforms.uDoors.value, door, this.options.reducedMotion ? 9 : dt);
     this.furnish(dt);
@@ -1918,11 +1970,12 @@ export class Hall {
     const scrolls = from !== to;
     const walked = travel(view.blend);
     if (!this.trip) {
-      if (scrolls && prepared.has(from) && prepared.has(to)) {
+      const start = setOut(this.here, from, to, place, prepared);
+      if (start === "follow") {
         const at = this.here === to ? 1 : 0;
         if (at !== walked) this.trip = wayFrom(from, to, at);
         this.leftFrom = undefined;
-      } else if (!scrolls && place !== this.here && prepared.has(place)) {
+      } else if (start === "leave") {
         // It was not there when the page changed. By now somebody reads, and nothing should move.
         if (this.wish.seconds > PATIENCE) return this.blinkTo(place, dt, false);
         this.leave();
@@ -1964,7 +2017,7 @@ export class Hall {
     if (trip instanceof Climb && trip.place === "surface") this.surroundings.under(trip.building);
     this.moveTo(trip.place);
     if (!(trip instanceof Trip)) this.passage.hide();
-    else if (trip.place === trip.from) this.passage.leave(trip.door);
+    else if (trip.place === trip.from) this.passage.leave(trip.door, trip.floor);
     else this.passage.arrive(mouthFor(end), DOORS[lightAt(trip.door)]!.tint);
     uniforms.uVeil.value = trip.veil;
     this.stepInto(now);

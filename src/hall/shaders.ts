@@ -68,7 +68,9 @@ vec3 lampLight(vec3 p) {
 vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }
 vec3 lightFrom(vec3 a, vec3 p) {
   if (uWell > .5) return wellLight(a, p);
-  return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z;
+  // No sky behind the wall: the bake has the passages stand in the open, where the moon shines on them.
+  float open = 1. - .96 * smoothstep(15.1, 15.5, length(p.xz));
+  return skyLight(a.x) * open + lampLight(p) * a.y + uGlow * uHolo * a.z;
 }
 // What the torch sends toward a point: a bright middle, a cone around it, and a little beside that.
 const vec3 TORCH = vec3(1., .93, .80);

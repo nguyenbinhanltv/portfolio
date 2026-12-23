@@ -40,7 +40,13 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
     </section>
   ))}
 
-  <section class="solid" id="lab" data-view="lab" data-form={chosen[0] && formOf(chosen[0].data)}>
+  <section
+    class="solid"
+    id="lab"
+    data-view="lab"
+    data-form={chosen[0] && formOf(chosen[0].data)}
+    data-project={chosen[0]?.id}
+  >
     <div class="wrap">
       <h2>Lab</h2>
       <Rows projects={chosen} />

@@ -17,6 +17,7 @@ const form = all[0] && formOf(all[0].data);
   title="Lab: 3D and AI tools for making games"
   description="Personal projects by An Nguyen, a solution architect who also builds 3D and AI tools for people who make games."
   picture={form}
+  place="workshop"
   shows={all[0]?.data.title}
   about={(home) =>
     listPage(
@@ -28,7 +29,14 @@ const form = all[0] && formOf(all[0].data);
     )
   }
 >
-  <section class="solid list" id="top" data-view="lab" data-form={form}>
+  <section
+    class="solid list"
+    id="top"
+    data-view="lab"
+    data-place="workshop"
+    data-form={form}
+    data-project={all[0]?.id}
+  >
     <div class="wrap">
       <h1>Lab</h1>
       {all.length > MANY && (

@@ -36,12 +36,14 @@ UPLIGHTS = {-63: 1.0, -45: 0.75, -27: 0.22, -9: 0.5, 9: 0.18, 27: 0.55, 45: 0.35
 # The same as in build.py and archive.py.
 PORTALS = (-18, 36, 54, -54)
 EXIT = 18
+# The one upstairs in the hall, and its floor.
+UPSTAIRS, FLOOR, LIFT = 18, 5.7, 3.3
 
 
-def corridor(deg, high=4.2):
+def corridor(deg, high=4.2, floor=0.0):
     """Behind a portal: a lamp at the far end, and one close to the way in."""
-    area("warm", polar(24.5, deg, high - 0.5), polar(19, deg, 1.0), (2.6, 0.3), 420)
-    area("warm", polar(17.6, deg, high - 0.45), polar(17.6, deg, 0), (2.6, 0.1), 60)
+    area("warm", polar(24.5, deg, floor + high - 0.5), polar(19, deg, floor + 1.0), (2.6, 0.3), 420)
+    area("warm", polar(17.6, deg, floor + high - 0.45), polar(17.6, deg, floor), (2.6, 0.1), 60)
 
 
 def hall():
@@ -52,6 +54,7 @@ def hall():
             area("warm", polar(12.6, deg, 5.3), polar(13.3, deg, 0), (1.7, 0.06), 22)
     for deg in PORTALS:
         corridor(deg)
+    corridor(UPSTAIRS, LIFT, FLOOR)
     for deg, k in ((135, 0.5), (153, 0.3), (207, 0.45), (225, 0.6)):       # the pillars beside the gate
         area("warm", polar(13.75, deg, 0.5), polar(14.3, deg, 5), (0.55, 0.12), 120 * k)
         side = 9 if deg < 180 else -9
@@ -162,6 +165,26 @@ def vault():
     area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 26)
 
 
+def workshop():
+    """Lamps under the long shelf, over it, on the benches and on every plinth, and the fire in the kiln."""
+    for deg in range(-108, 109, 18):
+        k = (1.0, 0.55, 0.85, 0.35, 1.1)[(deg // 18 * 2) % 5]
+        if deg not in (54, 18):
+            area("warm", polar(14.02, deg, 3.10), polar(14.1, deg, 0.9), (3.3, 0.06), 72 * k)
+        area("warm", polar(14.55, deg, 5.34), polar(13.9, deg, 9.5), (3.2, 0.06), 66 * k * k)
+    for deg in (34, -43, 70, -63, -22, 88, -83, 12, 106, -103):  # PLINTHS
+        spot = area("warm", polar(12.6, deg, 6.95), polar(8.9, deg, 0.4), (0.22, 0.22), 58)
+        spot.data.spread = math.radians(26)
+    area("warm", polar(13.0, 18, 0.95), polar(9, 18, 0.1), (0.85, 0.9), 190)
+    for deg, x in ((36, -1.35), (0, 1.5), (-18, 1.2), (-54, -1.3), (72, 0.9), (-72, -0.4)):            # on_bench
+        at = polar(13.77, deg, 1.37) + polar(1, deg + 90) * x
+        area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 16)
+    corridor(54, 3.4)
+    for deg, k in ((144, 0.8), (162, 0.5), (198, 0.6), (216, 0.9)):
+        area("warm", polar(13.0, deg, 0.4), polar(14.6, deg, 5), (0.6, 0.12), 70 * k)
+    area("warm", (0, -13.5, 3.93), (0, -13.7, 0), (1.2, 0.08), 60)
+
+
 def surface():
     """Sodium lamps around the terrace and over the door. What glows is the oculus: the hall under it."""
     for deg in (-82, -47, 47, 82, 131, 229):
@@ -171,7 +194,7 @@ def surface():
     disc.data.shape = "ELLIPSE"
 
 
-PLACES = {"surface": surface, "hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "vault": vault, "shaft": shaft}
+PLACES = {"surface": surface, "workshop": workshop, "hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "vault": vault, "shaft": shaft}
 
 
 def build():

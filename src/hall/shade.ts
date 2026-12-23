@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { list, type Uniforms } from "./uniforms";
+import type { Uniforms } from "./uniforms";
 import { MAX_NODES } from "./shaders";
 
 /** The two rings of the rig over the basin: how far out their dots shine, and how high they hang. */

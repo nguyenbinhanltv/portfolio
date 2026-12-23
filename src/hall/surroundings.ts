@@ -101,7 +101,8 @@ export class Surroundings {
     openSky(building.room, this.open);
     this.floor.wear(building.assets);
     this.uniforms.uLightScale.value.copy(building.assets.lightScale);
-    const { lamps, ripples, sharp } = roomOf(name);
+    const { lamps, ripples, sharp, boards } = roomOf(name);
+    this.uniforms.uBoards.value = Number(!!boards);
     this.uniforms.uLampTint.value.fromArray(lamps);
     this.uniforms.uRippled.value = ripples;
     this.uniforms.uSharp.value.fromArray(sharp);
