@@ -63,7 +63,7 @@ import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
-import { Rain, rainAt, SET_IN } from "./rain";
+import { Rain, rainAt, SET_IN, soak } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { Shade } from "./shade";
@@ -1092,12 +1092,13 @@ export class Hall {
     this.shade.step(real, this.projectors.aims, busy || paper ? undefined : this.finger());
     this.blueprint.step(real, this.pointer, camera, this.storm.since);
     if (!this.options.reducedMotion) {
-      const { uRain } = uniforms;
+      const { uRain, uSoaked } = uniforms;
       // A link may begin with a high load. Then it already pours when the hall lights up.
       const opening = this.intro < 4.6;
       const goal = this.intro > 2.6 ? rainAt(this.options.load()) : 0;
       uRain.value += (goal - uRain.value) * toward(dt, opening ? 2.5 : 1 / SET_IN);
-      this.rain.fall(uRain.value);
+      uSoaked.value = this.quality.rain ? soak(uSoaked.value, uRain.value, dt) : 0;
+      this.rain.fall(uRain.value, uSoaked.value);
       this.floor.water.rain = uRain.value;
       if (this.warm) this.floor.water.step(renderer, uniforms.uT.value, dt);
       uniforms.uStir.value = this.floor.water.unrest;
@@ -1117,7 +1118,12 @@ export class Hall {
       this.floor.close = uOther.value.y > 0.02;
       const hide: THREE.Object3D[] = [this.architecture.dust, this.rain.mesh];
       if (other.shows) hide.push(knot.mesh, knot.ring);
+      // Nor is the water on the glass seen in the small mirror picture.
+      const { uSoaked } = this.uniforms;
+      const wet = uSoaked.value;
+      uSoaked.value = 0;
       other.draw(() => this.floor.reflect(renderer, this.scene, camera, hide));
+      uSoaked.value = wet;
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);

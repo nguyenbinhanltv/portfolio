@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Drops, DROPS } from "./drops";
+import { AROUND_DROPS, Drops, DROPS } from "./drops";
 import type { Iris } from "./iris";
 import type { Quality } from "./quality";
 import { AIR_LIGHT } from "./shaders";
@@ -12,6 +12,14 @@ varying vec2 vU;
 void main() {
   vU = uv;
   gl_Position = vec4(position.xy, 0., 1.);
+}`;
+
+const lensVertex = /* glsl */ `
+${AROUND_DROPS}
+varying vec2 vU;
+void main() {
+  vU = aroundDrops(uv);
+  gl_Position = vec4(vU * 2. - 1., 0., 1.);
 }`;
 
 const downFragment = /* glsl */ `
@@ -169,10 +177,14 @@ const target = (options: THREE.RenderTargetOptions = {}) =>
 const lightTarget = (compact: boolean) =>
   target(compact ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : {});
 
-const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmentShader: string) =>
+const material = <U extends Record<string, THREE.IUniform>>(
+  uniforms: U,
+  fragmentShader: string,
+  vertex = vertexShader,
+) =>
   new THREE.ShaderMaterial({
     uniforms,
-    vertexShader,
+    vertexShader: vertex,
     fragmentShader,
     depthTest: false,
     depthWrite: false,
@@ -224,6 +236,9 @@ export class Post {
   private readonly soft;
   private readonly gather;
   private readonly lens;
+  /** The same shader again, for the few places where a drop is. */
+  private readonly wetLens;
+  private readonly patches = new THREE.Mesh(new THREE.InstancedBufferGeometry());
   private readonly focus;
 
   constructor(
@@ -279,24 +294,29 @@ export class Post {
       { ...airSize, tAirLight: { value: this.airLight.texture } },
       gatherFragment,
     );
-    this.lens = material(
-      {
-        ...this.focus,
-        ...this.drops.uniforms,
-        tGlass: { value: this.glass.texture },
-        tGlow: { value: this.downs[2]!.texture },
-        tScene: { value: this.main.texture },
-        tSoft: { value: this.blurred.texture },
-        tBloom: { value: this.ups[0]!.texture },
-        ...airSize,
-        // In a corner of the half-size picture, which has done its work by then.
-        tGathered: { value: this.halved.texture },
-        uHalfSize: { value: new THREE.Vector2(1, 1) },
-        uT: uniforms.uT,
-        uAspect: { value: 1 },
-      },
-      lensFragment,
-    );
+    const lens = {
+      ...this.focus,
+      ...this.drops.uniforms,
+      tGlass: { value: this.glass.texture },
+      tGlow: { value: this.downs[2]!.texture },
+      tScene: { value: this.main.texture },
+      tSoft: { value: this.blurred.texture },
+      tBloom: { value: this.ups[0]!.texture },
+      ...airSize,
+      // In a corner of the half-size picture, which has done its work by then.
+      tGathered: { value: this.halved.texture },
+      uHalfSize: { value: new THREE.Vector2(1, 1) },
+      uT: uniforms.uT,
+      uAspect: { value: 1 },
+    };
+    this.wetLens = material(lens, lensFragment, lensVertex);
+    this.lens = material({ ...lens, uWet: { value: 0 } }, lensFragment, lensVertex);
+    this.patches.material = this.wetLens;
+    const { index, attributes } = this.quad.geometry;
+    this.patches.geometry.setIndex(index);
+    this.patches.geometry.setAttribute("position", attributes.position!);
+    this.patches.geometry.setAttribute("uv", attributes.uv!);
+    this.patches.frustumCulled = false;
   }
 
   /** Builds all shaders, so that the first frame does not wait for them. */
@@ -413,6 +433,14 @@ export class Post {
       this.pass(renderer, up, source);
     }
     this.pass(renderer, lens, onto);
+    const drops = this.drops.uniforms.uWet.value;
+    if (!drops) return;
+    // Over the finished picture, only where the drops are.
+    this.patches.geometry.instanceCount = drops;
+    const clears = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.render(this.patches, this.camera);
+    renderer.autoClear = clears;
   }
 
   private pass(
