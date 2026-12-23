@@ -165,8 +165,66 @@ nav [aria-current] {
   font-weight: 500;
   font-stretch: 115%;
 }
-.name svg {
+#mark svg {
+  display: block;
   height: 1.05em;
+  overflow: visible;
+}
+/*
+ * The crossbar shows how the system is doing, see src/app/mark.ts. It is drawn where it lies after a
+ * fall. Up in the letter it has the colour of the letter.
+ */
+#mark .bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  /* Falls like a thing, hits the floor and jumps twice. */
+  --drops: linear(
+    0,
+    0.03 10%,
+    0.13 20%,
+    0.3 30%,
+    0.53 40%,
+    0.83 50%,
+    1 55%,
+    0.92 61%,
+    0.89 67%,
+    0.92 73%,
+    1 79%,
+    0.97 85%,
+    1 91%,
+    0.99 96%,
+    1
+  );
+}
+#mark:is(.whole, .sags) .bar {
+  translate: var(--lift);
+  rotate: var(--turn);
+  fill: var(--ink);
+}
+#mark.sags .bar {
+  rotate: calc(var(--turn) - 9deg);
+  fill: var(--hot);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #mark .bar {
+    transition:
+      translate 0.85s var(--drops),
+      rotate 0.75s var(--drops),
+      fill 0.2s;
+  }
+  /* On its way back it keeps its colour until it has closed the letter. */
+  #mark.whole .bar {
+    transition:
+      translate 0.9s cubic-bezier(0.3, 1.35, 0.5, 1),
+      rotate 0.9s cubic-bezier(0.3, 1.5, 0.5, 1),
+      fill 0.6s 0.7s;
+  }
+  #mark.sags .bar {
+    transition:
+      translate 0.9s cubic-bezier(0.3, 1.35, 0.5, 1),
+      rotate 1.6s cubic-bezier(0.3, 2, 0.5, 1),
+      fill 0.6s;
+  }
 }
 .cta,
 .scenario button {

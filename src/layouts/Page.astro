@@ -8,6 +8,7 @@ import "../styles/site.css";
 import { profile } from "../content/profile";
 import { published } from "../content/note";
 import { written, type Home } from "../content/schema";
+import { LIFT } from "../app/mark";
 import { FIRST_FILES, hallUrl } from "../hall/files";
 
 interface Props {
@@ -27,6 +28,7 @@ const base = import.meta.env.BASE_URL;
 /** Browsers keep an icon for up to a year. A new number makes them ask again. See scripts/icons.mjs. */
 const ICONS = "v=2";
 const mark = drawing.replace("<svg", '<svg aria-hidden="true"');
+const lift = `--lift: ${LIFT.x}px ${LIFT.y}px; --turn: ${LIFT.turn}deg`;
 const notes = published(await getCollection("notes"));
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
 const files = FIRST_FILES.map((file) => hallUrl(base, file));
@@ -96,7 +98,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     </a>
     <nav aria-label="Main">
       <a class="name" href={base} data-astro-prefetch="viewport">
-        <Fragment set:html={mark} />
+        <span id="mark" style={lift} set:html={mark} transition:persist />
         {profile.name}
       </a>
       <a class="wide" href={`${base}work/`} aria-current={at("work")}>

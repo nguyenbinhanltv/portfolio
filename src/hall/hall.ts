@@ -225,6 +225,8 @@ export class Hall {
   private readonly shines: Shines;
   /** How much of the light of the hall is missing, 0 to 1. */
   private night = 0;
+  /** Whether the page has given the canvas another size since the last picture. */
+  private outgrown = false;
   private readonly blueprint: Blueprint;
   private readonly spark: Spark;
   private readonly answer: Spark;
@@ -411,7 +413,12 @@ export class Hall {
 
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    // Browsers report a new size after the picture of that moment is drawn. To fit the canvas then
+    // would empty it, and the hall would be gone for as long as somebody drags the window.
+    new ResizeObserver(() => {
+      if (this.request) this.outgrown = true;
+      else this.resize();
+    }).observe(canvas);
     addEventListener("pointermove", (e) => this.point(e), { passive: true });
     for (const sign of ["pointermove", "pointerdown", "keydown", "scroll", "focus"])
       addEventListener(sign, () => this.attention.notice(performance.now()), { passive: true });
@@ -949,6 +956,7 @@ export class Hall {
       if (!this.pace.due(now, this.moving, watched)) return;
       // Slow on purpose is no reason to draw less.
       if (watched && this.warm) this.governor.frame(now - this.last);
+      if (this.outgrown) this.resize();
       this.frame((now - this.last) / 1000);
       this.last = now;
     };
@@ -1573,6 +1581,7 @@ export class Hall {
   }
 
   private resize(): void {
+    this.outgrown = false;
     const { canvas } = this.options;
     this.measure(
       Math.max(1, canvas.clientWidth),

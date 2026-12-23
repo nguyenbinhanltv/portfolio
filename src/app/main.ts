@@ -37,6 +37,7 @@ import { openAhead } from "./ahead";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { litBy } from "./lit";
+import { markOf } from "./mark";
 import { Pour } from "./pour";
 import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
@@ -52,6 +53,7 @@ const stage = byId("stage");
 const canvas = byId<HTMLCanvasElement>("hall");
 const labels = byId("labels");
 const dock = byId("dock");
+const mark = byId("mark");
 const loadInput = byId<HTMLInputElement>("load");
 const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
@@ -314,6 +316,7 @@ async function print(): Promise<void> {
           note: button.lastElementChild!.textContent!,
           level: button.className,
         })),
+        mark: markOf(world),
       },
       !touch,
     );
@@ -650,6 +653,8 @@ function readout(onPaper = false): void {
   const wanted = !replay && !limitInput.checked && def.nodes.some((n) => nodes[n.id]!.strain > 0.2);
   limitInput.classList.toggle("wanted", wanted);
   measureNames();
+  // Until the hall stands the logo is as everybody knows it, with the crossbar on the floor.
+  if (hall?.standing || stills) put(mark, "className", markOf(world));
   const ready = !!hall?.standing;
   if (printButton.hidden === ready) printButton.hidden = !ready;
 }
