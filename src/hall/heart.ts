@@ -20,11 +20,16 @@ const FADES = 1;
 /** How much is left of the pulse after an outage of a single service. */
 const SOFT = 0.55;
 
-/** Needs `uBeat`: seconds since the pulse started, and its strength. `t`: when it comes by here. */
+/**
+ * Needs `uBeat`: seconds since the pulse started, its strength, and seconds until the next one, or 0
+ * if it is the only one. `t`: when it comes by here.
+ */
 export const HEART_GLSL = /* glsl */ `
-uniform vec2 uBeat;
+uniform vec3 uBeat;
 float beatAt(float t) {
-  vec2 since = vec2(uBeat.x - t, uBeat.x - t - ${SECOND.toFixed(2)});
+  float first = uBeat.x - t;
+  if (uBeat.z > 0.) first = mod(first, uBeat.z);
+  vec2 since = vec2(first, first - ${SECOND.toFixed(2)});
   vec2 glow = smoothstep(vec2(0.), vec2(.06), since) * exp(-5.5 * max(since, 0.));
   return uBeat.y * (glow.x + .6 * glow.y);
 }`;
@@ -70,6 +75,23 @@ export function journey(
           from[there] = here;
         }
     }
+  return { reach, from };
+}
+
+/** Tells the shaders when a pulse from this shape is at each other one. */
+export function spread(
+  { uReach, uEnds, uC }: Pick<Uniforms, "uReach" | "uEnds" | "uC">,
+  def: SystemDef,
+  first: number,
+): { reach: number[]; from: number[] } {
+  const { reach, from } = journey(def, uC.value, first);
+  reach.forEach((then, i) => (uReach.value[i] = then));
+  uEnds.value.forEach((ends, k) => {
+    const link = def.links[k];
+    const when = (id: string) => reach[def.nodes.findIndex((n) => n.id === id)]!;
+    if (link) ends.set(when(link.from), when(link.to));
+    else ends.set(99, 99);
+  });
   return { reach, from };
 }
 
@@ -133,6 +155,8 @@ export function recoveryAt(
 export class Heart {
   /** The light that runs with the pulse, on its longest way. */
   readonly fire: Fire = { ...newFire(), pace: 16 };
+  /** Whether it is on its way. */
+  beating = false;
   private readonly falls: Change[] = [];
   private readonly returns: Change[] = [];
   private readonly down = new Set<string>();
@@ -169,7 +193,9 @@ export class Heart {
   }
 
   private quiet(): void {
-    this.uniforms.uBeat.value.set(0, 0);
+    // Otherwise it is the pulse of a system at rest.
+    if (this.beating) this.uniforms.uBeat.value.set(0, 0, 0);
+    this.beating = false;
     this.fire.power = 0;
   }
 
@@ -182,9 +208,9 @@ export class Heart {
     this.clock = at;
   }
 
-  /** Whether it is on its way. */
-  get beating(): boolean {
-    return this.uniforms.uBeat.value.y > 0;
+  /** Whether an outage is not over yet, or is shown again. */
+  get busy(): boolean {
+    return this.falls.length > 0 || this.shown !== undefined;
   }
 
   /** Whether this one is back, but the pulse has not been there yet. */
@@ -236,7 +262,8 @@ export class Heart {
     }
     const big = this.now!.fallen.size >= enough(def);
     const power = big ? 1 : SOFT;
-    uBeat.value.set(this.since, power);
+    uBeat.value.set(this.since, power, 0);
+    this.beating = true;
     this.carry(power);
     const from = Math.max(before, -1e-6);
     def.nodes.forEach(({ id }, i) => {
@@ -259,19 +286,11 @@ export class Heart {
   }
 
   private plan(def: SystemDef, first: number): void {
-    const { uReach, uEnds, uC } = this.uniforms;
-    const { reach, from } = journey(def, uC.value, first);
+    const { reach, from } = spread(this.uniforms, def, first);
     def.nodes.forEach(({ id }, i) => this.reach.set(id, reach[i]!));
     this.lasts = Math.max(...reach);
     this.way = [];
     for (let i = reach.indexOf(this.lasts); i >= 0; i = from[i]!) this.way.unshift(i);
-    reach.forEach((then, i) => (uReach.value[i] = then));
-    uEnds.value.forEach((ends, k) => {
-      const link = def.links[k];
-      const when = (id: string) => reach[def.nodes.findIndex((n) => n.id === id)]!;
-      if (link) ends.set(when(link.from), when(link.to));
-      else ends.set(99, 99);
-    });
   }
 
   /** Takes the light along, and lets it go out where the way ends. */

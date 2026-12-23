@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
 import { HAND, SHADE_GLSL } from "./shade";
+import { HEART_GLSL } from "./heart";
 import type { Layout } from "./shapes";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
@@ -16,9 +17,10 @@ const vertex = /* glsl */ `
 ${HALL}
 ${RISING}
 ${SHADE_GLSL}
+${HEART_GLSL}
 attribute vec2 aBeam; // number of the shape, and which of its lamps
 uniform vec4 uAim[${MAX_NODES}]; // where the shape hangs, and how much of the light is on
-uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uAway;
+uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uReach[${MAX_NODES}], uAway;
 uniform vec4 uPlan;
 varying vec3 vAt; // x metres across, y along, z metres from the middle to the edge
 varying vec4 vState;
@@ -43,6 +45,8 @@ void main() {
   float lives = 1. - smoothstep(.02, .75, s.y);
   lives *= s.y > .02 && s.y < .75 ? step(.45, h1(vec2(floor(uT * 26.), aBeam.x + 3.))) : 1.;
   float on = aim.w * lives * mains(from) * mix(.12, 1., uLit[k]) * smoothstep(.25, 0., uAway);
+  // A lamp lights up as the pulse comes by its shape.
+  if (uBeat.y > 0.) on *= 1. + 1.3 * beatAt(uReach[k]);
   // Close to the eye it would only be fog, and there is no light on paper.
   on *= smoothstep(2.2, 5., distance(cameraPosition, aim.xyz)) * smoothstep(1.5, 0., uPlan.w);
   // Seen along its own way it has no side to show.
