@@ -121,6 +121,13 @@ const ON_ROOF: Record<Layout, Pose> = {
     ...{ shift: 0.19, lift: 0, pan: 0 },
   },
 };
+/** Pixels for the message to write, with its title and all that stands below it. */
+const LETTER = 442;
+/** How far down an upright picture the bright edge of the oculus reaches, as a part of its height. */
+const EDGE = 0.385;
+/** On short phones the title would stand on that edge. Then the picture moves up, as far as the menu lets it. */
+const overTheWords = ({ height, hidden = 0 }: Frame) =>
+  Math.min(0.13, Math.max(0, EDGE - 1 + (LETTER + hidden) / height));
 /** Whether this is a view of the shaft, where no system stands. */
 const isDeep = (name: string) => name === "bottom" || name.startsWith("storey-");
 
@@ -179,7 +186,11 @@ export function gathered(view: View, section: "lab" | "about"): number {
 }
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
-  if (name === "contact" && frame.roof) return { ...ON_ROOF[frame.layout] };
+  if (name === "contact" && frame.roof) {
+    const pose = { ...ON_ROOF[frame.layout] };
+    if (frame.layout === "tall") pose.lift += overTheWords(frame);
+    return pose;
+  }
   // A system over its table is called "warranty+table".
   const [system, table] = name.split("+") as [string, string?];
   const pose = { ...(POSES[system] ?? POSES[OPENING]!), pan: 0 };

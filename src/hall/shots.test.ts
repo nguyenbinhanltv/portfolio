@@ -143,6 +143,18 @@ describe("shots", () => {
     }
   });
 
+  it("moves the roof up on short phones, where the last title would stand on its bright edge", () => {
+    const lift = (height: number, hidden = 0) =>
+      poseFor(at("contact"), { ...phone, height, hidden, roof: true }).lift;
+    expect(lift(844)).toBe(lift(1000));
+    expect(lift(664)).toBeGreaterThan(lift(844) + 0.03);
+    expect(lift(568)).toBeGreaterThan(lift(664));
+    // Behind the bar of the browser nothing can stand.
+    expect(lift(844, 180)).toBeGreaterThan(lift(844));
+    // The lights of the valley stay in the picture.
+    expect(lift(480)).toBeLessThan(0.3);
+  });
+
   it("travels from one shot to the next", () => {
     const [a, b] = systems.map((s) => s.slug) as [string, string];
     for (const frame of [desktop, phone]) {

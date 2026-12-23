@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { skills } from "../content/skills";
 import { MOST, without } from "./letter";
-import { readSkills, skillsIn, verdict, writeSkills } from "./match";
+import { fileName, readSkills, skillsIn, verdict, writeSkills } from "./match";
 
 const names = (text: string) => skillsIn(text).map(({ name }) => name);
+
+describe("the page that somebody keeps", () => {
+  it("has a name that every system takes for a file", () => {
+    expect(fileName(15, 13)).toBe("An Nguyen, solution architect - 13 of 15 skills");
+    expect(fileName(0, 0)).toBe("An Nguyen, solution architect");
+    for (const [asked, shown] of [
+      [0, 0],
+      [1, 0],
+      [94, 51],
+    ] as const)
+      expect(fileName(asked, shown)).not.toMatch(/[\\/:*?"<>|]/);
+  });
+});
 
 describe("the skills in a job description", () => {
   it("knows every skill by its own name, and gives each an address of its own", () => {

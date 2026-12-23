@@ -17,6 +17,10 @@ export function readSkills(hash: string): Skill[] {
   return [...new Set(ids)].flatMap((id) => skills.filter((skill) => skill.id === id));
 }
 
+/** The name of the file, when somebody keeps the result. Some systems allow no colon or slash in it. */
+export const fileName = (asked: number, shown: number) =>
+  `An Nguyen, solution architect${asked ? ` - ${shown} of ${asked} skills` : ""}`;
+
 /** What comes of it, in a sentence. */
 export function verdict(asked: number, shown: number): string {
   if (shown === 0)

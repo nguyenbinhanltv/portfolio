@@ -1,6 +1,6 @@
 /** The page that reads a job description. It takes the rows it asks for, and names what is missing. */
 import type { Skill } from "../content/skills";
-import { readSkills, skillsIn, verdict, writeSkills } from "./match";
+import { fileName, readSkills, skillsIn, verdict, writeSkills } from "./match";
 import { listed } from "./pair";
 // Fetched later, it would bring a file of its own into every page.
 import { ask, without } from "./letter";
@@ -15,11 +15,14 @@ const touch = matchMedia("(hover: none)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 let read: (() => void) | undefined;
+/** Gets the page ready for paper. Browsers name the file after the title. */
+let print: (() => void) | undefined;
 
 function setUp(section: HTMLElement): void {
   const form = section.querySelector("form")!;
   const field = form.querySelector("textarea")!;
-  const [example, clear, send] = [...form.querySelectorAll("button")] as [
+  const [example, clear, send, keep] = [...form.querySelectorAll("button")] as [
+    HTMLButtonElement,
     HTMLButtonElement,
     HTMLButtonElement,
     HTMLButtonElement,
@@ -52,7 +55,7 @@ function setUp(section: HTMLElement): void {
     lacks.querySelector("span")!.textContent = `Not on this site: ${listed(missing)}.`;
     clear.hidden = !typed;
     example.hidden = typed;
-    send.hidden = !asked.length;
+    send.hidden = keep.hidden = !asked.length;
     // The hall shows the first row, wherever the pointer was.
     dispatchEvent(new Event("scroll"));
   };
@@ -103,6 +106,14 @@ function setUp(section: HTMLElement): void {
     }
     setTimeout(() => (send.textContent = "Copy link"), SAID);
   });
+  keep.addEventListener("click", () => window.print());
+  print = () => {
+    const usual = document.title;
+    document.title = fileName(asked.length, asked.length - missing.length);
+    addEventListener("afterprint", () => (document.title = usual), { once: true });
+    // Whoever holds the page can open the same result again.
+    section.querySelector<HTMLAnchorElement>(".sheet .live-at")!.href = location.href;
+  };
   lacks.querySelector("a")!.addEventListener("click", () => {
     ask(without(missing));
   });
@@ -117,8 +128,9 @@ function setUp(section: HTMLElement): void {
 }
 
 document.addEventListener("astro:page-load", () => {
-  read = undefined;
+  read = print = undefined;
   const section = document.querySelector<HTMLElement>("main > .match");
   if (section) setUp(section);
 });
 addEventListener("hashchange", () => read?.());
+addEventListener("beforeprint", () => print?.());
