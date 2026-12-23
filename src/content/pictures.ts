@@ -13,6 +13,8 @@ const ROOMS: Partial<Record<PlaceName, string>> = {
 const FIGURES: Record<FormName, string> = {
   walker: "a walking figure",
   pixels: "a lantern made of pixels",
+  blades: "a swordsman with a fan of five blades at his back",
+  storm: "a seal with three planted weapons and a bolt of lightning",
   gauge: "a round gauge",
   lattice: "a lattice of points",
   level: "the steps of a game level",

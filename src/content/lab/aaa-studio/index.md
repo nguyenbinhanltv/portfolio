@@ -13,6 +13,7 @@ featured: 1
 published: true
 rights: own
 links:
+  - { label: Website, href: "https://studio3d.alandev.io.vn/" }
   - { label: Source, href: "https://github.com/nguyenbinhanltv/aaa-studio" }
 steps:
   - name: One shared stage

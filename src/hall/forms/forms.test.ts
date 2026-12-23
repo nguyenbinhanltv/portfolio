@@ -4,12 +4,16 @@ import { poseFor } from "../shots";
 import { FORMS, type FormName } from "./registry";
 import { Relay } from "./relay";
 import { BONES_PER_PART, MAX_PARTS } from "./types";
-import { type Cut, cut } from "./worker";
+import { type Cut, cut, LOAD } from "./worker";
 
 const COUNT = 8000;
 
 describe.each(Object.keys(FORMS) as FormName[])("%s", (name) => {
-  const { info, rest, facing } = cut({ name, count: COUNT });
+  const { info, rest, facing } = cut(FORMS[name], { name, count: COUNT });
+
+  it("comes from the file that visitors load", async () => {
+    expect(await LOAD[name]()).toBe(FORMS[name]);
+  });
 
   it("stays inside the size it claims, over the water", () => {
     expect(info.size.tall).toBeLessThanOrEqual(5.3);

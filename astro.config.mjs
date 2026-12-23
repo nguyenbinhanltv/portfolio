@@ -46,5 +46,7 @@ export default defineConfig({
   vite: {
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
     plugins: [bareShaders, bareThree],
+    // Lets the thread that cuts the forms load each one from a file of its own.
+    worker: { format: "es" },
   },
 });
