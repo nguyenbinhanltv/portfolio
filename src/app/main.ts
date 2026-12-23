@@ -4,6 +4,7 @@ import type { NodeKind, SystemDef } from "../content/types";
 import { hallUrl, isSmall } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
+import type { Shining } from "../hall/shine";
 import { neighbours } from "../hall/pick";
 import { dip, OPENING, type View } from "../hall/shots";
 import { hourOf } from "../hall/sky";
@@ -35,6 +36,7 @@ import { holding } from "./holding";
 import { openAhead } from "./ahead";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
+import { litBy } from "./lit";
 import { Pour } from "./pour";
 import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
@@ -467,9 +469,10 @@ const percent = (share: number) => `${(share * 100).toFixed(share > 0.9995 ? 0 :
 
 /** Where the titles stand on screen, with room around them for the line on the water. */
 let titles: { left: number; right: number; top: number; bottom: number }[] = [];
+let headings: HTMLElement[] = [];
 function measureTitles(): void {
   const { offsetWidth: wide, offsetHeight: tall } = otherButton;
-  titles = [...document.querySelectorAll("main :is(h1, h2)")].map((title) => {
+  titles = headings.map((title) => {
     const words = document.createRange();
     words.selectNodeContents(title);
     const { left, right, top, bottom } = words.getBoundingClientRect();
@@ -482,6 +485,23 @@ function measureTitles(): void {
   });
 }
 
+/** The light on each title, as it was written last. */
+const lit = new WeakMap<HTMLElement, string>();
+
+/** The titles stand in the hall, so its lights fall on them. At rest they are plain text. */
+function lightTitles(shining: Shining): void {
+  const calm = shining.lights.length === 0 && shining.left > 0.995;
+  for (const title of headings) {
+    if (calm && !lit.get(title)) continue;
+    const box = title.getBoundingClientRect();
+    const seen = box.bottom > 0 && box.top < innerHeight;
+    const picture = seen ? litBy(box, shining) : "";
+    if (picture === lit.get(title)) continue;
+    lit.set(title, picture);
+    title.style.backgroundImage = picture;
+    title.classList.toggle("lit", picture !== "");
+  }
+}
 /** On paper stands what is, not what a tap would do. */
 function readout(onPaper = false): void {
   if (!world) return;
@@ -845,6 +865,8 @@ function mount(): void {
     if (reducedMotion) clip.controls = true;
     else clips.observe(clip);
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
+  // Only those with the hall behind them.
+  headings = sections.filter(stopOf).flatMap((s) => [...s.querySelectorAll<HTMLElement>("h1, h2")]);
   current = undefined;
   lists = sections
     .filter((s) => s.querySelector(".rows"))
@@ -892,6 +914,8 @@ async function openHall(): Promise<void> {
       nameSizes: () => nameSizes,
       onFrame: tick,
       onLabels(points, visible) {
+        // Reads places on the page, so it comes before anything is written.
+        if (hall) lightTitles(hall.shining);
         points.forEach(({ x, y }, i) => {
           const style = (labels.children[i] as HTMLElement).style;
           style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`;

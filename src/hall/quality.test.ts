@@ -39,10 +39,47 @@ describe("governor", () => {
     expect(g.rung).toBe(2);
   });
 
-  it("gives up when lowering quality does not help", () => {
+  it("gives everything back when lowering quality does not help", () => {
+    const rungs: number[] = [];
+    const g = new Governor(0, (rung) => rungs.push(rung));
+    feed(g, 33.3, 120);
+    expect(rungs).toEqual([1, 2, 0]);
+  });
+
+  it("gives a rung back after the computer was busy with something else", () => {
     const g = new Governor(0, () => {});
-    feed(g, 40, 60);
-    expect(g.rung).toBe(2);
+    feed(g, 40, 5);
+    expect(g.rung).toBe(1);
+    feed(g, 16.7, 8);
+    expect(g.rung).toBe(1);
+    feed(g, 16.7, 8);
+    expect(g.rung).toBe(0);
+  });
+
+  it("gives back what the last visit had lost", () => {
+    const g = new Governor(3, () => {});
+    feed(g, 16.7, 60);
+    expect(g.rung).toBe(0);
+  });
+
+  it("never climbs above the best, however restless the computer is", () => {
+    const rungs: number[] = [];
+    const g = new Governor(0, (rung) => rungs.push(rung));
+    for (let i = 0; i < 400; i++) feed(g, i % 5 < 2 ? 40 : 16.7, 4);
+    expect(Math.min(...rungs)).toBeGreaterThanOrEqual(0);
+    expect(rungs.length).toBeLessThan(20);
+  });
+
+  it("tries a rung that is too slow only twice", () => {
+    const rungs: number[] = [];
+    // This graphics card can do everything but the best picture.
+    let ms = 25;
+    const g = new Governor(0, (rung) => {
+      rungs.push(rung);
+      ms = rung === 0 ? 25 : 16.7;
+    });
+    for (let i = 0; i < 300; i++) feed(g, ms, 1);
+    expect(rungs).toEqual([1, 0, 1]);
   });
 });
 

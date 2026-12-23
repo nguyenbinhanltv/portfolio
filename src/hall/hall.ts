@@ -66,6 +66,7 @@ import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
+import { Shines, type Shining } from "./shine";
 import { LANDS, reaches, Shock } from "./shock";
 import { skyAt } from "./sky";
 import {
@@ -221,6 +222,9 @@ export class Hall {
   private readonly gates: Gates;
   private readonly blaze: Blaze;
   private readonly torch: Torch;
+  private readonly shines: Shines;
+  /** How much of the light of the hall is missing, 0 to 1. */
+  private night = 0;
   private readonly blueprint: Blueprint;
   private readonly spark: Spark;
   private readonly answer: Spark;
@@ -342,9 +346,9 @@ export class Hall {
     const tier = pickTier(gpu, coarsePointer);
     const rung = recallRung(gpu);
     this.quality = qualityFor(tier, rung);
-    this.governor = new Governor(rung, (lower) => {
-      this.quality = qualityFor(tier, lower);
-      rememberRung(gpu, lower);
+    this.governor = new Governor(rung, (now) => {
+      this.quality = qualityFor(tier, now);
+      rememberRung(gpu, now);
       this.resize();
     });
 
@@ -376,6 +380,7 @@ export class Hall {
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
     this.blaze = new Blaze(this.uniforms, reducedMotion);
     this.torch = new Torch(this.uniforms, reducedMotion);
+    this.shines = new Shines(this.uniforms);
     this.blueprint = new Blueprint(this.uniforms, reducedMotion);
     this.spark = new Spark(this.uniforms, COOL);
     this.answer = new Spark(this.uniforms, GOLD);
@@ -1042,6 +1047,8 @@ export class Hall {
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
     // The embers are light enough. A torch that wanders by itself would only wash out the words.
     const needed = this.pointing ? 1 : 1 - 0.8 * this.whirl.level;
+    // The spiral of embers is a lamp of its own.
+    this.night = dark * (1 - 0.8 * this.whirl.level);
     this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
     this.projectors.step(dt, def.nodes.length, this.layout);
     // On a shape the pointer means that shape, and does not stand in the light of another one.
@@ -1521,6 +1528,12 @@ export class Hall {
       this.height,
     );
     camera.updateMatrixWorld();
+  }
+
+  /** The lights that fall on the words of the page now. */
+  get shining(): Shining {
+    const { night, camera, width, height } = this;
+    return this.shines.read(this.world.def.nodes.length, night, camera, width, height);
   }
 
   /** The place of a name under its shape. */

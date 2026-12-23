@@ -1,4 +1,4 @@
-/** Picks a starting quality from the GPU name, then steps down if real frames run long. */
+/** Picks a starting quality from the GPU name, then follows how long real frames take. */
 export interface Quality {
   dpr: number;
   particles: number;
@@ -87,13 +87,21 @@ export const samplesFor = ({ msaa }: Quality, ratio: number): number =>
   ratio >= FINE ? Math.min(msaa, 2) : msaa;
 
 const FLOOR_FPS = 45;
+/** As good as every tick of a common screen. */
+const SMOOTH_FPS = 57;
 const WINDOW_MS = 2000;
+/** Smooth windows in a row before a lost rung is tried again. */
+const CALM_WINDOWS = 6;
 /** Gaps this long come from a hidden tab, not a slow GPU. */
 const PAUSE_MS = 250;
 
 /**
  * Two slow windows in a row cost one rung. If two rungs in a row gain under 5%, graphics are not
- * the bottleneck, so it stops.
+ * the bottleneck: phones that save power show 30 pictures a second whatever is in them. Then both
+ * come back, and it stops.
+ *
+ * Often the computer was only busy with something else. So after a calm while a lost rung comes back
+ * too. One that turns out too slow a second time is gone for the rest of the visit.
  */
 export class Governor {
   private frames: number[] = [];
@@ -101,12 +109,22 @@ export class Governor {
   private slow = 0;
   private before = 0;
   private useless = 0;
+  private calm = 0;
+  /** The rung that came back last, and the best one that is still allowed. */
+  private regained = -1;
+  private best = 0;
   private done = false;
 
   constructor(
     public rung: number,
-    private readonly onLower: (rung: number) => void,
+    private readonly onChange: (rung: number) => void,
   ) {}
+
+  private go(rung: number): void {
+    this.calm = this.slow = 0;
+    this.rung = rung;
+    this.onChange(rung);
+  }
 
   frame(ms: number): void {
     if (this.done) return;
@@ -131,13 +149,20 @@ export class Governor {
       this.before = 0;
       if (this.useless >= 2) {
         this.done = true;
+        this.go(this.rung - 2);
         return;
       }
     }
     if (fps >= FLOOR_FPS) {
       this.slow = 0;
+      this.calm = fps >= SMOOTH_FPS ? this.calm + 1 : 0;
+      if (this.calm < CALM_WINDOWS || this.rung <= this.best) return;
+      this.regained = this.rung - 1;
+      this.useless = 0;
+      this.go(this.regained);
       return;
     }
+    this.calm = 0;
     if (++this.slow < 2) return;
     this.slow = 0;
     if (this.rung >= LOWEST_RUNG) {
@@ -145,7 +170,8 @@ export class Governor {
       return;
     }
     this.before = fps;
-    this.onLower(++this.rung);
+    if (this.rung === this.regained) this.best = this.rung + 1;
+    this.go(this.rung + 1);
   }
 }
 

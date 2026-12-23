@@ -79,6 +79,24 @@ h3 {
   line-height: 1.3;
   margin-bottom: 6px;
 }
+/* A title in the lights of the hall, see src/app/lit.ts. */
+.lit {
+  background-clip: text;
+  color: #0000;
+}
+.lit a {
+  text-decoration-color: var(--ink);
+}
+.lit::selection,
+.lit a::selection {
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  .lit {
+    background: none !important;
+    color: CanvasText;
+  }
+}
 a {
   color: inherit;
   text-underline-offset: 4px;
