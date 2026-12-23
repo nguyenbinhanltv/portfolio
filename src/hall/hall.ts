@@ -64,6 +64,7 @@ import { Projectors } from "./projectors";
 import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
+import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { LANDS, reaches, Shock } from "./shock";
 import { skyAt } from "./sky";
@@ -206,6 +207,7 @@ export class Hall {
   private readonly lamps: Lamps;
   private readonly shock: Shock;
   private readonly projectors: Projectors;
+  private readonly shade: Shade;
   private readonly rain: Rain;
   private readonly storm: Storm;
   private readonly scar: Scar;
@@ -358,6 +360,7 @@ export class Hall {
     );
     this.shock = new Shock(this.uniforms);
     this.projectors = new Projectors(this.uniforms);
+    this.shade = new Shade(this.uniforms);
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
@@ -1041,6 +1044,10 @@ export class Hall {
     const needed = this.pointing ? 1 : 1 - 0.8 * this.whirl.level;
     this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
     this.projectors.step(dt, def.nodes.length, this.layout);
+    // On a shape the pointer means that shape, and does not stand in the light of another one.
+    const busy = this.traced ?? this.mending ?? this.squeezing ?? this.still;
+    const paper = this.blueprint.held || this.lamps.darkness > 0.5;
+    this.shade.step(real, this.projectors.aims, busy || paper ? undefined : this.finger());
     this.blueprint.step(real, this.pointer, camera, this.storm.since);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;

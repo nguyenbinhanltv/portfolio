@@ -1,17 +1,10 @@
 import * as THREE from "three";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
+import { HAND, SHADE_GLSL } from "./shade";
 import type { Layout } from "./shapes";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 
-/** The two rings of the rig over the basin: how far out their dots shine, and how high they hang. */
-const RINGS = [
-  { out: 1.87, y: 7.68 },
-  { out: 3.6, y: 7.58 },
-] as const;
-/** From here outward a shape hangs closer to the outer ring. */
-const BETWEEN = (RINGS[0].out + RINGS[1].out) / 2;
-/** Each shape is lit from three places on its ring, this many metres apart. */
-const APART = 0.62;
+/** Each shape is lit from three places on its ring. See `lampOver`. */
 const LAMPS_EACH = 3;
 /** Seconds for a projector to find a shape, and to let go of it. */
 const FINDS = 0.55;
@@ -22,6 +15,7 @@ const FAINT: Record<Layout, number> = { wide: 1, tall: 0.5, side: 0.8 };
 const vertex = /* glsl */ `
 ${HALL}
 ${RISING}
+${SHADE_GLSL}
 attribute vec2 aBeam; // number of the shape, and which of its lamps
 uniform vec4 uAim[${MAX_NODES}]; // where the shape hangs, and how much of the light is on
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uAway;
@@ -29,14 +23,12 @@ uniform vec4 uPlan;
 varying vec3 vAt; // x metres across, y along, z metres from the middle to the edge
 varying vec4 vState;
 varying float vSeed;
+varying vec4 vHand; // share of the way, metres to the side, how much it takes, metres of the way
 void main() {
   int k = int(aBeam.x + .5);
   vec4 aim = uAim[k], s = uN[k];
-  float out_ = length(aim.xz), outer = step(${BETWEEN.toFixed(3)}, out_);
-  float r = mix(${RINGS[0].out.toFixed(2)}, ${RINGS[1].out.toFixed(2)}, outer);
   // Straight above the shape on the ring, and a little to both sides.
-  float a = atan(aim.x, aim.z) + aBeam.y * ${APART.toFixed(2)} / r;
-  vec3 from = vec3(sin(a) * r, mix(${RINGS[0].y.toFixed(2)}, ${RINGS[1].y.toFixed(2)}, outer), cos(a) * r);
+  vec3 from = lampOver(aim.xyz, aBeam.y);
   // It follows a shape that comes back all the way down to the water, and draws it up.
   float under = sunk(k, aim.y, uTall[k]), pulls = smoothstep(0., .5, under);
   vec3 to = aim.xyz - vec3(0., under, 0.);
@@ -56,6 +48,12 @@ void main() {
   // Seen along its own way it has no side to show.
   on *= 1. - pow(abs(dot(way, see)), 6.);
   vState = vec4(s.x, s.z, pulls, on);
+  vHand = vec4(0.);
+  if (uShade[k] > 0.) {
+    vec3 beside;
+    float along = passes(from, to, beside);
+    vHand = vec4(along, dot(beside, normalize(cross(way, see))), uShade[k], distance(from, to));
+  }
   gl_Position = on > .003 ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.);
 }`;
 
@@ -65,6 +63,8 @@ ${WORKING}
 varying vec3 vAt;
 varying vec4 vState;
 varying float vSeed;
+varying vec4 vHand;
+const float HAND = ${HAND.toFixed(2)};
 void main() {
   float u = vAt.x / vAt.z, t = vAt.y, across = 1. - u * u;
   // How much of the cone the eye looks through. It thins out as it opens.
@@ -77,6 +77,15 @@ void main() {
   light *= smoothstep(1., .80, t) * smoothstep(0., .01, t);
   // The lamp itself.
   light += exp(-t * 60.) * pow(max(across, 0.), 2.) * 2.;
+  // A hand in the light: rays that meet it end there. Farther down the edge of its shadow gets softer.
+  if (vHand.z > .004) {
+    float wide = mix(.045, .46, vHand.x), size = HAND / wide, past = (t - vHand.x) * vHand.w;
+    float round = length(vec2(vAt.x - vHand.y, past)), soft = .08 + .10 * max(past, 0.);
+    float under = (1. - smoothstep(size - soft, size + soft, abs(u - vHand.y / wide))) * smoothstep(-.02, .04, past);
+    light *= 1. - .96 * vHand.z * max(under, 1. - smoothstep(HAND - .03, HAND + .02, round));
+    // The light that it stops lies on its upper edge.
+    light += vHand.z * 1.3 * exp(-pow((round - HAND) * 26., 2.)) * smoothstep(.02, -HAND, past) * sqrt(max(across, 0.));
+  }
   vec3 tint = mix(working(vState.x), vec3(1., .55, .16), vState.y);
   // While it pulls something out of the water, light runs up along it.
   float runs = .5 + .5 * sin(t * 34. + uT * 15.);

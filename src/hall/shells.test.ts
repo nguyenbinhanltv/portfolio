@@ -1,9 +1,7 @@
-import * as THREE from "three";
 import { expect, test } from "vitest";
 import { systems } from "../content/systems";
 import { HEIGHT, nodeScale } from "./shapes";
-import { glassFor, Shells } from "./shells";
-import { createUniforms } from "./uniforms";
+import { farThenNear, glassFor } from "./shells";
 
 test.each(systems)("$slug fills every shape from the bottom up", (def) => {
   const geometry = glassFor(def, "wide");
@@ -20,9 +18,8 @@ test.each(systems)("$slug fills every shape from the bottom up", (def) => {
   }
 });
 
-test("draws far sides before near sides, each with a shader that never changes", () => {
-  const { meshes } = new Shells(createUniforms());
-  expect(meshes.map((m) => m.material.side)).toEqual([THREE.BackSide, THREE.FrontSide]);
-  expect(meshes[0]!.renderOrder).toBeLessThan(meshes[1]!.renderOrder);
-  expect(meshes[0]!.material.uniforms.uN).toBe(meshes[1]!.material.uniforms.uN);
+test("draws every triangle inside out, and then every one as it is", () => {
+  expect(farThenNear(6)).toEqual([2, 1, 0, 5, 4, 3, 0, 1, 2, 3, 4, 5]);
+  const { index, attributes } = glassFor(systems[0]!, "wide");
+  expect(index!.count).toBe(attributes.position!.count * 2);
 });

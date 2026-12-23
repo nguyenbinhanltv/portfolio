@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { awaited } from "./awaited";
 import type { HallFile } from "./files";
 import { readColumns, readSteps } from "./steps";
 
@@ -172,8 +173,8 @@ export async function loadHall(
     for (const [name, spans] of Object.entries(manifest.parts))
       if (REST.includes(name as PartName) === rest) readPart(parts[name as PartName], file, spans);
   };
-  for (const name of Object.keys(manifest.parts))
-    parts[name as PartName] = new THREE.BufferGeometry();
+  for (const [name, spans] of Object.entries(manifest.parts))
+    parts[name as PartName] = awaited("position", ...(spans.normal ? ["normal"] : []));
   read(data, false);
   const { cool, warm, holo } = manifest.light;
   // Whoever builds the hall from this has a lot to do. The page may answer first.
