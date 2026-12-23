@@ -61,6 +61,7 @@ import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Projectors } from "./projectors";
+import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
@@ -195,6 +196,24 @@ const LINES_ONLY = 0.8;
 /** Metres. Nothing comes this close to the camera, and depth is stored in few steps. See post.ts. */
 const NEAREST = 0.4;
 
+/**
+ * What is drawn there, the right way up. The page goes on meanwhile: to take it from the canvas instead
+ * would mean to give that another size twice, and each time the browser waits for the GPU.
+ */
+async function readBack(
+  renderer: THREE.WebGLRenderer,
+  target: THREE.WebGLRenderTarget,
+): Promise<ImageBitmap> {
+  const { width, height } = target;
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  try {
+    await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
+  } finally {
+    target.dispose();
+  }
+  return createImageBitmap(new ImageData(pixels, width, height), { imageOrientation: "flipY" });
+}
+
 export class Hall {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -218,6 +237,9 @@ export class Hall {
   private readonly other: Other;
   private readonly whirl: Whirl;
   private readonly heart: Heart;
+  private readonly pulse: Pulse;
+  /** How the light of the system swells with its pulse. */
+  private swell = 1;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
   private readonly blaze: Blaze;
@@ -376,6 +398,7 @@ export class Hall {
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.whirl = new Whirl(this.uniforms);
     this.heart = new Heart(this.uniforms);
+    this.pulse = new Pulse(this.uniforms, this.heart);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.other = new Other(this.uniforms, Math.round(this.quality.packets * 0.4), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
@@ -556,6 +579,7 @@ export class Hall {
     this.other.clear();
     this.whirl.clear();
     this.heart.clear();
+    this.pulse.clear();
     this.sear.clear();
     this.charge.clear();
     if (morph) {
@@ -683,22 +707,24 @@ export class Hall {
 
   /**
    * Draws the hall and the system as they stand now as a blueprint of any size: pixels of a page, and
-   * how many real ones each has. Nobody sees that, because it happens between two frames. Names keep
-   * out of each other's way there as well.
+   * how many real ones each has. Nobody sees that, because it happens between two frames, beside the
+   * canvas. Names keep out of each other's way there as well.
    */
   print(
     width: number,
     height: number,
     ratio: number,
-  ): { picture: HTMLCanvasElement; names: { x: number; y: number }[] } | undefined {
+  ): { picture: Promise<ImageBitmap>; names: { x: number; y: number }[] } | undefined {
     if (!this.standing) return undefined;
     const { renderer, camera, uniforms, post } = this;
+    const screen = [this.width, this.height, this.ratio] as const;
+    const { hidden } = this;
     const { uPlan, uOther } = uniforms;
     const plan = uPlan.value.clone();
     // The rim of the basin belongs on the drawing.
     const risen = uOther.value.y;
     uOther.value.y = 0;
-    this.measure(width, height, ratio);
+    this.fit(width, height, ratio);
     this.hidden = 0;
     // Everything on a drawing is sharp. The next frame sets the lens again.
     uniforms.uIris.value.y = 0;
@@ -714,20 +740,19 @@ export class Hall {
     );
     renderer.setRenderTarget(post.main);
     renderer.render(this.scene, camera);
-    post.render(renderer, camera, camera.position.distanceTo(this.target), false);
-    const picture = document.createElement("canvas");
-    const { canvas } = this.options;
-    [picture.width, picture.height] = [canvas.width, canvas.height];
-    // Now, because the browser empties the canvas once this task is over.
-    picture.getContext("2d")!.drawImage(canvas, 0, 0);
+    const { width: w, height: h } = post.main;
+    const paper = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+    const focus = camera.position.distanceTo(this.target);
+    post.render(renderer, camera, focus, false, undefined, paper);
+    const picture = readBack(renderer, paper);
     const names = this.world.def.nodes.map((_, i) => ({ ...this.nameUnder(i), dx: 0, dy: 0 }));
     settle(names, this.outlines(), width);
 
     uPlan.value.copy(plan);
     uOther.value.y = risen;
-    this.resize();
+    this.fit(...screen);
+    this.hidden = hidden;
     this.moveCamera(1e-4);
-    this.draw();
     return { picture, names: names.map(({ x, y, dx, dy }) => ({ x: x + dx, y: y + dy })) };
   }
 
@@ -1133,7 +1158,7 @@ export class Hall {
     u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(power);
     u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
     // The harder the system works, the more light it throws on the hall.
-    u.uHolo.value = u.uForm.value * (0.8 + 0.8 * this.effort);
+    u.uHolo.value = u.uForm.value * (0.8 + 0.8 * this.effort) * this.swell;
     if (u.uPulse.value < 60) u.uPulse.value += dt * 17;
     u.uMix.value = Math.min(1, u.uMix.value + dt / 1.7);
   }
@@ -1204,6 +1229,12 @@ export class Hall {
     });
     // The last one is awake: the hall answers.
     if (done && this.tempo > 0) uniforms.uPulse.value = 0;
+    const seen = this.standing && uniforms.uMix.value === 1 && uniforms.uAway.value < 0.02;
+    const load = this.options.load();
+    this.swell = this.pulse.step(dt, this.world, load, seen, (hub, power) => {
+      const { x, z } = uniforms.uC.value[hub]!;
+      this.floor.water.drop(x, z, uniforms.uT.value, 0.7 * power);
+    });
   }
 
   private readWorld(dt: number): void {
@@ -1583,11 +1614,7 @@ export class Hall {
   private resize(): void {
     this.outgrown = false;
     const { canvas } = this.options;
-    this.measure(
-      Math.max(1, canvas.clientWidth),
-      Math.max(1, canvas.clientHeight),
-      Math.min(devicePixelRatio || 1, this.quality.dpr),
-    );
+    this.measure(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight), this.ratio);
     // The canvas is as tall as the screen without the address bar, the page starts out shorter.
     this.hidden = Math.max(0, this.height - document.documentElement.clientHeight);
     const layout = layoutFor(this.width, this.height);
@@ -1599,14 +1626,25 @@ export class Hall {
   }
 
   /** Makes every picture this large: pixels of the page, and how many real ones each has. */
+  /** Real pixels for each one of the page. */
+  private get ratio(): number {
+    return Math.min(devicePixelRatio || 1, this.quality.dpr);
+  }
+
   private measure(width: number, height: number, ratio: number): void {
+    const real = (length: number) => Math.max(2, Math.floor(length * ratio));
+    this.renderer.setSize(real(width), real(height), false);
+    this.fit(width, height, ratio);
+  }
+
+  /** Makes everything ready for a picture of this size, except the canvas. */
+  private fit(width: number, height: number, ratio: number): void {
     // The new mirror is empty.
     this.mirrored = false;
     this.width = width;
     this.height = height;
     const w = Math.max(2, Math.floor(this.width * ratio));
     const h = Math.max(2, Math.floor(this.height * ratio));
-    this.renderer.setSize(w, h, false);
     this.post.resize(w, h, samplesFor(this.quality, ratio));
     this.floor.resize(w, h, this.quality.reflectionScale);
     this.uniforms.uPx.value = h;

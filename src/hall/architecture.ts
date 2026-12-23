@@ -515,7 +515,7 @@ void main() {
   float own = (rail ? .014 : .034) + .02 * min(beat, 1.), disc = spread(-mv.z) * .7, thin = own / (own + disc);
   gl_PointSize = max(1.2, (own + disc) * uPx / -mv.z);
   float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
-  vis += 1.6 * beat;
+  vis += 2.2 * beat;
   // The same light on a larger disc.
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b)) * mix(thin, thin * thin, .6);
   vec3 tint = mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z);

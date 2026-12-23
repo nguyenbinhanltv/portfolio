@@ -320,7 +320,10 @@ async function print(): Promise<void> {
       },
       !touch,
     );
-    if (drawn) await showSheet(sheet, drawn, nameOf(title), hall.develop());
+    await showSheet(sheet, drawn, nameOf(title), hall.develop());
+  } catch (error) {
+    // The GPU went away while it drew. The hall comes back by itself, and so does the button.
+    console.warn("No blueprint this time.", error);
   } finally {
     printButton.disabled = false;
   }

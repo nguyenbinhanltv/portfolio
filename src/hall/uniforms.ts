@@ -61,8 +61,11 @@ export function createUniforms() {
     uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
     /** 1: what lies on the water turns as one slow spiral. See whirl.ts. */
     uWhirl: { value: 0 },
-    /** The pulse after an outage: seconds since it started, and its strength. See heart.ts. */
-    uBeat: { value: new THREE.Vector2() },
+    /**
+     * The pulse that runs through the system: seconds since it started, its strength, and seconds until
+     * the next one. Only one comes after an outage, and then that is 0. See heart.ts and pulse.ts.
+     */
+    uBeat: { value: new THREE.Vector3() },
     /** Seconds until it is at each shape, and at both ends of each connection. */
     uReach: { value: list(MAX_NODES, () => 0) },
     uEnds: { value: list(MAX_LINKS, () => new THREE.Vector2(99, 99)) },

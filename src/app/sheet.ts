@@ -48,6 +48,9 @@ const LEVELS: Record<string, string> = {
 };
 const FACE = '"Archivo Variable", "Helvetica Neue", Arial, sans-serif';
 
+/** The hall turns into its drawing meanwhile, and wants to draw the next picture of that. */
+const breathe = () => new Promise((done) => setTimeout(done));
+
 /** Where everything stands on a sheet, in the pixels of a page. Upright for upright screens. */
 export function planOf(upright: boolean): {
   wide: number;
@@ -201,13 +204,18 @@ function titleBlock(pen: Pen, plan: ReturnType<typeof planOf>, facts: Facts, day
 }
 
 /** Draws the scene as it stands on a sheet with a title block. */
-export function drawSheet(hall: Hall, facts: Facts, fine: boolean): HTMLCanvasElement | undefined {
+export async function drawSheet(
+  hall: Hall,
+  facts: Facts,
+  fine: boolean,
+): Promise<HTMLCanvasElement | undefined> {
   const plan = planOf(hall.layout === "tall");
   const { picture } = plan;
   // Large enough to print. A phone gets about as many pixels as its own screen has.
   const ratio = fine ? 5 / 3 : 1.6;
   const print = hall.print(picture.wide, picture.tall, ratio);
   if (!print) return undefined;
+  const drawing = await print.picture;
   const sheet = document.createElement("canvas");
   sheet.width = Math.round(plan.wide * ratio);
   sheet.height = Math.round(plan.tall * ratio);
@@ -215,7 +223,8 @@ export function drawSheet(hall: Hall, facts: Facts, fine: boolean): HTMLCanvasEl
   pen.scale(ratio, ratio);
   pen.fillStyle = PAPER;
   pen.fillRect(0, 0, plan.wide, plan.tall);
-  pen.drawImage(print.picture, picture.x, picture.y, picture.wide, picture.tall);
+  pen.drawImage(drawing, picture.x, picture.y, picture.wide, picture.tall);
+  drawing.close();
   pen.save();
   pen.textAlign = "center";
   pen.strokeStyle = `${PAPER}c0`;
@@ -230,6 +239,7 @@ export function drawSheet(hall: Hall, facts: Facts, fine: boolean): HTMLCanvasEl
     if (note) write(pen, note, x, y + 30, { size: 13, color: color ?? SOFT, free: true });
   });
   pen.restore();
+  await breathe();
   frame(pen, plan);
   titleBlock(pen, plan, facts, new Date());
   return sheet;
@@ -238,10 +248,13 @@ export function drawSheet(hall: Hall, facts: Facts, fine: boolean): HTMLCanvasEl
 /** Shows a sheet over the page, to look at, save or close. */
 export async function showSheet(
   dialog: HTMLDialogElement,
-  sheet: HTMLCanvasElement,
+  drawn: Promise<HTMLCanvasElement | undefined>,
   name: string,
   ready: Promise<unknown>,
 ): Promise<void> {
+  const sheet = await drawn;
+  if (!sheet) return;
+  await breathe();
   const [file] = await Promise.all([
     new Promise<Blob | null>((done) => sheet.toBlob(done, "image/jpeg", 0.93)),
     ready,

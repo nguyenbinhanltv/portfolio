@@ -367,6 +367,7 @@ export class Post {
     focus: number,
     soft: boolean,
     iris?: Iris,
+    onto: THREE.WebGLRenderTarget | null = null,
   ): void {
     const { down, up, air, gather, lens, halved, airLight } = this;
     this.focus.uClip.value.set(camera.near, camera.far);
@@ -411,7 +412,7 @@ export class Post {
       source = this.ups[i]!;
       this.pass(renderer, up, source);
     }
-    this.pass(renderer, lens, null);
+    this.pass(renderer, lens, onto);
   }
 
   private pass(
