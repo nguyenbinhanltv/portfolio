@@ -7,10 +7,13 @@ import type { Form, FormInfo } from "./types";
 export interface Order {
   name: FormName;
   count: number;
+  /** What a visitor drew, for the form that can stand as it. */
+  art?: string | undefined;
 }
 /** A form made of a given number of dots, ready for the GPU. */
 export interface Cut {
   name: FormName;
+  art?: string | undefined;
   info: FormInfo;
   /** Packed, see places.ts. */
   rest: Int16Array<ArrayBuffer>;
@@ -29,12 +32,12 @@ export const LOAD: Record<FormName, () => Promise<Form>> = {
   lattice: async () => (await import("./lattice")).lattice,
 };
 
-export function cut(form: Form, { name, count }: Order): Cut {
+export function cut(form: Form, { name, count, art }: Order): Cut {
   const { sample, ...info } = form;
   const rest = new Float32Array(count * 3);
   const facing = new Int8Array(count * 4);
-  sample(seededRandom(11), rest, facing);
-  return { name, info, rest: packed(rest), facing };
+  sample(seededRandom(11), rest, facing, art);
+  return { name, art, info, rest: packed(rest), facing };
 }
 
 if (typeof window === "undefined" && typeof self !== "undefined") {

@@ -403,7 +403,7 @@ export class Hall {
   private lit: readonly string[] = [];
   private held: number | undefined;
   private readonly relay = new Relay(
-    (name) => this.cutter.order({ name, count: this.quality.particles }),
+    (name, art) => this.cutter.order({ name, art, count: this.quality.particles }),
     (slot, cut) => {
       this.architecture.place(slot, cut);
       this.statue = cut.info.size;
@@ -412,6 +412,7 @@ export class Hall {
   );
   /** Size of the form in the hall, for the camera. */
   statue: { tall: number; wide: number } | undefined;
+  words = 0;
 
   private last = 0;
   private frames = 0;
@@ -1180,10 +1181,11 @@ export class Hall {
     });
   }
 
-  /** Gathers the dust into this form wherever a Lab shot is on. */
-  stage(form: FormName, project?: string): void {
+  /** Gathers the dust into the form that a section names, wherever a Lab shot is on. */
+  stage({ form, project, art, words }: DOMStringMap): void {
     this.project = project;
-    this.relay.want(form);
+    this.words = Number(words ?? 0);
+    this.relay.want(form as FormName, art);
   }
 
   /** Lights some parts of the form and leaves the rest in the dark. None means all of it. */

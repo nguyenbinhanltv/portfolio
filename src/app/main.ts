@@ -854,9 +854,11 @@ function still(name: string): void {
 function gather(section: HTMLElement | undefined): void {
   const form = section?.dataset.form;
   if (!form) return;
-  hall?.stage(form as FormName, section.dataset.project);
+  hall?.stage(section.dataset);
   still(form);
 }
+// A drawing is another form for its section, see board.ts.
+addEventListener("drawn", (e) => gather(e.target as HTMLElement));
 /** The parts of the form that a step explains. */
 const partsOf = ({ dataset }: HTMLElement) => dataset.parts?.split(" ").filter(Boolean) ?? [];
 
@@ -896,10 +898,10 @@ function viewNow(): View {
   };
 }
 
-/** Words fade while the camera travels, so a title never slides across the system. */
+/** Words fade while the camera travels, so a title never slides across the system. Pictures do not. */
 function fadeWords(): void {
   for (const s of sections) {
-    if (!s.matches(".slide, .step, [data-opening]")) continue;
+    if (!s.matches(".slide, .step:not(.inside), [data-opening]")) continue;
     const away = Math.abs(s.getBoundingClientRect().top) / innerHeight;
     s.style.setProperty("--near", String(Math.min(1, Math.max(0, 1 - (away - 0.08) / 0.2))));
   }

@@ -248,7 +248,8 @@ void main() {
       faint = mix(faint, left, swap);
       if (swap > .5) part = other;
     }
-    flight = 4. * swap * (1. - swap);
+    // Whoever stays, as most do while somebody draws, is not thrown.
+    flight = 4. * swap * (1. - swap) * min(distance(rest0, rest1), 1.);
     body += rd * flight * vec3(1.2, 1.5, 1.8);
     wire = 1. - min(length(skinward), 1.);
     drift = mix(drift, body, shown);

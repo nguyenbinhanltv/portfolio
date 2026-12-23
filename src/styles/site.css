@@ -1238,26 +1238,8 @@ main {
   margin-top: 16px;
   color: var(--soft);
 }
-/* What a project looks like when it runs. The hall steps back behind it. */
-.live.inside > div {
-  display: grid;
-  gap: 16px;
-  max-width: min(1080px, 62vw);
-}
-.inside :is(img, video) {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 72svh;
-  object-fit: contain;
-  object-position: left;
-  pointer-events: auto;
-}
 #hall {
   transition: filter 0.6s;
-}
-.inside #hall {
-  filter: brightness(0.35);
 }
 .proof {
   margin-top: 16px;
@@ -1265,16 +1247,6 @@ main {
 .proof li {
   padding: 10px 0;
   border-top: 1px solid var(--line);
-}
-.pairs li {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-}
-.pairs small {
-  font-size: 15px;
-  color: var(--dim);
-  white-space: nowrap;
 }
 .scenario h2 {
   margin-bottom: 6px;
@@ -1288,15 +1260,6 @@ main {
   margin-top: 20px;
   font-size: 18px;
   color: var(--soft);
-}
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 18px;
-  margin-top: 22px;
-}
-.facts dt {
-  color: var(--dim);
 }
 .scenario {
   margin-top: 22px;
@@ -1688,10 +1651,6 @@ main::after {
     justify-content: flex-start;
     min-height: 0;
     padding-top: calc(100svh - 280px);
-  }
-  .live.inside > div {
-    width: 100%;
-    max-width: none;
   }
   /* Steps stand under the system, like the titles on the home page. */
   .step,

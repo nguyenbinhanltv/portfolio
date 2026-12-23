@@ -41,7 +41,7 @@ vec3 pixelled(vec3 p, float part, float bone, float size) {
     // Of the grid, only the lines between the bigger pixels are left.
     vec2 line = floor((q + .02) / ${PIXEL}) * ${PIXEL}, kept = floor((q + .02) / edge) * edge;
     if (bone < 1.5) p.x += kept.x - line.x;
-    else p.y += kept.y - line.y;
+    else if (bone < 3.) p.y += kept.y - line.y;
     return p;
   }
   vec2 cell = floor(q / edge);
@@ -50,7 +50,7 @@ vec3 pixelled(vec3 p, float part, float bone, float size) {
   // The picture fills in from the right. The front moves back and forth, so it is never idle.
   float h = h1(cell + 3.5), g = h1(cell.yx + 9.5);
   float late = (8. - cell.x * size) / 16. * .75 + h * .35;
-  float loose = smoothstep(0., .25, late - .84 - .34 * sin(uT * .32));
+  float loose = bone > 2.5 ? 0. : smoothstep(0., .25, late - .84 - .34 * sin(uT * .32));
   return p + loose * vec3(-.3 - 1.1 * h, (g - .5 * smoothstep(0., 1.6, cell.y * edge)) * 1.9 + .12 * sin(uT * .9 + h * 20.), (h - .5) * 2.);
 }`;
 
@@ -96,6 +96,8 @@ vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n
     float fine = knob * 2., from = min(floor(fine), 1.);
     vec3 a = pixelled(p, part, bone, exp2(2. - from)), b = pixelled(p, part, bone, exp2(1. - from));
     p = mix(a, b, fine - from);
+    // What a drawing has no use for lies on the water.
+    if (bone > 3.5) faint = .14;
     yaw(p, n, .24 + .12 * sin(uT * .3));
   } else {
     // Blocks bob one after another up the path. What stands on top floats on its own.

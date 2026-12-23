@@ -1,0 +1,216 @@
+---
+import { MARKS, SIDE } from "../hall/forms/art";
+
+const PAINTS = ["Erase", "Light", "Grey", "Amber"];
+const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
+---
+
+{/* Where visitors draw what the dust stands as. src/app/board.ts opens it. */}
+<div id="board" role="group" aria-label="Drawing board" hidden>
+  <div class="paper">
+    <canvas
+      width={SIDE}
+      height={SIDE}
+      tabindex="0"
+      role="application"
+      aria-label={`${SIDE} by ${SIDE} pixels. Arrow keys move, Space paints.`}
+      aria-describedby="board-says"
+    ></canvas>
+    <i class="spot"></i>
+  </div>
+  <div class="paints" role="group" aria-label="Colour">
+    {[...paints.slice(1), paints[0]!].map(({ mark, name }) => (
+      <button type="button" data-mark={mark}>
+        <i />
+        {name}
+      </button>
+    ))}
+  </div>
+  <div class="tries">
+    <button type="button" name="undo">
+      Undo
+    </button>
+    <button type="button" name="clear">
+      Clear
+    </button>
+    <button type="button" name="send">
+      Copy link
+    </button>
+    <button type="button" name="done">
+      Done
+    </button>
+  </div>
+  <p id="board-says" role="status"></p>
+</div>
+<script>
+  import { Board } from "../app/board";
+
+  document.addEventListener("astro:page-load", () => {
+    const board = document.getElementById("board");
+    const way = document.getElementById("pen");
+    if (board && way) new Board(board, way);
+  });
+</script>
+<style is:global>
+  #board {
+    /* As large as the words beside the picture allow, and whole on phones. */
+    --cell: min(20px, (100vw - 2 * var(--edge) - 100px) / 16);
+    display: grid;
+    grid-template-columns: calc(16 * var(--cell)) 88px;
+    gap: 10px 12px;
+    justify-content: start;
+    margin-top: 18px;
+    pointer-events: auto;
+  }
+  [data-drawing] :is(.lead, .actions, .facts) {
+    display: none;
+  }
+  #board .paper {
+    position: relative;
+    aspect-ratio: 1;
+    outline: 1px solid #ffffff52;
+    background: #07090be6;
+  }
+  #board canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+  #board .paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(90deg, #ffffff1f 0 1px, #0000 1px var(--cell)),
+      repeating-linear-gradient(#ffffff1f 0 1px, #0000 1px var(--cell));
+    pointer-events: none;
+  }
+  /* Where the keyboard stands. */
+  #board .spot {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--row, 7) * var(--cell));
+    left: calc(var(--column, 7) * var(--cell));
+    width: var(--cell);
+    height: var(--cell);
+    outline: 2px solid var(--ink);
+    box-shadow: 0 0 0 4px #000;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #board canvas:focus-visible + .spot {
+    visibility: visible;
+  }
+  #board .paints {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+  }
+  #board .paints button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid #0000;
+    background: #07090bcc;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  #board .paints button:hover {
+    color: var(--ink);
+  }
+  #board .paints button[aria-pressed="true"] {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  #board .paints i {
+    width: 14px;
+    aspect-ratio: 1;
+    border: 1px solid var(--soft);
+  }
+  #board [data-mark="#"] i {
+    background: #eaf0f3;
+  }
+  #board [data-mark="o"] i {
+    background: #74828b;
+  }
+  #board [data-mark="*"] i {
+    border-color: var(--hot);
+    background: var(--hot);
+  }
+  #board .tries,
+  #board p {
+    grid-column: 1 / -1;
+  }
+  #board .tries button {
+    min-height: 44px;
+    background: #07090bcc;
+  }
+  #board .tries button:disabled {
+    border-color: #ffffff1f;
+    color: var(--dim);
+    cursor: default;
+  }
+  #board p {
+    min-height: 22px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--soft);
+    text-shadow: 0 0 8px #000;
+  }
+  @media (scripting: none) {
+    #pen {
+      display: none;
+    }
+  }
+  /* Phones on their side: everything to press stands beside the board. */
+  @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+    #board {
+      --cell: min(20px, (100svh - 178px) / 16);
+      grid-template-columns: calc(16 * var(--cell)) 184px;
+      grid-template-rows: auto 1fr auto;
+      margin-top: 8px;
+    }
+    #board .paper {
+      grid-row: 1 / 3;
+    }
+    #board .paints {
+      grid-template-columns: 1fr 1fr;
+    }
+    #board .tries {
+      display: grid;
+      grid-column: 2;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      align-content: end;
+    }
+    [data-drawing] h1 {
+      display: none;
+    }
+  }
+  @media (min-width: 1600px) and (min-height: 860px) {
+    #board {
+      --cell: 24px;
+    }
+  }
+  @media (max-aspect-ratio: 17/20) {
+    [data-drawing] h1 {
+      display: none;
+    }
+    #board {
+      margin: 0;
+    }
+    /* Board and picture share the first screen: the board ends above the bar at the bottom. */
+    main > .work[data-view][data-drawing] {
+      padding-top: calc(100svh - 188px - 16 * min(20px, (100vw - 2 * var(--edge) - 100px) / 16));
+    }
+    #board p {
+      font-size: 14px;
+    }
+  }
+</style>
