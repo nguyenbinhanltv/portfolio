@@ -1,0 +1,72 @@
+/* Loaded with the challenge, after the styles of the tour. It stands in the same places. */
+.challenge dl {
+  display: flex;
+  flex: 1;
+  gap: 28px;
+  margin: 0;
+}
+.challenge dl div {
+  display: flex;
+  gap: 8px;
+}
+.challenge dt {
+  color: var(--soft);
+}
+.challenge dd {
+  margin: 0;
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+.challenge dl div:first-child dd {
+  min-width: 5ch;
+}
+.challenge.fails dl div:nth-child(2) dd {
+  color: var(--down);
+}
+#tour.challenge :is([data-does="again"], [data-does="send"]) {
+  display: none;
+  width: auto;
+  margin-right: 14px;
+  white-space: nowrap;
+}
+#tour.challenge.last [data-does="again"] {
+  display: grid;
+  padding: 0 18px;
+  border: 1px solid var(--ink);
+}
+#tour.challenge.last [data-does="send"]:not([hidden]) {
+  display: grid;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.challenge.last dl {
+  display: none;
+}
+/* The controls stand still, so that everybody has the same to do. */
+.dock > label[inert] {
+  opacity: 0.45;
+}
+.challenge dl div {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .challenge dl {
+    gap: 18px;
+  }
+}
+@media (max-width: 359px) {
+  .challenge dl {
+    gap: 10px;
+    font-size: 15px;
+  }
+  .challenge dl div {
+    gap: 5px;
+  }
+  #tour.challenge.last {
+    gap: 0;
+  }
+  #tour.challenge.last [data-does="again"] {
+    padding: 0 12px;
+  }
+}

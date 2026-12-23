@@ -109,6 +109,14 @@ const USUAL_FORM: Record<Kind, FormName> = {
 export const formOf = ({ form, kind }: Pick<Project, "form" | "kind">): FormName =>
   form ?? USUAL_FORM[kind];
 
+/** What it is, for a list: the first sentence of the summary. */
+export const gist = ({ summary }: Pick<Project, "summary">): string =>
+  summary.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? summary;
+
+/** Where it can be played at once, if it can. */
+export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>
+  links.find(({ label }) => label === "Play")?.href;
+
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
 
 /** Every published project under its heading, newest first. Empty headings are left out. */

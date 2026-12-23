@@ -1,5 +1,6 @@
 import { canMend, type Controls, JOBS_PER_UNIT, type World } from "../sim/engine";
 import { Twin } from "../sim/twin";
+import { captioned, CROSS } from "./caption";
 import css from "./tour.css?inline";
 
 /** What the tour does to the hall. The page lends it these, and takes them back at the end. */
@@ -153,7 +154,6 @@ const icons = {
   pause: '<path d="M4 2v10M10 2v10"/>',
   play: '<path d="m3 2 9 5-9 5z"/>',
   next: '<path d="m2 2 7 5-7 5zM12 2v10"/>',
-  end: '<path d="m2 2 10 10M12 2 2 12"/>',
 };
 const drawn = (icon: keyof typeof icons) =>
   `<svg aria-hidden="true" viewBox="0 0 14 14">${icons[icon]}</svg>`;
@@ -190,7 +190,7 @@ export class Tour {
       <button type="button" data-does="next" aria-label="Next">${drawn("next")}</button>
       <a class="cta" href="${import.meta.env.BASE_URL}work/">See the work</a>
       <a href="#contact">Get in touch</a>
-      <button type="button" data-does="end" aria-label="End the tour">${drawn("end")}</button>`;
+      <button type="button" data-does="end" aria-label="End the tour">${CROSS}</button>`;
     this.fills = [...this.bar.querySelectorAll("i")];
     this.pauseButton = this.bar.querySelector("button")!;
     title.append(this.words);
@@ -257,15 +257,7 @@ export class Tour {
     });
     if (text === this.said) return;
     this.said = text;
-    // A new element, so that it fades in.
-    const line = document.createElement("span");
-    text.split("*").forEach((piece, i) => {
-      if (!(i % 2)) return line.append(piece);
-      const number = document.createElement("b");
-      number.textContent = piece;
-      line.append(number);
-    });
-    this.words.replaceChildren(line);
+    this.words.replaceChildren(captioned(text));
     if (!last) return;
     const held = this.bar.contains(document.activeElement);
     this.bar.classList.add("last");
