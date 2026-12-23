@@ -1,7 +1,9 @@
-/** The list of projects: the row a visitor is on decides which form stands in the hall. */
+/** The list of projects or systems: the row a visitor is on decides what stands in the hall. */
 
 /** Long enough that a pointer crossing the list does not start every form on its way. */
 const SETTLE = 90;
+/** Rows say which form or which system belongs to them. */
+const ROW = "li:is([data-form], [data-system])";
 /** With less motion the picture goes dark first, and the form changes there. */
 const DARK = 160;
 
@@ -35,22 +37,22 @@ export class ProjectList {
     private readonly section: HTMLElement,
     private readonly stage: HTMLElement,
     private readonly reducedMotion: boolean,
-    /** Called when the section names another form. */
+    /** Called when the section names another form or system. */
     private readonly show: (section: HTMLElement) => void,
   ) {
-    this.rows = [...section.querySelectorAll<HTMLElement>("[data-form]")];
+    this.rows = [...section.querySelectorAll<HTMLElement>(ROW)];
     this.lines = [...section.querySelectorAll<HTMLElement>("h1, h2, li, .wrap > p")];
-    const rowOf = (e: Event) => (e.target as Element).closest<HTMLElement>("[data-form]");
+    const rowOf = (e: Event) => (e.target as Element).closest<HTMLElement>(ROW);
     section.addEventListener("pointerover", (e) => {
       const row = rowOf(e);
-      if (row === section || !row) return;
+      if (!row) return;
       this.held = e.pointerType !== "touch";
       this.choose(row);
     });
     section.addEventListener("pointerleave", () => (this.held = false));
     section.addEventListener("focusin", (e) => {
       const row = rowOf(e);
-      if (row === section || !row) return;
+      if (!row) return;
       this.held = (e.target as Element).matches(":focus-visible");
       this.choose(row);
     });
@@ -76,9 +78,10 @@ export class ProjectList {
   private choose(row: HTMLElement): void {
     if (row.classList.contains("on")) return;
     for (const r of this.rows) r.classList.toggle("on", r === row);
-    const { form } = row.dataset;
-    if (form === this.section.dataset.form) return;
-    this.section.dataset.form = form;
+    const { form, system } = row.dataset;
+    const { dataset } = this.section;
+    if (form === dataset.form && system === dataset.system) return;
+    Object.assign(dataset, row.dataset);
     clearTimeout(this.timer);
     if (this.reducedMotion)
       this.stage.animate({ opacity: [1, 0, 0, 1] }, { duration: DARK * 3, easing: "ease" });

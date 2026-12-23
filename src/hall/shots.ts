@@ -72,6 +72,8 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   lab: { turn: 8, height: 1.1, back: 10.6, look: 3.6, fov: 47, shift: 0.17, lift: 0 },
   // From the gallery, down on the tower and the water under it.
   about: { turn: -24, height: 4.2, back: 11, look: 3.2, fov: 46, shift: 0.17, lift: 0.03 },
+  // The list of systems: each stands whole, seen from the gallery.
+  work: { turn: 14, height: 3.6, back: 12.6, look: 3.4, fov: 49, shift: 0.17, lift: 0.02 },
   // For wrong addresses: down on the water, where the pieces of the system lie.
   nothing: { turn: 16, height: 3.2, back: 11.6, look: 1.7, fov: 50, shift: 0.1, lift: 0 },
   // Back where the visit began, with the system whole again.
@@ -105,7 +107,7 @@ const SIDE_LABELS = 100;
 
 /** Upright phones, in pixels: the menu on top, and the words with their margin below. */
 const MENU = 88;
-const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, project: 140 };
+const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, work: 270, project: 140 };
 /** Size of an upright system with its labels, in metres. */
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;

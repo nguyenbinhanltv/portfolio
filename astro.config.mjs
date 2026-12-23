@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import { bareShaders } from "./scripts/bare-glsl.mjs";
 import { bareThree } from "./scripts/bare-three.mjs";
+import { checkPages } from "./scripts/check-pages.mjs";
 
 // The full address of the site, for example https://example.com or https://name.github.io/portfolio.
 // Its path becomes the base of every link; its host is used for canonical links.
@@ -40,7 +41,7 @@ export default defineConfig({
   site: url?.origin,
   base: url ? url.pathname.replace(/\/*$/, "/") : "/",
   build: { inlineStylesheets: "auto" },
-  integrations: [sizeLimit],
+  integrations: [sizeLimit, checkPages],
   vite: {
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
     plugins: [bareShaders, bareThree],

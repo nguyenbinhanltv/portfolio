@@ -1,4 +1,5 @@
 ---
+import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
 import type { SystemDef } from "../../content/types";
 import Facts from "../../layouts/Facts.astro";
@@ -18,7 +19,13 @@ interface Props {
 const { system, next } = Astro.props;
 ---
 
-<Page title={system.title} description={system.summary} picture={system.slug}>
+<Page
+  title={system.search}
+  description={system.summary}
+  picture={system.slug}
+  shows={`the services of the ${system.title}`}
+  about={(home) => systemPage(home, system)}
+>
   <section class="live work" id="top" data-system={system.slug}>
     <div>
       <h1>{system.title}</h1>

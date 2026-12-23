@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
 import { formOf, grouped, STATUS, years } from "../../content/project";
+import { projectPage } from "../../content/schema";
 import { FORMS } from "../../hall/forms/registry";
 import type { FormInfo } from "../../hall/forms/types";
 import Facts from "../../layouts/Facts.astro";
@@ -35,7 +36,13 @@ const { knob }: FormInfo = FORMS[form];
 if (credit) facts.push(["Credit", credit]);
 ---
 
-<Page title={title} description={summary} picture={form}>
+<Page
+  title={project.data.search ?? title}
+  description={summary}
+  picture={form}
+  shows={title}
+  about={(home) => projectPage(home, project.id, project.data, form)}
+>
   <section class="live work" id="top" data-view="lab" data-form={form}>
     <div>
       <h1>{title}</h1>

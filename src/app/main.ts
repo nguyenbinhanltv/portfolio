@@ -719,7 +719,8 @@ function follow(): void {
   current = section;
 
   const slug = section.dataset.system;
-  document.body.classList.toggle("reading", !slug);
+  // A list is read like the last sections: no names and no controls next to it.
+  document.body.classList.toggle("reading", !slug || section.matches(".list"));
   document.body.classList.toggle("covered", !stopOf(section));
   document.body.classList.toggle("opening", "opening" in section.dataset);
   document.body.classList.toggle("stepping", section.matches(".step"));
@@ -734,6 +735,15 @@ function follow(): void {
     still("opening" in section.dataset ? "home" : slug);
   }
   readout();
+}
+
+/** What a list shows for the row in hand. */
+function present(list: HTMLElement): void {
+  gather(list);
+  const { system } = list.dataset;
+  if (!system) return;
+  stand(system);
+  still(system);
 }
 
 function stand(slug: string): void {
@@ -791,7 +801,7 @@ function mount(): void {
   current = undefined;
   lists = sections
     .filter((s) => s.querySelector(".rows"))
-    .map((s) => new ProjectList(s, stage, reducedMotion, gather));
+    .map((s) => new ProjectList(s, stage, reducedMotion, present));
   const bar = document.getElementById("knob");
   hall?.turn(undefined);
   knob = bar ? new KnobBar(bar, (stop) => hall?.turn(stop)) : undefined;
@@ -828,7 +838,7 @@ async function openHall(): Promise<void> {
       reducedMotion,
       assets,
       world,
-      ahead: systems.filter((d) => sections.some((s) => s.dataset.system === d.slug)),
+      ahead: systems.filter((d) => document.querySelector(`main [data-system="${d.slug}"]`)),
       view: viewNow(),
       hour: () => (Number.isNaN(asked) ? hourOf(new Date()) : asked),
       load: () => controls.load,

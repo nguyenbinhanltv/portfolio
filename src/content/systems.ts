@@ -13,6 +13,7 @@ const node = (
 const warranty: SystemDef = {
   slug: "warranty",
   title: "Warranty claims platform",
+  search: "Warranty claims platform: CQRS and job queues",
   tag: "CQRS",
   summary:
     "Used-car warranties for a major Japanese automaker: contracts, repair claims and settlements across about 1,500 dealerships.",
@@ -75,6 +76,7 @@ const warranty: SystemDef = {
 const dashcam: SystemDef = {
   slug: "dashcam",
   title: "Dashcam dispatch platform",
+  search: "Dashcam dispatch: Redis slot locks, Kubernetes",
   tag: "Distributed locks",
   summary:
     "Installation booking and technician dispatch across Japan, for more than 100,000 drivers and 1,500 partner stores.",
@@ -136,6 +138,7 @@ const dashcam: SystemDef = {
 const pinbus: SystemDef = {
   slug: "pinbus",
   title: "IoT power bank network",
+  search: "IoT power bank rental: MQTT and RabbitMQ",
   tag: "MQTT",
   summary:
     "Rent anywhere, return anywhere: a nationwide network of 4G battery cabinets, paid through more than five gateways.",
@@ -199,6 +202,7 @@ const pinbus: SystemDef = {
 const vitachain: SystemDef = {
   slug: "vitachain",
   title: "VitaChain rewards platform",
+  search: "One indexer for three blockchains",
   tag: "Multichain",
   summary:
     "A health and wellness platform whose rewards and staking live on Ethereum, Solana and Polygon.",

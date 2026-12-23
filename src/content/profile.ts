@@ -1,11 +1,37 @@
 export const profile = {
   name: "An Nguyen",
   role: "Solution Architect",
+  /** The name on GitHub and X. */
+  alsoKnownAs: "Alan Nguyen",
+  city: "Ho Chi Minh City",
+  country: "VN",
+  summary:
+    "Solution architect and tech lead for enterprise platforms: command and query separation, job queues, distributed locks and Kubernetes.",
+  /** Only what the projects on this site show. */
+  knows: [
+    "Solution architecture",
+    "Technical leadership",
+    "CQRS",
+    "Message queues",
+    "Distributed locks",
+    "MQTT",
+    "Kubernetes",
+    "GitOps",
+    "NestJS",
+    "Spring Boot",
+    "three.js",
+    "Model Context Protocol",
+  ],
   links: [
     ["LinkedIn", "https://www.linkedin.com/in/an-nguyen-techm/"],
     ["GitHub", "https://github.com/nguyenbinhanltv"],
     ["X", "https://x.com/AlanNguyen1ns"],
   ] as [label: string, href: string][],
+};
+
+export const credential = {
+  name: "Fundamental Information Technology Engineer",
+  by: "Information-technology Promotion Agency, Japan",
 };
 
 export const experience: [name: string, when: string, text: string][] = [
@@ -24,5 +50,5 @@ export const experience: [name: string, when: string, text: string][] = [
     "Where it runs",
     "AWS EKS, Google GKE, Azure and self-hosted Kubernetes, with GitOps delivery and live monitoring.",
   ],
-  ["Certificate", "IPA, Japan", "Fundamental Information Technology Engineer."],
+  ["Certificate", "IPA, Japan", `${credential.name}.`],
 ];

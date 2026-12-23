@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { experience, profile } from "../content/profile";
+import { homePage } from "../content/schema";
 import { featured, formOf, grouped } from "../content/project";
 import { systems } from "../content/systems";
 import Drawers from "../layouts/Drawers.astro";
@@ -13,7 +14,11 @@ const chosen = featured(projects);
 const more = grouped(projects).flatMap(([, group]) => group).length > chosen.length;
 ---
 
-<Page description="An Nguyen, solution architect and tech lead in Ho Chi Minh City. Raise the load on real architectures, take a service down, and watch the system recover.">
+<Page
+  title={`${profile.name} | ${profile.role}, ${profile.city}`}
+  description="An Nguyen, solution architect and tech lead in Ho Chi Minh City. Raise the load on real architectures, take a service down, and watch the system recover."
+  about={homePage}
+>
   <section class="live" id="top" data-system={systems[0]!.slug} data-opening>
     <div>
       <p class="tag">{profile.role}</p>

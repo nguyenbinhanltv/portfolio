@@ -1,5 +1,6 @@
 ---
 title: Pixel Kiln
+search: "Pixel Kiln: pixel art by AI agents, over MCP"
 tag: AI tooling
 kind: tool
 from: 2026

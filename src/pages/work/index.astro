@@ -1,0 +1,39 @@
+---
+import { listPage } from "../../content/schema";
+import { systems } from "../../content/systems";
+import Page from "../../layouts/Page.astro";
+
+const base = import.meta.env.BASE_URL;
+const first = systems[0]!;
+---
+
+<Page
+  title="Work: enterprise and IoT architectures"
+  description="Four platforms that An Nguyen has led or built since 2022: warranty claims, technician dispatch, power bank rental and blockchain rewards."
+  shows={`the services of the ${first.title}`}
+  picture={first.slug}
+  about={(home) =>
+    listPage(
+      home,
+      "Work",
+      "work/",
+      systems.map(({ title, slug }) => [title, `work/${slug}/`]),
+    )
+  }
+>
+  <section class="solid list" id="top" data-view="work" data-system={first.slug}>
+    <div class="wrap">
+      <h1>Work</h1>
+      <ul class="rows">
+        {systems.map(({ slug, title, tag }) => (
+          <li data-system={slug}>
+            <a href={`${base}work/${slug}/`} data-astro-prefetch="viewport">
+              <span>{title}</span>
+              <small>{tag}</small>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Page>

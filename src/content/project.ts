@@ -32,6 +32,8 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
   z
     .strictObject({
       title: words(4),
+      /** The title in search results, where nothing around it says what this is. */
+      search: words(10).optional(),
       tag: words(2),
       kind: z.enum(Object.keys(KINDS) as [Kind, ...Kind[]]),
       /** Years, with `to` only for work that ended in another year. */

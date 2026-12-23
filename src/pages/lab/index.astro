@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { formOf, grouped } from "../../content/project";
+import { listPage } from "../../content/schema";
 import Page from "../../layouts/Page.astro";
 import Rows from "../../layouts/Rows.astro";
 
@@ -13,9 +14,19 @@ const form = all[0] && formOf(all[0].data);
 ---
 
 <Page
-  title="Lab"
-  description="Personal projects by An Nguyen: 3D tools, AI tooling and games."
+  title="Lab: 3D and AI tools for making games"
+  description="Personal projects by An Nguyen, a solution architect who also builds 3D and AI tools for people who make games."
   picture={form}
+  shows={all[0]?.data.title}
+  about={(home) =>
+    listPage(
+      home,
+      "Lab",
+      "lab/",
+      // A project without a page of its own is only read here.
+      all.map(({ id, data }) => [data.title, data.steps.length > 0 ? `lab/${id}/` : "lab/"]),
+    )
+  }
 >
   <section class="solid list" id="top" data-view="lab" data-form={form}>
     <div class="wrap">

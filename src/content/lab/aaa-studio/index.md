@@ -1,5 +1,6 @@
 ---
 title: AAA Studio
+search: "AAA Studio: 3D character editor in the browser"
 tag: 3D authoring
 kind: tool
 from: 2026
