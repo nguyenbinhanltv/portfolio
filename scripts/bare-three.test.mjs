@@ -106,7 +106,16 @@ it("is safe, because the hall uses none of them", () => {
 it("takes comments and indents out of shaders, and nothing else", () => {
   const code =
     "const a = /* glsl */ `\n  // why\n  #define X 1\n  float b = ${n}.; // so\n\n`; // stays";
-  expect(bareGlsl(code)).toBe("const a = `\n#define X 1\nfloat b = ${n}.;\n`; // stays");
+  expect(bareGlsl(code)).toBe("const a = `\n#define X 1\nfloat b=${n}.;\n`; // stays");
+});
+
+it("takes spaces out of shaders, but never makes one sign out of two", () => {
+  const glsl = (line) => bareGlsl(`/* glsl */ \`${line}\``).slice(2, -2);
+  expect(glsl("vec3 a = b * ( c + .5 ) - d;")).toBe("vec3 a=b*(c+.5)-d;");
+  expect(glsl("float a = b - -c + +d;")).toBe("float a=b- -c+ +d;");
+  expect(glsl("float a = b - ${ x } * ${y} - c;")).toBe("float a=b- ${ x }*${y} -c;");
+  expect(glsl("if (a <= b && -c > d) return - e;")).toBe("if(a<=b&&-c>d)return-e;");
+  expect(glsl("#define A(x) x + 1")).toBe("#define A(x) x + 1");
 });
 
 it("leaves out methods only if their names appear nowhere else", () => {

@@ -28,6 +28,7 @@ import {
 import { Architecture } from "./architecture";
 import type { HallAssets } from "./assets";
 import { Blaze } from "./blaze";
+import { Charge } from "./charge";
 import { Crowd } from "./crowd";
 import { Floor } from "./floor";
 import { Gates } from "./gates";
@@ -206,6 +207,7 @@ export class Hall {
   private readonly storm: Storm;
   private readonly scar: Scar;
   private readonly sear: Sear;
+  private readonly charge: Charge;
   private readonly knot: Knot;
   private readonly whirl: Whirl;
   private readonly heart: Heart;
@@ -353,6 +355,7 @@ export class Hall {
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
     this.sear = new Sear(this.uniforms, reducedMotion);
+    this.charge = new Charge(this.uniforms);
     this.iris = new Iris(this.uniforms);
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.whirl = new Whirl(this.uniforms);
@@ -376,6 +379,7 @@ export class Hall {
       this.architecture.group,
       this.rain.mesh,
       this.storm.mesh,
+      this.charge.mesh,
       this.scar.current,
       this.scar.steam,
       this.knot.mesh,
@@ -507,6 +511,7 @@ export class Hall {
     this.whirl.clear();
     this.heart.clear();
     this.sear.clear();
+    this.charge.clear();
     if (morph) {
       this.gates.clear();
       this.names.length = this.labels.length = 0;
@@ -921,6 +926,7 @@ export class Hall {
     this.readWorld(dt);
     this.knot.step(dt, this.world);
     this.sear.step(dt, this.world, this.story !== undefined);
+    this.charge.step(dt, this.world, this.layout, this.storm.since, this.finger());
     // It keeps turning for as long as nobody comes up, so it is not for visitors who want it calm.
     if (!this.options.reducedMotion && this.whirl.step(dt, this.world, this.story))
       this.floor.water.drop(0, 0, uniforms.uT.value, 1.6);
@@ -937,6 +943,7 @@ export class Hall {
         this.scar.fire,
         this.whirl.fire,
         this.heart.fire,
+        this.charge.fire,
       ],
       this.world,
       this.layout,
@@ -1076,6 +1083,13 @@ export class Hall {
     const turn = now * 2.4;
     const { water } = this.floor;
     water.drop(at.x + Math.sin(turn) * 0.7, at.z + Math.cos(turn) * 0.7, now, this.press * 0.6);
+  }
+
+  /** Where the visitor points, unless the hand has something else to do. */
+  private finger(): THREE.Ray | undefined {
+    if (!this.pointing || this.riding || this.inside || this.pouring) return undefined;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    return this.raycaster.ray;
   }
 
   /** The water stirs where dots are lifted out of it. */
