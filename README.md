@@ -73,6 +73,8 @@ Moonlight, lamps and the glow of the system are baked into three separate grey i
 
 ## Send someone a scene
 
+The walls can change while the system stays: basin, lamp ring and system stand still in the middle, and `src/hall/surroundings.ts` puts another building around them. The list in that file says what a building has to keep for that.
+
 What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). In the rain, drops gather on the lens as well and run down it (`src/hall/drops.ts`). It can be written by hand too:
 
 ```

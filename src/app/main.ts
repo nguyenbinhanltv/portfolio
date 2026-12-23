@@ -913,6 +913,7 @@ async function openHall(): Promise<void> {
       canvas,
       coarsePointer: touch,
       reducedMotion,
+      place: "hall",
       assets,
       world,
       ahead: systems.filter((d) => document.querySelector(`main [data-system="${d.slug}"]`)),
