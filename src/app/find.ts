@@ -222,6 +222,10 @@ function look(places: readonly Place[], typed: string, guess: boolean, share: nu
   );
 }
 
+/** Only the places that say all of it, letter by letter or in words that mean the same. */
+export const shows = (places: readonly Place[], typed: string): Found[] =>
+  look(places, typed, false, 1);
+
 /** The places that say what was typed, the best first. */
 export function find(places: readonly Place[], typed: string): Answer {
   for (const [guess, share] of [

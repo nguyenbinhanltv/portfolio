@@ -48,7 +48,10 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
       tag,
       says: [
         ["", summary],
-        ...facts.map(inFacts),
+        // The role stands right under the title.
+        ...facts.map(([term, detail]): Place["says"][number] =>
+          term === "Role" ? [term, detail] : inFacts([term, detail]),
+        ),
         ...steps.map(inStep),
         [scenario.name, scenario.text, DRILL],
       ],

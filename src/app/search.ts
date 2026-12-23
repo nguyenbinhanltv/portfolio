@@ -106,7 +106,10 @@ export class Search {
   private ask(asked: string): HTMLElement {
     const link = make("a", "Ask me");
     link.href = "#contact";
-    link.addEventListener("click", () => void import("./letter").then(({ ask }) => ask(asked)));
+    link.addEventListener(
+      "click",
+      () => void import("./letter").then(({ ask, about }) => ask(about(asked))),
+    );
     return link;
   }
 }

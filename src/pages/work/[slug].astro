@@ -27,6 +27,8 @@ interface Props {
 const { system, next } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const place = placeOf(system.slug);
+/** The role comes right after the name, and the rest of the facts after what there is to try. */
+const [[, role], ...facts] = system.facts as [[string, string], ...[string, string][]];
 const notes = published(await getCollection("notes")).filter((n) => n.data.system === system.slug);
 ---
 
@@ -51,9 +53,10 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   <section class="live work" id="top" data-system={system.slug} data-place={place}>
     <div>
       <h1>{system.title}</h1>
+      <p class="part">{role}</p>
       <p class="lead">{system.summary}</p>
-      <Facts facts={system.facts} />
       <Scenario system={system} />
+      <Facts facts={facts} />
     </div>
   </section>
 

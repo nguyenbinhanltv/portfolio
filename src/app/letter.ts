@@ -1,4 +1,5 @@
 import css from "./letter.css?inline";
+import { listed } from "./pair";
 
 /** A project that somebody has just read about. */
 export interface Read {
@@ -17,11 +18,12 @@ const CALL = "Do you have time for a short call?";
 const within = (title: string) =>
   title.replace(/^[A-Z](?=[a-z]+ )/, (first) => first.toLowerCase());
 
+const ROLE = "A role";
 /** What a first message can be about, the most likely first. */
 export function topics(read?: Read): Topic[] {
   const hello = "Hi An, I saw your portfolio.";
   const role = {
-    name: "A role",
+    name: ROLE,
     text: `${hello} We are looking for a solution architect. ${CALL}`,
   };
   const question = { name: "A question", text: "Hi An, I have a question about your work: " };
@@ -50,6 +52,12 @@ export function topics(read?: Read): Topic[] {
 export const about = (searched: string) =>
   `Hi An, I looked for “${searched.slice(0, 60)}” in your portfolio. Do you have experience with it?`;
 
+/** For somebody whose job description asks for more than this site shows. */
+export function without(names: readonly string[]): string {
+  const some = names.length > 4 ? [...names.slice(0, 4), "more"] : names;
+  return `Hi An, we are hiring for a role that also needs ${listed(some)}. Do you have experience with that?`;
+}
+
 const readNow = (): Read | undefined => {
   const top = document.querySelector<HTMLElement>(".work:is([data-system], [data-project])");
   const title = top?.querySelector("h1")?.textContent.trim();
@@ -60,8 +68,8 @@ const readNow = (): Read | undefined => {
 let own: string | undefined;
 let open: Letter | undefined;
 
-export function ask(searched: string): void {
-  own = about(searched);
+export function ask(text: string): void {
+  own = text;
   open?.write(own);
 }
 
@@ -132,6 +140,13 @@ export class Letter {
     for (const [button, { text }] of this.choices)
       button.setAttribute("aria-pressed", String(value === text));
     this.say(value.trim() ? "Change what you like. Continuing copies it." : "");
+    // Whoever hires for a role can see first how well it fits.
+    const role = this.choices.find(([, { name }]) => name === ROLE)![1];
+    const link = document.createElement("a");
+    link.href = `${import.meta.env.BASE_URL}work/match/`;
+    link.textContent = "match the role first";
+    if (value === role.text && link.pathname !== location.pathname)
+      this.note.replaceChildren("Continuing copies it. Or ", link, ".");
   }
   private say(text: string, done = false): void {
     this.note.textContent = text;

@@ -127,6 +127,14 @@ Every project page has a table of its parts: what catches the loss of each, and 
 - `src/app/parts.ts` is the code behind the rows, the drill, and the button of each step. It asks the page with an event called `break`, and `src/app/main.ts` does it.
 - On upright phones the camera steps back for the table. A section asks for that with `data-view="warranty+table"`.
 
+## Match a role
+
+`work/match/` reads a job description and shows which of its skills the projects have. The text stays in the browser: the address gets the names of the skills only, `#skills=redis+kafka`.
+
+- `src/content/skills.ts` lists what job descriptions ask for, and the ways people write it.
+- `src/content/proofs.ts` searches the site for each of them while it is built. What it finds becomes a row, with the sentence that shows the skill. So a new project brings its skills along, and nothing is claimed that no page says. A skill that the search would find by accident has `look: false`.
+- `src/app/match.ts` finds the skills in a text, and `src/app/matching.ts` picks the rows.
+
 ## Search, and the first message
 
 A result of the search leads to the part of the page that says it, and the words that were typed are lit there. `says` in `src/content/places.ts` holds each line with the name of its part. A sentence about what a tool was used for goes before the list that only names it (`src/app/find.ts`).

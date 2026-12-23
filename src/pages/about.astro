@@ -121,12 +121,22 @@ const teams: Record<string, string> = {
         together and an outage costs real money. LinkedIn is the place to write to me. On GitHub and
         X my name is {profile.alsoKnownAs}.
       </p>
+      <a class="cta" href={`${base}work/match/`}>
+        Match a role
+      </a>
     </div>
   </section>
 </Page>
 <style is:global>
   .facts dd {
     text-wrap: pretty;
+  }
+  .step > div > a.cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 18px;
+    text-decoration: none;
   }
   /*
    * On phones the alcove ends well above the middle of the screen, unlike the system of a project page. So
