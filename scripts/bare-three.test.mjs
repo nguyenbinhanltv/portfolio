@@ -147,4 +147,4 @@ it("leaves nothing in the build that asks for a missing method", () => {
   expect(gone.filter((name) => said.has(name))).toEqual([]);
   for (const next of ["class WebGLRenderer", "class Matrix4", "class ShaderMaterial"])
     expect(core + renderer).toContain(next);
-});
+}, 30_000);

@@ -49,6 +49,8 @@ for g in GROUPS:
 tile = pixels(os.path.join(OUT, "concrete.png"))
 # Slope, colour, slope. The colour is in green, the channel that webp keeps sharpest.
 webp("concrete", tile[..., [0, 2, 1]], 75)
+# For phones. Their pictures have a third of the pixels, and no wall comes close enough to tell.
+webp("concrete-small", tile[..., [0, 2, 1]], 75, 512)
 leaf = pixels(os.path.join(OUT, "leaves.png"))
 # Even on sharp screens the leaves never show more than half of the drawn size.
 webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 1024)

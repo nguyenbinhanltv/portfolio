@@ -58,6 +58,7 @@ import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
+import { LANDS, reaches, Shock } from "./shock";
 import { skyAt } from "./sky";
 import {
   dissolved,
@@ -188,6 +189,7 @@ export class Hall {
   private readonly post: Post;
   private readonly governor: Governor;
   private readonly lamps: Lamps;
+  private readonly shock: Shock;
   private readonly rain: Rain;
   private readonly storm: Storm;
   private readonly scar: Scar;
@@ -325,7 +327,9 @@ export class Hall {
       this.air,
       this.quality,
       coarsePointer ? 0.03 : 0.0215,
+      this.floor.water.surface,
     );
+    this.shock = new Shock(this.uniforms);
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
@@ -706,8 +710,44 @@ export class Hall {
     if (struck && node.kind === "store") this.lamps.cut();
     const { x, z } = place;
     const now = this.uniforms.uT.value;
-    this.floor.water.drop(x, z, now + 0.35, 1.6);
-    this.floor.water.drop(x + 0.4, z + 0.3, now + 0.7, 0.8);
+    const { water } = this.floor;
+    water.drop(x, z, now + LANDS, 1.6);
+    water.drop(x + 0.4, z + 0.3, now + LANDS * 2, 0.8);
+    if (this.options.reducedMotion) return;
+    const { uN, uC } = this.uniforms;
+    const lying = this.world.def.nodes.flatMap((n, i) =>
+      n.id !== id && uN.value[i]!.y > 0.8 ? i : [],
+    );
+    this.shock.fall(x, z, lying, struck ? 1.2 : 1);
+    // What the ring throws up from the shapes that already lie there falls back into the water.
+    lying.forEach((i) => {
+      const lies = uC.value[i]!;
+      const back = now + reaches(Math.hypot(lies.x - x, lies.z - z));
+      for (const [dx, dz, at] of DRIPPING)
+        water.drop(lies.x + dx * 1.6, lies.z + dz * 1.6, back + at * 0.9, 0.22);
+    });
+  }
+
+  /** In a replay, the rings of the falls are where they were at that moment. */
+  private recallShock(): void {
+    if (!this.story || this.options.reducedMotion) return;
+    const { incident, at } = this.story;
+    this.shock.recall(
+      incident.falls
+        .filter((fall) => fall.at <= at)
+        .map((fall) => {
+          const { nodes } = this.world.def;
+          const { x, z } = placeNode(
+            nodes.find((n) => n.id === fall.id)!,
+            this.layout,
+          );
+          const lying = nodes.flatMap(({ id }, i) => {
+            const fate = id === fall.id ? undefined : incident.fateOf(id, fall.at);
+            return fate && fate.back < 0 && fate.lay > 0.5 ? i : [];
+          });
+          return { x, z, since: at - fall.at, lying };
+        }),
+    );
   }
 
   /** While a hand holds the time, the lightning hangs in the air with everything else. */
@@ -775,6 +815,8 @@ export class Hall {
     const way = this.options.reducedMotion ? real * 0.15 : real * this.tempo;
     uniforms.uT.value = Math.max(0, uniforms.uT.value + way);
     this.holdStorm();
+    if (this.story) this.recallShock();
+    else this.shock.step(dt);
     // Seconds since the strike, as the picture of this frame shows it.
     const { since, faint } = this.storm;
     this.storm.step(dt);

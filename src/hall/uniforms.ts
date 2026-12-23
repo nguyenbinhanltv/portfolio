@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { allParts } from "./forms/motion";
 import { LAMPS } from "./lamps";
 import { MAX_NODES } from "./shaders";
+import { SHOCKS } from "./shock";
 
 export type Uniforms = ReturnType<typeof createUniforms>;
 
@@ -31,6 +32,10 @@ export function createUniforms() {
     /** Lightning: how bright it is now, where it struck, and a number that shapes its way. */
     uFlash: { value: 0 },
     uStrike: { value: new THREE.Vector4() },
+    /** The rings of the last falls: where they began, seconds since the shape hit the water, strength. */
+    uShock: { value: list(SHOCKS, () => new THREE.Vector4(0, 0, 0, 0)) },
+    /** For each of them, one bit for every shape that lay on the water before. */
+    uLying: { value: list(SHOCKS, () => 0) },
     /** A hot light in the middle of trouble: where, how strong, and its colour. */
     uBlaze: { value: new THREE.Vector4() },
     uBlazeTint: { value: new THREE.Vector3(1, 0.58, 0.24) },

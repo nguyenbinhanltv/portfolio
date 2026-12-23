@@ -25,7 +25,9 @@ import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } fr
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
 import { berthOf, FLIGHT, NEARER } from "./standby";
+import { SHOCK_GLSL } from "./shock";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
+import { WATER_GLSL } from "./water";
 
 const matterVertex = /* glsl */ `
 ${HALL}
@@ -51,6 +53,8 @@ uniform vec2 uMotion, uEmber, uKnob;
 varying vec4 vC;
 ${FORM_GLSL}
 ${TOWER_GLSL}
+${WATER_GLSL}
+${SHOCK_GLSL}
 // The same arc that the traffic takes.
 vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
 void main() {
@@ -233,7 +237,14 @@ void main() {
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
-  float wet = 0., shed = 1.;
+  float wet = 0., shed = 1., stirred = 0.;
+  if (down > 0.) {
+    // It floats. When another shape falls, the ring throws it up once more.
+    vec4 toss = thrown(ground.xz, k, fract(aSeed.z * 43.));
+    ground += toss.xyz;
+    ground.y += heightAt(ground.xz) * 2.2;
+    stirred = toss.w * down;
+  }
   if (mend > 0.) {
     // Out of the water in one turning strand, and from below into its place.
     float t = mend * mend * (3. - 2. * mend), u = 1. - t, a = aSeed.y * 6.2832 + t * 5.;
@@ -366,6 +377,8 @@ void main() {
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
   // What is on its way back glows.
   col += vec3(.60, .80, 1.) * sin(mend * 3.1416) * (.6 + 2.4 * aSeed.w * aSeed.w);
+  // Embers glow up as the ring stirs them.
+  col += vec3(1., .36, .08) * stirred * (.2 + 5. * aSeed.y * aSeed.y * aSeed.y);
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
@@ -511,6 +524,7 @@ export class Architecture {
     air: Air,
     quality: Quality,
     pointSize: number,
+    water: { value: THREE.Texture },
   ) {
     const { random } = this;
     const count = quality.particles;
@@ -532,7 +546,7 @@ export class Architecture {
         aSeed: new THREE.BufferAttribute(this.seeds, 4, true),
       },
       matterVertex,
-      { ...withAir, uSize: { value: pointSize } },
+      { ...withAir, uSize: { value: pointSize }, tWater: water },
       true,
     );
     this.dots = matter.geometry;
