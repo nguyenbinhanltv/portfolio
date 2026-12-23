@@ -28,6 +28,9 @@ const systems = [...(await read("src/content/systems.ts")).matchAll(/^\s+slug: "
 const forms = (await read("src/hall/forms/registry.ts")).match(/FORMS = \{(.+?)\}/s)[1];
 const all = [
   { name: "home", page: "/", view: "opening" },
+  // The lists have a side of the building that no other picture shows.
+  { name: "work", page: "/work/", view: "work", turn: -50, at: 0.62 },
+  { name: "lab", page: "/lab/", view: "lab", form: "walker", turn: -35, at: 0.5 },
   // Here, too, the camera leans to the left, to leave room for words.
   { name: "about", page: "/about/", view: "storey-1", at: 0.67 },
   ...systems.map(([, slug]) => ({ name: slug, page: `/work/${slug}/`, view: slug })),
@@ -84,7 +87,7 @@ async function connect() {
 }
 
 /** Runs in the page: hides the words, sets the scene, and draws until everything stands still. */
-async function pose({ view, form }) {
+async function pose({ view, form, turn = 0 }) {
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   for (let i = 0; i < 100 && !window.hall?.quality; i++) await pause(100);
   const style = document.createElement("style");
@@ -96,6 +99,8 @@ async function pose({ view, form }) {
   // In the building where the page plays.
   const { places } = hall.view;
   hall.aim({ from: view, to: view, blend: 0, textBeside: false, places });
+  // As if a hand held the hall there.
+  if (turn) Object.defineProperty(hall.orbit, "turn", { get: () => turn, set() {} });
   // The form is cut on another thread.
   await pause(600);
   // The widest step of the walk.

@@ -181,7 +181,7 @@ const pinbus: SystemDef = {
   nodes: [
     node("app", "client", "Rider app", [-1.4, -0.5, 0.3], 20),
     node("cab", "device", "4G cabinets", [-1.4, 0.5, -0.3], 20),
-    node("mqtt", "queue", "MQTT", [-0.6, 0.57, 0.4], 20),
+    node("mqtt", "queue", "MQTT", [-0.5, 0.57, 0.4], 20),
     node("core", "service", "Core service", [0, -0.1, 0], 2.4, 2, 5),
     node("redis", "store", "Redis", [0.72, -0.72, -0.3], 14),
     node("pay", "external", "Payments", [1.45, -0.25, 0.4], 4),

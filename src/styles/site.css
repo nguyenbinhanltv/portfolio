@@ -154,6 +154,7 @@ nav a {
   align-items: center;
   min-height: 44px;
   text-decoration: none;
+  white-space: nowrap;
 }
 nav a:hover,
 nav [aria-current] {
@@ -237,6 +238,56 @@ nav [aria-current] {
   background: var(--ink);
   color: var(--bg);
   text-decoration: none;
+}
+
+/* The sound of the hall is off until somebody asks for it, see src/app/sounding.ts. */
+#sound {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+/* It keeps its place, or the menu would move once there is a hall to listen to. */
+#sound:disabled {
+  visibility: hidden;
+}
+#sound svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sound .wave,
+#sound[aria-pressed="true"] .cross {
+  opacity: 0;
+}
+#sound[aria-pressed="true"] .wave {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sound path {
+    transition: opacity 0.3s;
+  }
+  #sound[aria-pressed="true"] .wave {
+    animation: heard 2.4s ease-in-out infinite;
+  }
+  #sound[aria-pressed="true"] .wave + .wave {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes heard {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 /* 100lvh: the hall must not resize each time a phone hides its address bar. */
@@ -680,6 +731,21 @@ main {
 .live[data-opening] > div {
   opacity: var(--near, 1);
 }
+/* The columns are lit from below, and a word can stand right in front of one. The shade goes where the words go. */
+.slide > div,
+.live[data-opening] > div {
+  position: relative;
+  isolation: isolate;
+}
+.slide > div::before,
+.live[data-opening] > div::before {
+  content: "";
+  position: absolute;
+  inset: -56px 0 -48px calc(-1 * var(--edge));
+  z-index: -1;
+  background: radial-gradient(farthest-side at 30% 58%, #06080ac8, #06080a96 48%, #06080a00);
+  pointer-events: none;
+}
 .slide > div:focus-within {
   opacity: 1;
 }
@@ -1111,11 +1177,8 @@ main::after {
   nav {
     gap: 16px;
   }
-  .wide {
-    display: none !important;
-  }
   .live {
-    padding: 84px 16px 132px;
+    padding: 84px var(--edge) 132px;
   }
   .slide {
     padding-bottom: 32px;
@@ -1128,8 +1191,8 @@ main::after {
   }
   .work > div {
     max-width: none;
-    margin: 0 -16px;
-    padding: 20px 16px 28px;
+    margin: 0 calc(-1 * var(--edge));
+    padding: 20px var(--edge) 28px;
     background: #07090bf0;
     pointer-events: auto;
   }
@@ -1215,6 +1278,12 @@ main::after {
     font-size: 16px;
   }
 }
+/* Upright phones only have room for the name and one button. The page itself leads to the others. */
+@media (max-width: 600px) {
+  .wide {
+    display: none !important;
+  }
+}
 /* The smallest phones, either way up: names at the usual size would reach the next shape. */
 @media (max-width: 380px), (max-height: 380px) {
   #labels button {
@@ -1228,6 +1297,12 @@ main::after {
 @media (max-width: 340px) {
   .dock {
     gap: 0 10px;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav .cta {
+    padding: 0 10px;
   }
 }
 /* On its side a phone has no room above the controls: names stand there. The buttons follow the numbers. */
@@ -1281,6 +1356,14 @@ main::after {
   .solid[data-view] .group {
     margin-top: 14px;
     font-size: 13px;
+  }
+  .links {
+    gap: 8px 20px;
+    margin-top: 20px;
+    font-size: 17px;
+  }
+  footer {
+    margin-top: 28px;
   }
   /* The heading starts close to the menu here, so the shade of the menu ends sooner. */
   .reading:not(.covered) nav::before {
@@ -1338,12 +1421,14 @@ main::after {
   }
   .solid[data-view] {
     align-items: center;
+    padding-top: 84px;
+    padding-bottom: 24px;
   }
   main::before,
   .stepping main::before {
     right: auto;
     width: 56vw;
-    background: linear-gradient(90deg, #06080ae0 20%, #06080ab0 62%, #06080a00);
+    background: linear-gradient(90deg, #06080ae8 24%, #06080acc 74%, #06080a00);
   }
   main:has(.work)::before {
     opacity: 1;
