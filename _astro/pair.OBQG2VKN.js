@@ -1,0 +1,1 @@
+function e(e,t,n){let[r,i]=[...new Set(e.replace(/^#/,``).split(`+`))].filter(e=>t.includes(e));return r?[r,i??t.find(e=>e!==r)]:n}var t=([e,t])=>`#${e}+${t}`;function n([e,t],n,r){return n===0?[r,r===t?e:t]:[r===e?t:e,r]}var r=(e,t)=>e.filter(e=>t.includes(e)),i=e=>e.length<2?e.join(``):`${e.slice(0,-1).join(`, `)} and ${e.at(-1)}`;export{t as a,e as i,i as n,n as r,r as t};
