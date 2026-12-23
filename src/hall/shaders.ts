@@ -10,10 +10,10 @@ export const MAX_LINKS = 10;
 const [COS, SIN] = [Math.cos(NODE_TURN).toFixed(4), Math.sin(NODE_TURN).toFixed(4)];
 
 export const HALL = /* glsl */ `
-uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash, uMains;
+uniform float uT, uLines, uWave, uPulse, uHolo, uBeamSteps, uStir, uRain, uFlash, uMains, uRippled;
 uniform vec4 uStrike, uBlaze, uTorch;
 uniform vec3 uBlazeTint, uTorchAt;
-uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale;
+uniform vec3 uGlow, uCool, uBeam, uWarm, uLightScale, uLampTint;
 uniform vec4 uN[${MAX_NODES}]; // x busy, y down, z overloaded, w instances
 uniform vec2 uLamps[${LAMPS}]; // x brightness, y heat
 
@@ -59,7 +59,7 @@ vec3 lampLight(vec3 p) {
   vec2 near = mix(uLamps[i], uLamps[i + 1], smoothstep(.25, .75, a - float(i)));
   vec2 all = (uLamps[3] + uLamps[5] + uLamps[8] + uLamps[10]) * .25;
   vec2 l = mix(all, near, smoothstep(3., 9., length(p.xz)));
-  vec3 light = uWarm * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
+  vec3 light = uWarm * uLampTint * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
   // Behind the wall no lamp of the hall counts, only what burns behind this door.
   float beyond = smoothstep(15.2, 17.5, length(p.xz));
   return beyond > 0. ? mix(light, uWarm * behindDoor(p), beyond) : light;
@@ -273,6 +273,17 @@ void main() {
   ${last}
 }`;
 
+/** The wall with the entrance: metres from the middle. Its pillars and lamps begin at about 13.8. */
+export const BEFORE_FRONT = 13.2;
+/** True for a point on that side of the building, while the camera stands behind it. */
+export const LEFT_OUT = /* glsl */ `
+bool leftOut(vec3 p, float from) {
+  return p.z > from && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)};
+}
+const vec4 NOWHERE = vec4(0., 0., -2., 1.);`;
+/** Shelves and racks beyond this belong to it. */
+export const FRONT_BAYS = "6.3";
+
 export const SURFACE = /* glsl */ `
 uniform sampler2D tCool, tWarm, tHolo;
 uniform sampler2D tConcrete; // r and b: slope, g: colour
@@ -333,7 +344,7 @@ vec3 caustics(vec3 p, vec3 n) {
   float a = abs(ns(q + uT * vec2(.16, .22)) - ns(q * 1.07 + 7.3 - uT * vec2(.19, .12)));
   float net = pow(1. - a, 14.) + .5 * pow(1. - a, 4.);
   // Waves gather the light into brighter lines.
-  return (uGlow * uHolo + uCool * mix(.25, .10, uWell)) * net * reach * (1. + uStir * 1.5);
+  return (uGlow * uHolo + uCool * mix(.25, .10, uWell)) * net * reach * uRippled * (1. + uStir * 1.5);
 }
 // Lightning in the hall is a lamp above the rig for a moment. The ring of the rig stands between it and
 // the wall, and throws a band of shadow all the way around.

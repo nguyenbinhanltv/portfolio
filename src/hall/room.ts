@@ -1,24 +1,21 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
+import { CITY_BOXES, CITY_RACKS } from "./city";
 import { createDrips } from "./drips";
 import { edgesOf } from "./edges";
-import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
+import {
+  BEFORE_FRONT,
+  FRONT_BAYS,
+  HALL_FRAGMENT,
+  LEFT_OUT,
+  SURFACE,
+  surfaceVertex,
+} from "./shaders";
 import { TOP, WALL } from "./shaft";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
 /** The wall with the entrance. The camera often stands right before it, or even behind it. */
 const FRONT = "front";
-/** Metres from the middle. Its pillars and lamps begin at about 13.8. */
-const BEFORE_FRONT = 13.2;
-/** True for a point on that side of the building, while the camera stands behind it. */
-const LEFT_OUT = /* glsl */ `
-bool leftOut(vec3 p, float from) {
-  return p.z > from && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)};
-}
-const vec4 NOWHERE = vec4(0., 0., -2., 1.);`;
-/** Shelves and racks beyond this belong to it. */
-const FRONT_BAYS = "6.3";
-
 const concreteFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
@@ -375,6 +372,17 @@ void main() {
   gl_FragColor = vec4(c * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
 
+/** What the racks of a room are, where they hold no servers, and what it has many of. */
+interface Look {
+  racks?: string;
+  boxes: readonly [vertex: string, fragment: string];
+}
+const FILES: Look = { boxes: [fileVertex, fileFragment] };
+const LOOKS: Record<string, Look> = {
+  archive: FILES,
+  dispatch: { racks: CITY_RACKS, boxes: CITY_BOXES },
+};
+
 /** The layer of what the hall begins with, before the rest of it is ready. */
 export const SKETCH = 1;
 
@@ -392,7 +400,7 @@ export function openFront(room: THREE.Group, { x, z }: THREE.Vector3): void {
   if (front) front.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0;
 }
 
-export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group {
+export function createRoom(uniforms: Uniforms, assets: HallAssets, name: string): THREE.Group {
   const { parts, textures } = assets;
   const shared = { ...uniforms, ...textures };
   const solid = (vertexShader: string, fragmentShader: string, more = {}) =>
@@ -404,6 +412,7 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
       fragmentShader,
       ...more,
     });
+  const look = LOOKS[name] ?? FILES;
   // Only the shaft has no entrance: it lies under the others.
   const under = !parts.front;
   const sky = under
@@ -420,7 +429,7 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
 
   const room = new THREE.Group();
   room.add(
-    new THREE.Mesh(parts.racks, solid(rackVertex, rackFragment)),
+    new THREE.Mesh(parts.racks, solid(rackVertex, look.racks ?? rackFragment)),
     ...walls,
     ...(parts.rig ? [new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment))] : []),
     new THREE.Mesh(parts.metal, solid(litVertex, metalFragment)),
@@ -428,9 +437,7 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
     ...(parts.plants
       ? [new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true }))]
       : []),
-    ...(assets.filing
-      ? [new THREE.Mesh(assets.filing.geometry, solid(fileVertex, fileFragment))]
-      : []),
+    ...(assets.filing ? [new THREE.Mesh(assets.filing.geometry, solid(...look.boxes))] : []),
     new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
     ...(under ? [createDrips(uniforms)] : []),
     new THREE.LineSegments(

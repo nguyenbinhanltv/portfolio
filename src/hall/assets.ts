@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { awaited } from "./awaited";
 import type { HallFile } from "./files";
-import { Filing, readFiling, type FilingSpans } from "./filing";
+import { Filing, inOrder, readBoxes, readFiling, type BoxSpans, type FilingSpans } from "./filing";
 import { readColumns, readSteps } from "./steps";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values] in the file of its part. */
@@ -14,6 +14,8 @@ export interface Manifest {
   parts: Partial<Record<PartName, Record<string, Span>>>;
   /** What stands on the shelves of an archive. */
   files?: FilingSpans;
+  /** What another room has many of. */
+  boxes?: BoxSpans;
 }
 
 export interface HallAssets {
@@ -197,11 +199,13 @@ export async function loadHall(
   const read = (file: ArrayBuffer, rest: boolean) => {
     for (const [name, spans] of Object.entries(manifest.parts))
       if (REST.includes(name as PartName) === rest) readPart(parts[name as PartName]!, file, spans);
-    if (rest && manifest.files) filing!.fill(readFiling(file, manifest.files));
+    if (!rest) return;
+    if (manifest.files) filing!.fill(readFiling(file, manifest.files));
+    if (manifest.boxes) filing!.fill(readBoxes(file, manifest.boxes), inOrder);
   };
   for (const [name, spans] of Object.entries(manifest.parts))
     parts[name as PartName] = awaited("position", ...(spans.normal ? ["normal"] : []));
-  const filing = manifest.files && new Filing();
+  const filing = (manifest.files || manifest.boxes) && new Filing(!!manifest.boxes);
   read(data, false);
   const { cool, warm, holo } = manifest.light;
   // Whoever builds the hall from this has a lot to do. The page may answer first.

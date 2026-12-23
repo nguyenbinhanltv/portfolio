@@ -2,6 +2,7 @@
 
 Importing this empties the open file. Units are metres. Blender's +Y is the back, which becomes -Z on the web.
 """
+import json
 import math
 import os
 import random
@@ -206,6 +207,60 @@ def ground():
             q = [polar(r0, a), polar(r1, a), polar(r1, b), polar(r0, b)]
             floor.face((q if r0 else q[1:3] + [q[0]])[::-1])
     return floor
+
+
+BAYS = range(-108, 109, STEP)          # what lies between two piers, without the side of the entrance
+FRONT_BAYS = range(126, 235, STEP)
+
+
+def flat_wall(part, bays, skip=()):
+    """Plain panels, one for each bay."""
+    half = STEP / 2
+    for deg in bays:
+        if deg not in skip:
+            part.face([polar(R, deg - half, 0), polar(R, deg + half, 0), polar(R, deg + half, H), polar(R, deg - half, H)][::-1])
+
+
+def entrance():
+    """The side of the entrance, a part of its own: the camera often stands before it, or even behind it."""
+    part = Builder()
+    flat_wall(part, FRONT_BAYS)
+    for deg in range(135, 226, STEP):
+        part.box(polar(14.4, deg, H / 2), (0.42, 1.7, H), deg)
+        part.box(polar(13.75, deg, 0.17), (0.86, 0.5, 0.34), deg)
+    part.arc(13.4, 15, 10.72, 11.05, 126, 234, 9)
+    for x in (-1.95, 1.95):                           # frame of the door
+        part.box((x, -14.1, 1.8), (0.4, 1.0, 3.6))
+    part.box((0, -14.1, 3.6), (4.3, 1.0, 0.4))
+    return part
+
+
+def gate(props, leaf, trim):
+    """Its two leaves, and a lamp over them."""
+    to = frame(polar(0, 0), 180)
+    for s in (-1, 1):
+        put(props, leaf, to, 0.88 * s, 14.40, 1.68, (1.72, 0.10, 3.36), 180)
+        for z in (0.55, 1.65, 2.75):
+            put(props, trim, to, 0.88 * s, 14.33, z, (1.30, 0.05, 0.80), 180)
+        put(props, PALE, to, 0.13 * s, 14.27, 1.25, (0.04, 0.08, 0.42), 180)
+    put(props, BULB, to, 0, 13.52, 3.98, (1.2, 0.08, 0.06), 180)
+
+
+def sheet(part, uv, *corners):
+    """A face with numbers for its shader, seen from the side on which its corners run anticlockwise."""
+    part.face(list(corners), uv)
+
+
+def write_boxes(boxes, colour=(0.30, 0.30, 0.30)):
+    """Things that the site draws as copies of one box: the middle of the lower edge of the front (x, y, z),
+    width, height, depth, direction of the back, kind. They stand in each other's light while that is baked."""
+    solid = Builder()
+    for x, y, z, w, h, d, deg, _ in boxes:
+        solid.box(Vector((x, y, z + h / 2)) + polar(1, deg) * d / 2, (w, d, h), deg)
+    solid.make("boxes", material("boxes", colour), weld=False, recalc=False)
+    with open(os.path.join(OUT, "files.json"), "w") as f:
+        json.dump(boxes, f)
+    print("BOXES", len(boxes))
 
 
 # --- What people left there: small things that say how large a place is --------------------------------

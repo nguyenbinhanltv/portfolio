@@ -916,13 +916,18 @@ const brought = new Set<PlaceName>();
 const behind = ({ pathname }: HTMLAnchorElement): PlaceName =>
   pathname.endsWith("/about/") ? "shaft" : placeOf(/\/work\/([\w-]+)\/$/.exec(pathname)?.[1] ?? "");
 
+/** Where the links of a section lead. A list of several rooms does not say which one it will be. */
+function leadsTo(section: HTMLElement): PlaceName[] {
+  const links = [...section.querySelectorAll<HTMLAnchorElement>("a[href]")];
+  const places = [...new Set(links.map(behind))].filter((place) => place !== "hall");
+  return places.length > 1 ? [] : places;
+}
+
 /** Other buildings that this section and the next one lead to. All of them lead back to the hall. */
 function placesAhead(): PlaceName[] {
   const at = Math.max(0, current ? sections.indexOf(current) : 0);
-  const links = sections
-    .slice(at, at + 2)
-    .flatMap((s) => [...s.querySelectorAll<HTMLAnchorElement>("a[href]")]);
-  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...links.map(behind)])];
+  const next = sections.slice(at, at + 2).flatMap(leadsTo);
+  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...next])];
 }
 
 /** Fetches them once this one stands, so that a visitor who goes there does not wait at the door. */
@@ -935,11 +940,13 @@ function lookAhead(): void {
   for (const place of placesAhead()) void bring(place);
 }
 
-// The menu is on every page, so what it leads to is only fetched once somebody reaches for it.
-document.addEventListener("pointerover", ({ target }) => {
-  const link = (target as Element).closest?.<HTMLAnchorElement>("nav a[href]");
-  if (link && hall?.standing && link.origin === location.origin) void bring(behind(link));
-});
+// The menu is on every page, and a list leads to many places. So what is behind those links is only
+// fetched once somebody reaches for one of them.
+for (const reach of ["pointerover", "focusin"])
+  document.addEventListener(reach, ({ target }) => {
+    const link = (target as Element).closest?.<HTMLAnchorElement>("a[href]");
+    if (link && hall?.standing && link.origin === location.origin) void bring(behind(link));
+  });
 
 async function bring(place: PlaceName): Promise<void> {
   if (!hall || brought.has(place) || hall.has(place)) return;

@@ -104,7 +104,26 @@ def shaft():
     disc.data.shape = "ELLIPSE"
 
 
-PLACES = {"hall": hall, "archive": archive, "shaft": shaft}
+def dispatch():
+    """Dim lamps on the gallery, bright boards, and the glow of the streets, which goes with the system."""
+    for deg in range(-117, 118, 18):
+        k = (0.9, 0.25, 0.6, 0.15, 0.75)[(deg // 9) % 5]
+        area("warm", polar(13.7, deg, 2.45), polar(14.2, deg, 6), (0.4, 0.10), 60 * k)
+    for deg in range(-108, 109, 18):
+        if deg != 54:
+            area("warm", polar(12.68, deg, 2.02), polar(12.1, deg, 0.6), (3.4, 0.05), 26)      # under the edge
+            area("holo", polar(14.5, deg, 5.6), polar(12.5, deg, 2.6), (2.9, 3.0), 15)          # the boards
+        area("holo", polar(10.2, deg, 1.6), polar(10.6, deg, 6), (2.6, 3.4), 26)                # the streets
+    corridor(54, 3.4)
+    for deg, k in ((144, 0.8), (162, 0.5), (198, 0.6), (216, 0.9)):
+        area("warm", polar(13.0, deg, 0.4), polar(14.6, deg, 5), (0.6, 0.12), 70 * k)
+    area("warm", (0, -13.5, 3.93), (0, -13.7, 0), (1.2, 0.08), 60)
+    for r, deg, dx in ((13.95, -36, 0.55), (13.95, 18, -0.55), (13.95, 72, 0.5)):               # on the desks
+        at = polar(r, deg, 3.46) + polar(1, deg + 90) * dx
+        area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 14)
+
+
+PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "shaft": shaft}
 
 
 def build():

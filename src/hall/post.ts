@@ -66,15 +66,16 @@ const FOCUS = /* glsl */ `
 uniform sampler2D tDepth;
 uniform float uFocus, uSoft, uWide;
 uniform vec2 uClip; // near and far plane
+uniform vec2 uSharp; // where it begins to blur behind the system, and where it is softest
 uniform vec4 uAim; // what is in focus: its middle, and how far it reaches
 float blurAt(vec2 uv) {
   float z = uClip.x * uClip.y / (uClip.y - texture2D(tDepth, uv).r * (uClip.y - uClip.x));
   float off = z - uFocus;
-  // The system is about 5 m deep, so 3 m either way stay sharp. Behind that the walls soften slowly.
-  // In front there is only water and floor, which soften faster.
+  // The system is about 5 m deep, so 3 m to the front stay sharp. There is only water and floor there,
+  // which soften faster than the walls behind it.
   // With the iris open, the sharp part is only as deep as one service.
-  vec3 deep = mix(vec3(3., 13., 8.), vec3(.9, 5.5, 3.5), uWide);
-  return uSoft * smoothstep(deep.x, off > 0. ? deep.y : deep.z, abs(off));
+  vec2 deep = mix(off > 0. ? uSharp : vec2(3., 8.), vec2(.9, off > 0. ? 5.5 : 3.5), uWide);
+  return uSoft * smoothstep(deep.x, deep.y, abs(off));
 }
 // Traffic and wires glow without depth. They mark themselves in alpha, dust is too faint to count.
 // With the iris open, only what belongs to the service in focus may stay sharp.
@@ -282,6 +283,7 @@ export class Post {
       uWide: { value: 0 },
       uAim: { value: new THREE.Vector4(0.5, 0.5, 1, 1) },
       uClip: { value: new THREE.Vector2(0.1, 90) },
+      uSharp: this.uniforms.uSharp,
     };
     this.halve = material(
       {
