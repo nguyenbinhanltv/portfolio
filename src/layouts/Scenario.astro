@@ -14,5 +14,6 @@ const { slug, scenario } = Astro.props.system;
     <button type="button" data-scenario={slug}>
       {scenario.action}
     </button>
+    <a href={`${import.meta.env.BASE_URL}work/compare/#${slug}`}>Compare projects</a>
   </div>
 </div>

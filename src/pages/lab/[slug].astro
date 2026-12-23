@@ -7,6 +7,8 @@ import { FORMS } from "../../hall/forms/registry";
 import type { FormInfo } from "../../hall/forms/types";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
+import Stops from "../../layouts/Stops.astro";
+import { nameOf } from "../../app/scene";
 
 export async function getStaticPaths() {
   // A project without steps opens in the list. A page of its own would be almost empty.
@@ -34,6 +36,14 @@ const facts: [string, string][] = [
 const form = formOf(project.data);
 const { knob }: FormInfo = FORMS[form];
 if (credit) facts.push(["Credit", credit]);
+const base = import.meta.env.BASE_URL;
+const shown = !!clip || pictures.length > 0;
+const stops: [id: string, name: string][] = [
+  ["top", "Overview"],
+  ...steps.map(({ name }): [string, string] => [nameOf(name), name]),
+];
+if (shown) stops.push(["inside", "Inside"]);
+if (proof.length > 0) stops.push(["proof", "Proof"]);
 ---
 
 <Page
@@ -43,6 +53,16 @@ if (credit) facts.push(["Credit", credit]);
   place="workshop"
   about={(home) => projectPage(home, project.id, project.data, form)}
 >
+  <Stops
+    slot="stops"
+    list={{ name: "Lab", href: `${base}lab/` }}
+    stops={stops}
+    next={
+      next.id === project.id
+        ? undefined
+        : { title: next.data.title, href: `${base}lab/${next.id}/` }
+    }
+  />
   <section
     class="live work"
     id="top"
@@ -78,6 +98,7 @@ if (credit) facts.push(["Credit", credit]);
   {steps.map((step) => (
     <section
       class="live step"
+      id={nameOf(step.name)}
       data-view="lab"
       data-place="workshop"
       data-form={form}
@@ -91,9 +112,10 @@ if (credit) facts.push(["Credit", credit]);
     </section>
   ))}
 
-  {(clip || pictures.length > 0) && (
+  {shown && (
     <section
       class="live step inside"
+      id="inside"
       data-view="lab"
       data-place="workshop"
       data-form={form}
@@ -129,6 +151,7 @@ if (credit) facts.push(["Credit", credit]);
   {proof.length > 0 && (
     <section
       class="live step"
+      id="proof"
       data-view="lab"
       data-place="workshop"
       data-form={form}
@@ -159,7 +182,7 @@ if (credit) facts.push(["Credit", credit]);
       <div>
         <p class="tag">Next</p>
         <h2>
-          <a href={`${import.meta.env.BASE_URL}lab/${next.id}/`} data-astro-prefetch="viewport">
+          <a href={`${base}lab/${next.id}/`} data-astro-prefetch="viewport">
             {next.data.title}
           </a>
         </h2>

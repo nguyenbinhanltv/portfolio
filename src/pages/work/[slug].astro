@@ -8,6 +8,8 @@ import Facts from "../../layouts/Facts.astro";
 import Intro from "../../layouts/Intro.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
+import Stops from "../../layouts/Stops.astro";
+import { nameOf } from "../../app/scene";
 import { placeOf } from "../../hall/buildings";
 
 export function getStaticPaths() {
@@ -33,6 +35,16 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   place={place}
   about={(home) => systemPage(home, system)}
 >
+  <Stops
+    slot="stops"
+    list={{ name: "Work", href: `${base}work/` }}
+    stops={[
+      ["top", "Overview"],
+      ...system.steps.map(({ name }): [string, string] => [nameOf(name), name]),
+      ...(notes.length > 0 ? [["try", "Try it, then read why"] as [string, string]] : []),
+    ]}
+    next={{ title: next.title, href: `${base}work/${next.slug}/` }}
+  />
   <section class="live work" id="top" data-system={system.slug} data-place={place}>
     <div>
       <h1>{system.title}</h1>
@@ -45,6 +57,7 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   {system.steps.map((step) => (
     <section
       class="live step"
+      id={nameOf(step.name)}
       data-system={system.slug}
       data-place={place}
       data-focus={step.nodes.join(" ")}
@@ -76,7 +89,7 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   )}
 
   {notes.length > 0 && (
-    <section class="live step" data-system={system.slug} data-place={place}>
+    <section class="live step" id="try" data-system={system.slug} data-place={place}>
       <div>
         <h2>Try it, then read why</h2>
         <ul class="proof">

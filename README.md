@@ -86,6 +86,19 @@ One panel does both. On a phone it opens from the two lines in the bar, elsewher
 
 Each result shows the sentence that answers. Other words for the same thing, such as k8s for Kubernetes, are in `ALSO` in `src/app/find.ts`. The words to begin with are in `src/app/tries.ts`, and a test makes sure that each one finds at least three places.
 
+## Project pages: how far, and where next
+
+The bar in `src/layouts/Stops.astro` stands on every project page, for Work and Lab. It has one line for
+each part of the page, a link to the next project, and on phones one back to the list. Each part has an
+address of its own, made from its heading, for example `work/warranty/#heavy-work-leaves-the-request`.
+Change a heading and its address changes too.
+
+## Two projects side by side
+
+`work/compare/#dashcam+pinbus` compares any two systems. `src/content/compare.ts` takes everything from
+what the pages say already, so a new system appears there by itself. It needs a "Role" fact that ends in
+"team of 7", and "Since" or "When". `src/content/compare.test.ts` checks this.
+
 ## Break it, and what the hall says
 
 Whoever has never looked inside a system sees shapes fall and numbers change. The button over the controls breaks something for them, and the words beside it tell what happens, who notices, and how it ended: "Workers are down. Claims still go through, and jobs wait in the queue." Then the button says "Bring it back". The same words follow a click on a shape, the controls, and the connections behind a queue.

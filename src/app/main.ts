@@ -43,7 +43,7 @@ import { keeperOf, Twin } from "../sim/twin";
 import { holding } from "./holding";
 import { openAhead } from "./ahead";
 import { Finder } from "./finder";
-import { KnobBar } from "./knob";
+import type { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { litBy } from "./lit";
 import { markOf } from "./mark";
@@ -927,6 +927,9 @@ function present(list: HTMLElement): void {
   still(system);
 }
 
+// The page for comparing shows the project of the column in hand.
+document.addEventListener("stand", (e) => present(e.target as HTMLElement));
+
 function stand(slug: string): void {
   if (slug === world?.def.slug) return;
   endReplay();
@@ -1001,7 +1004,14 @@ function mount(): void {
     .map((s) => new ProjectList(s, stage, reducedMotion, present));
   const bar = document.getElementById("knob");
   hall?.turn(undefined);
-  knob = bar ? new KnobBar(bar, (stop) => hall?.turn(stop)) : undefined;
+  knob = undefined;
+  // Only the pages of the Lab have one.
+  if (bar)
+    void import("./knob").then(({ KnobBar }) => {
+      if (!bar.isConnected) return;
+      knob = new KnobBar(bar, (stop) => hall?.turn(stop));
+      showKnob();
+    });
   // A reload can land below the work, where no section names a system. The last one passed stands.
   const passed = sections.filter(
     (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,
