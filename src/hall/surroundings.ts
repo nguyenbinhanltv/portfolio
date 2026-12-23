@@ -5,8 +5,8 @@ import type { Floor } from "./floor";
 import { createRoom, openFront } from "./room";
 import type { Uniforms } from "./uniforms";
 
-/** How many stay in memory after a move. While the visitor stands still there may be one more. */
-const KEPT = 2;
+/** How many stay in memory, unless more of them are wanted at once. */
+const MOST = 3;
 
 interface Building {
   name: string;
@@ -51,7 +51,6 @@ export class Surroundings {
     this.group.add(room);
     // It comes right before the one where the visitor is, as the youngest of those that wait.
     this.buildings.splice(Math.max(0, this.buildings.length - 1), 0, { name, assets, room });
-    this.clear(KEPT + 1);
     return room;
   }
 
@@ -68,7 +67,6 @@ export class Surroundings {
     this.uniforms.uLampTint.value.fromArray(lamps);
     this.uniforms.uRippled.value = ripples;
     this.uniforms.uSharp.value.fromArray(sharp);
-    this.clear(KEPT);
     return true;
   }
 
@@ -83,10 +81,11 @@ export class Surroundings {
     await Promise.all(this.buildings.map(({ assets }) => assets.revive()));
   }
 
-  /** Forgets the oldest ones. All rooms lead back to the hall, so that one stays. */
-  private clear(most: number): void {
-    while (this.buildings.length > most) {
-      const old = this.buildings.findIndex((b) => b.name !== "hall");
+  /** Forgets the oldest ones, but never one that is wanted or the one where the visitor is. */
+  tidy(wanted: ReadonlySet<string>): void {
+    while (this.buildings.length > MOST) {
+      const old = this.buildings.findIndex(({ name }) => name !== this.place && !wanted.has(name));
+      if (old < 0) return;
       this.forget(...(this.buildings.splice(old, 1) as [Building]));
     }
   }

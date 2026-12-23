@@ -332,6 +332,8 @@ export class Hall {
   private readonly passage: Passage;
   /** Those that could be entered without a pause. */
   private readonly prepared = new Set<PlaceName>();
+  /** Where the links that are in view lead. */
+  nearby: readonly PlaceName[] = [];
   /** Where the page wants the visitor to be, and for how many seconds already. */
   private wish: { place: PlaceName; seconds: number };
   /** A change of the building in the dark, for when there is no time or no wish for a way. */
@@ -549,9 +551,10 @@ export class Hall {
     const jobs = waiting * JOBS_PER_UNIT * (this.here === "station" ? DOORS_PER_JOB : 1);
     const filed = this.here === "dispatch" ? busyShops(uCrowd.value) : jobs;
     uFiled.value += (filed - uFiled.value) * toward(dt, 3.5);
-    const stops = roomOf(this.here).runsOn.some((id) => (nodes[id]?.down ?? 0) > 0);
+    const { runsOn, hurry = 0 } = roomOf(this.here);
+    const stops = runsOn.some((id) => (nodes[id]?.down ?? 0) > 0);
     uAlive.value += (Number(!stops) - uAlive.value) * toward(dt, 2.2);
-    if (!this.options.reducedMotion) uRan.value += dt * uAlive.value;
+    if (!this.options.reducedMotion) uRan.value += dt * uAlive.value * (1 + hurry * uCrowd.value);
   }
 
   /** What every building has in common. */
@@ -567,19 +570,33 @@ export class Hall {
   async prepare(place: PlaceName, assets: HallAssets): Promise<void> {
     if (this.has(place)) return assets.dispose();
     const room = this.surroundings.add(place, assets);
+    this.tidy(place);
+    // It can be forgotten again before it is ready. What the GPU gets after that would stay there.
+    const gone = () => !room.parent;
     await assets.whole;
     await assets.dress((texture) => {
-      this.renderer.initTexture(texture);
+      if (!gone()) this.renderer.initTexture(texture);
       return breathe();
     });
+    if (gone()) return;
     const everything = this.camera.clone();
     everything.layers.enableAll();
     // Most of its shaders exist, but the GPU has not seen its shapes yet.
     this.renderer.setRenderTarget(this.post.main);
     const parts = [...room.children, ...this.passage.group.children];
     await Promise.all(parts.map((o) => this.renderer.compileAsync(o, everything, this.scene)));
-    for (const part of parts) await this.prime(part, everything);
-    this.prepared.add(place);
+    for (const part of parts) if (!gone()) await this.prime(part, everything);
+    if (!gone()) this.prepared.add(place);
+  }
+
+  /** Forgets buildings that nobody needs now: not the page, and not the camera on its way. */
+  private tidy(arriving?: PlaceName): void {
+    const { view, trip, blink } = this;
+    const wanted = new Set<PlaceName>(["hall", ...this.nearby, ...(view.places ?? [])]);
+    for (const place of [trip?.from, trip?.to, blink?.to, arriving]) if (place) wanted.add(place);
+    this.surroundings.tidy(wanted);
+    for (const known of this.prepared)
+      if (!this.surroundings.has(known)) this.prepared.delete(known);
   }
 
   /** Whether the visitor is in the shaft, where no system stands. */
@@ -595,8 +612,7 @@ export class Hall {
     this.surroundings.enter(place);
     this.uniforms.uWell.value = Number(this.below);
     if (this.warm) this.showSystem();
-    for (const known of this.prepared)
-      if (!this.surroundings.has(known)) this.prepared.delete(known);
+    this.tidy();
   }
 
   private showSystem(): void {
@@ -1778,6 +1794,7 @@ export class Hall {
       if (done) {
         this.moveTo(trip.place);
         this.trip = this.leftFrom = undefined;
+        this.tidy();
         this.passage.hide();
         uniforms.uVeil.value = uniforms.uRush.value.z = 0;
         this.rig.jump(this.goal());

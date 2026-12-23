@@ -141,7 +141,28 @@ def station():
     area("warm", polar(12.35, -13.4, 1.24), polar(13.3, -14.6, 1.2), (0.24, 0.16), 46)
 
 
-PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "shaft": shaft}
+def vault():
+    """Cold and nearly bare: light that comes around the corner of the slits, and what the chains give off."""
+    for deg, (low, high) in {-108: (2.0, 9.6), -72: (3.2, 10.2), -36: (1.2, 10.2), 0: (2.6, 10.2), 36: (1.2, 9.0), 90: (2.4, 10.2)}.items():
+        t = polar(1, deg + 90)
+        area("warm", polar(15.55, deg, (low + high) / 2) + t * 0.12, polar(14.9, deg, (low + high) / 2) - t * 0.14, (0.5, high - low), 210)
+        area("warm", polar(14.75, deg, (low + high) / 2), polar(9.0, deg, 0), (0.28, high - low), 34)
+    for deg, r, wide in ((-60, 10.4, 2.2), (-22, 11.0, 2.5), (16, 10.4, 2.2)):
+        for k in range(4):                                  # the frame that reads, and the rim under it
+            n = polar(1, deg + 90 * k)
+            c = polar(r, deg)
+            area("holo", c + n * (wide / 2 + 0.62) + Vector((0, 0, 3.6)), c + n * 6, (wide + 0.6, 0.1), 20)
+            area("holo", c + n * (wide / 2 + 0.72) + Vector((0, 0, 0.9)), c + n * 4, (wide, 1.0), 12)
+        area("holo", polar(r, deg, 10.95), polar(r, deg, 0), (wide + 0.7, wide + 0.7), 46)
+    corridor(54, 3.4)
+    for deg, k in ((144, 0.6), (162, 0.3), (198, 0.45), (216, 0.7)):
+        area("warm", polar(13.0, deg, 0.4), polar(14.6, deg, 5), (0.6, 0.12), 70 * k)
+    area("warm", (0, -13.5, 3.93), (0, -13.7, 0), (1.2, 0.08), 60)
+    at = polar(12.3, 78, 1.17) - polar(1, 168) * 0.92
+    area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 26)
+
+
+PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "vault": vault, "shaft": shaft}
 
 
 def build():

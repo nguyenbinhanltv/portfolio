@@ -17,7 +17,7 @@ BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
 PLACE = bpy.context.scene["place"]
 # Pixels of the light of the moon and of the lamps, and as many less for phones.
-SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024), "station": (768, 1024)}[PLACE]
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024), "station": (768, 1024), "vault": (768, 1024)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
@@ -164,6 +164,7 @@ if "files_cool" in BAKED and PLACE != "archive":
     with open(os.path.join(OUT, "files.json")) as f:
         rows = np.array(json.load(f))
     x, y, z, w, h, d, deg, kind = rows.T
+    assert rows[:, 3:6].max() <= 2.55, "a box is stored in centimetres, in one byte"
     light_ = np.stack([BAKED[f"files_{g}"].reshape(-1, 2) / light[g] for g in GROUPS], 2).reshape(-1, 6)
     columns = {
         "at": (np.stack([x, z, -y], 1) * 512, np.int16),

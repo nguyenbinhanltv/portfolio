@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
+import { CHAIN_BOXES, CHAIN_RACKS } from "./chain";
 import { CITY_BOXES, CITY_RACKS } from "./city";
 import { STATION_BOXES, STATION_RACKS } from "./station";
 import { createDrips } from "./drips";
@@ -383,6 +384,7 @@ const LOOKS: Record<string, Look> = {
   archive: FILES,
   dispatch: { racks: CITY_RACKS, boxes: CITY_BOXES },
   station: { racks: STATION_RACKS, boxes: STATION_BOXES },
+  vault: { racks: CHAIN_RACKS, boxes: CHAIN_BOXES },
 };
 
 /** The layer of what the hall begins with, before the rest of it is ready. */
