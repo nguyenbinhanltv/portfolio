@@ -69,9 +69,9 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   // Close to the water, looking up at the queue and its workers.
   warranty: { turn: 18, height: 1.0, back: 11.4, look: 3.5, fov: 45, shift: 0, lift: 0.07 },
   // From above, looking down on the dispatch board and the basin.
-  dashcam: { turn: -28, height: 5.6, back: 12.4, look: 3.1, fov: 45, shift: 0, lift: 0.03 },
+  dashcam: { turn: -28, height: 5.6, back: 12.4, look: 3.1, fov: 45, shift: 0, lift: 0.07 },
   // Low and wide, with the lamp ring overhead.
-  pinbus: { turn: -5, height: 0.8, back: 11.2, look: 4.1, fov: 52, shift: 0, lift: 0.02 },
+  pinbus: { turn: -5, height: 0.8, back: 11.2, look: 4.1, fov: 52, shift: 0, lift: 0.07 },
   // From the side, so the chains recede in depth.
   vitachain: { turn: 22, height: 4.4, back: 12.2, look: 3.3, fov: 44, shift: 0, lift: 0.05 },
   // Below: words on the left, so the picture leans right.
@@ -148,7 +148,7 @@ const SIDE_LABELS = 100;
 
 /** Upright phones, in pixels: the menu on top, and the words with their margin below. */
 const MENU = 88;
-const WORDS: Record<string, number> = { [OPENING]: 250, contact: 280, work: 270, project: 140 };
+const WORDS: Record<string, number> = { [OPENING]: 276, contact: 280, work: 270, project: 242 };
 /** Size of an upright system with its labels, in metres. */
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;

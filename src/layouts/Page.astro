@@ -201,6 +201,11 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
           aria-label="Moment of the outage"
           hidden
         />
+        <div id="tell">
+          <button type="button">Break it</button>
+          <span>or click any shape</span>
+          <p role="status"></p>
+        </div>
         <div class="extras">
           <button id="print" type="button" hidden>
             Blueprint

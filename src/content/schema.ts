@@ -5,7 +5,7 @@
 import { credential, experience, profile } from "./profile";
 import type { Note } from "./note";
 import type { Project } from "./project";
-import type { SystemDef } from "./types";
+import type { SystemPage } from "./types";
 
 type Thing = Record<string, unknown> & { "@type": string };
 
@@ -79,7 +79,7 @@ export const profilePage = (home: Home, changed?: string): Thing[] => [
   trail(home, ["About", "about/"]),
 ];
 
-export const systemPage = (home: Home, system: SystemDef): Thing[] => [
+export const systemPage = (home: Home, system: SystemPage): Thing[] => [
   {
     "@type": "CreativeWork",
     url: `${home}work/${system.slug}/`,

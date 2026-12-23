@@ -3,8 +3,9 @@ import { getCollection } from "astro:content";
 import { published } from "../../content/note";
 import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
-import type { SystemDef } from "../../content/types";
+import type { SystemPage } from "../../content/types";
 import Facts from "../../layouts/Facts.astro";
+import Intro from "../../layouts/Intro.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
 import { placeOf } from "../../hall/buildings";
@@ -16,8 +17,8 @@ export function getStaticPaths() {
   }));
 }
 interface Props {
-  system: SystemDef;
-  next: SystemDef;
+  system: SystemPage;
+  next: SystemPage;
 }
 const { system, next } = Astro.props;
 const base = import.meta.env.BASE_URL;
@@ -98,13 +99,6 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
     data-system={next.slug}
     data-place={placeOf(next.slug)}
   >
-    <div>
-      <p class="tag">Next</p>
-      <h2>
-        <a href={`${import.meta.env.BASE_URL}work/${next.slug}/`} data-astro-prefetch="viewport">
-          {next.title}
-        </a>
-      </h2>
-    </div>
+    <Intro system={next} tag="Next" />
   </section>
 </Page>
