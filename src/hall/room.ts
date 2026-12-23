@@ -5,6 +5,7 @@ import { CITY_BOXES, CITY_RACKS } from "./city";
 import { STATION_BOXES, STATION_RACKS } from "./station";
 import { createDrips } from "./drips";
 import { edgesOf } from "./edges";
+import { HEAVENS } from "./heavens";
 import {
   BEFORE_FRONT,
   FRONT_BAYS,
@@ -18,6 +19,8 @@ import { ADDITIVE, type Uniforms } from "./uniforms";
 
 /** The wall with the entrance. The camera often stands right before it, or even behind it. */
 const FRONT = "front";
+/** The disc over the oculus that shows the sky, for as long as nobody stands on the roof. */
+const SKY = "sky";
 const concreteFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
@@ -340,7 +343,7 @@ void main() {
 /** The sky over the oculus. It is far away, so it stays behind while the roof moves past it. */
 const skyFragment = /* glsl */ `
 ${HALL_FRAGMENT}
-uniform float uNight;
+${HEAVENS}
 varying vec3 vP;
 void main() {
   if (uWell > .5) {
@@ -357,20 +360,7 @@ void main() {
   }
   if (uWave < 14. || drawing(vP) > 0.) discard;
   vec3 ray = normalize(vP - cameraPosition);
-  // Clouds drift 90 m up, in two layers that slide over each other.
-  vec2 at = (cameraPosition + ray * (90. - cameraPosition.y) / max(ray.y, .05)).xz;
-  vec2 wind = uT * vec2(.9, .35);
-  float cloud = smoothstep(.34, .72, fbm(at * .021 + wind * .021) * .72 + fbm(at * .055 - wind * .03 + 9.) * .36);
-  // They are brightest on the side of the moon or the sun.
-  float side = .5 + .5 * dot(ray, normalize(MOONWARD));
-  vec3 c = uCool * mix(.032, .055 + .30 * side * side, cloud) + uBeam * cloud * pow(side, 6.) * .05;
-  // Stars between the clouds.
-  vec2 grid = ray.xz / (.35 + ray.y) * 46., cell = floor(grid);
-  float h = h1(cell + 3.7);
-  vec2 off = fract(grid) - .5 - (vec2(h1(cell + 11.), h1(cell + 23.)) - .5) * .7;
-  float size = .035 + .05 * fract(h * 57.);
-  float star = step(.62, h) * smoothstep(size, 0., length(off)) * (.75 + .25 * sin(uT * (1. + h * 3.) + h * 90.));
-  c += vec3(.80, .88, 1.) * star * (1. - cloud) * uNight * 1.5;
+  vec3 c = heavens(ray, cloudAt(cameraPosition, ray));
   gl_FragColor = vec4(c * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
 
@@ -399,9 +389,15 @@ function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 export const SYSTEM = 2;
 
 /** Leaves that wall out for as long as it would stand between the camera and the system. */
-export function openFront(room: THREE.Group, { x, z }: THREE.Vector3): void {
+export function openFront(room: THREE.Group, { x, y, z }: THREE.Vector3): void {
   const front = room.getObjectByName(FRONT);
-  if (front) front.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0;
+  if (front) front.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0 || y > 12;
+}
+
+/** Takes the sky away from over the oculus, once the visitor sees the real one. */
+export function openSky(room: THREE.Group, open: boolean): void {
+  const sky = room.getObjectByName(SKY);
+  if (sky) sky.visible = !open;
 }
 
 export function createRoom(uniforms: Uniforms, assets: HallAssets, name: string): THREE.Group {
@@ -423,6 +419,9 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets, name: string)
     ? new THREE.CircleGeometry(WALL, 40).rotateX(Math.PI / 2).translate(0, TOP, 0)
     : new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2).translate(0, 14.4, -1.5);
 
+  const above = new THREE.Mesh(sky, solid(wireVertex, skyFragment));
+  above.name = SKY;
+
   const concrete = solid(SURFACE_VERTEX, concreteFragment);
   const walls = [new THREE.Mesh(parts.room, concrete)];
   if (parts.front) {
@@ -442,7 +441,7 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets, name: string)
       ? [new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true }))]
       : []),
     ...(assets.filing ? [new THREE.Mesh(assets.filing.geometry, solid(...look.boxes))] : []),
-    new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
+    above,
     ...(under ? [createDrips(uniforms)] : []),
     new THREE.LineSegments(
       edges([parts.room, ...(parts.rig ? [parts.rig] : []), parts.racks]),

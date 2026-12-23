@@ -20,6 +20,8 @@ interface Props {
   picture?: string;
   /** The building where it begins. */
   place?: PlaceName;
+  /** Whether the visit begins on the roof, see src/hall/fall.ts. */
+  falls?: boolean;
   /** What stands in the picture. */
   shows?: string;
   /** What the page is about, for machines. Pages without it are kept out of search results. */
@@ -31,6 +33,7 @@ const {
   picture = "home",
   shows = "a system",
   place = "hall",
+  falls = false,
   about,
 } = Astro.props;
 const fullTitle = title.includes(profile.name) ? title : `${title} | ${profile.name}`;
@@ -42,6 +45,9 @@ const lift = `--lift: ${LIFT.x}px ${LIFT.y}px; --turn: ${LIFT.turn}deg`;
 const notes = published(await getCollection("notes"));
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
 const files = FIRST_FILES.map((file) => placeUrl(base, place, file)!);
+const roof = falls
+  ? (["manifest", "data", "rest"] as const).map((file) => placeUrl(base, "surface", file)!)
+  : [];
 const at = (path: string) =>
   Astro.url.pathname.startsWith(`${base}${path}/`) ? ("true" as const) : undefined;
 // Addresses for machines have to be complete, so they wait for a build that knows the site.
@@ -96,11 +102,18 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     <ClientRouter />
   </head>
   <body>
-    <script is:inline define:vars={{ files }}>
+    <script is:inline define:vars={{ files, roof }}>
       // Asked for now, not once the big scripts have run. src/hall/assets.ts picks them up. Down here
       // the styles have arrived, so this does not hold up the first words.
+      const falls =
+        !location.hash &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        !navigator.connection?.saveData;
       window.hallFiles = Object.fromEntries(
-        files.map((url) => [url, fetch(url, { priority: "low" }).catch(() => undefined)]),
+        [...files, ...(falls ? roof : [])].map((url) => [
+          url,
+          fetch(url, { priority: "low" }).catch(() => undefined),
+        ]),
       );
     </script>
     <a class="skip" href="#content">
@@ -219,7 +232,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
 
     <main id="content">
       <slot />
-      <section class="solid" id="contact" data-view="contact">
+      <section class="solid" id="contact" data-view="contact" data-place="surface">
         <div class="wrap">
           <h2>Hiring an architect?</h2>
           <ul class="links">

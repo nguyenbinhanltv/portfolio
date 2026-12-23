@@ -1,4 +1,5 @@
 import type { PlaceName } from "./buildings";
+import { ROOF } from "./outside";
 import { landing, STOREYS, TWIST } from "./shaft";
 import type { Layout } from "./shapes";
 
@@ -42,6 +43,8 @@ export interface Frame {
   hidden?: number;
   /** Size of the form that stands in the Lab, in metres. */
   statue?: { tall: number; wide: number } | undefined;
+  /** Whether the last section is seen from the roof. Without that place it is seen from the hall. */
+  roof?: boolean;
 }
 
 export const OPENING = "opening";
@@ -100,6 +103,24 @@ for (let i = 0; i < STOREYS; i++) POSES[`storey-${i + 1}`] = inShaft(i);
 Object.assign(POSES["storey-1"]!, { height: landing(0) + 3.1, look: landing(0) + 0.35, fov: 78 });
 /** For wrong addresses: at the bottom, over the water, looking up to the light. */
 POSES.bottom = { turn: 200, height: 1.3, back: 2.9, look: 6.2, fov: 86, shift: 0.12, lift: 0 };
+/**
+ * On the roof, for the end of a visit: over the glow of the oculus, down on the lights of the valley. The
+ * words stand on the left, or below.
+ */
+const ON_ROOF: Record<Layout, Pose> = {
+  wide: {
+    ...{ turn: 0, height: ROOF + 3.9, back: 9.3, look: ROOF + 1.55, fov: 54 },
+    ...{ shift: 0.13, lift: 0, pan: 0 },
+  },
+  tall: {
+    ...{ turn: 0, height: ROOF + 4.6, back: 9.8, look: ROOF + 1.9, fov: 66 },
+    ...{ shift: 0, lift: 0.14, pan: 0 },
+  },
+  side: {
+    ...{ turn: 0, height: ROOF + 3.9, back: 9.3, look: ROOF + 1.55, fov: 50 },
+    ...{ shift: 0.19, lift: 0, pan: 0 },
+  },
+};
 /** Whether this is a view of the shaft, where no system stands. */
 const isDeep = (name: string) => name === "bottom" || name.startsWith("storey-");
 
@@ -154,6 +175,7 @@ export function gathered(view: View, section: "lab" | "about"): number {
 }
 
 function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
+  if (name === "contact" && frame.roof) return { ...ON_ROOF[frame.layout] };
   const pose = { ...(POSES[name] ?? POSES[OPENING]!), pan: 0 };
   if (frame.layout === "tall") {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.

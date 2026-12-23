@@ -58,7 +58,7 @@ void main() {
   float l = length(p);
   vec3 eye = uCamera[3].xyz, ray = mat3(uCamera) * (p / l);
   // The air lights up with the room.
-  gl_FragColor = vec4(airLight(eye, ray, min(l, 45.)) * smoothstep(6., 34., uWave), 1.);
+  gl_FragColor = vec4(airLight(eye, ray, min(l, 45.)) * smoothstep(6., 34., uWave) + rising(eye, ray, l), 1.);
 }`;
 
 /** How far a point is out of focus, 0 to 1. */

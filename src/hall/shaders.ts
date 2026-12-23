@@ -177,6 +177,8 @@ vec4 paper(vec3 p, vec3 n, float inside) {
 float band(float d) {
   float a = smoothstep(uWave - 1.6, uWave, d) * step(d, uWave) * step(uWave, 50.);
   float b = smoothstep(uPulse - 1.1, uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse);
+  // Whoever falls in sees the wave from above, whole. As bright as from the side it would be a white disc.
+  a *= mix(1., .24, smoothstep(4.6, 6.2, cameraPosition.y));
   return a * 1.2 + b * .35;
 }`;
 
@@ -203,6 +205,10 @@ float beam(vec3 eye, vec3 ray, float far) {
   if (h <= 0.) return 0.;
   h = sqrt(h);
   float from = max((-b - h) / a, 0.), to = min((-b + h) / a, far);
+  // Over the roof the light is everywhere, and no beam.
+  float roof = (OCULUS.y + 1.5 - eye.y) / (abs(ray.y) < 1e-4 ? 1e-4 : ray.y);
+  if (ray.y > 0.) to = min(to, roof);
+  else from = max(from, roof);
   if (to <= from) return 0.;
   if (uBeamSteps < 1.) return (to - from) * .5;
   float dt = (to - from) / uBeamSteps, sum = 0.;
@@ -245,6 +251,19 @@ vec3 torchlight(vec3 eye, vec3 r, float l) {
   return TORCH * sum * l / steps * .42;
 }
 ${WELL_AIR}
+// Out of the oculus the light of the hall rises into the damp night, and gets lost there.
+uniform vec3 uUp;
+uniform float uOver;
+vec3 rising(vec3 eye, vec3 r, float l) {
+  if (uOver < .01) return vec3(0.);
+  vec2 off = eye.xz - OCULUS.xz;
+  float flat_ = max(dot(r.xz, r.xz), .02), t = clamp(-dot(off, r.xz) / flat_, 0., l);
+  vec3 p = eye + r * t;
+  float up = p.y - OCULUS.y - 1., wide = OCULUS_R * (.62 + max(up, 0.) * .045);
+  float d = length(p.xz - OCULUS.xz) / wide;
+  float smoke = .55 + .9 * fbm(vec2(atan(p.x, p.z) * 1.5, p.y * .33 - uT * .16) + 5.);
+  return uUp * uOver * exp(-d * d) * exp(-max(up, 0.) * .15) * smoothstep(-1., .8, up) * smoke * .085 / sqrt(flat_);
+}
 vec3 airLight(vec3 eye, vec3 r, float l) {
   if (uWell > .5) return wellAir(eye, r, l);
   vec3 c = uBeam * beam(eye, r, l) * .018;
@@ -275,10 +294,10 @@ void main() {
 
 /** The wall with the entrance: metres from the middle. Its pillars and lamps begin at about 13.8. */
 export const BEFORE_FRONT = 13.2;
-/** True for a point on that side of the building, while the camera stands behind it. */
+/** True for a point on that side of the building, while the camera stands behind it, and not over the roof. */
 export const LEFT_OUT = /* glsl */ `
 bool leftOut(vec3 p, float from) {
-  return p.z > from && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)};
+  return p.z > from && cameraPosition.z > 0. && cameraPosition.y < 12. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)};
 }
 const vec4 NOWHERE = vec4(0., 0., -2., 1.);`;
 /** Shelves and racks beyond this belong to it. */

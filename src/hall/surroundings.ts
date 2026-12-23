@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import { roomOf } from "./buildings";
 import type { Floor } from "./floor";
-import { createRoom, openFront } from "./room";
+import { LOOKS_OUT, Outside } from "./outside";
+import { createRoom, openFront, openSky, SKETCH } from "./room";
 import type { Uniforms } from "./uniforms";
 
 /** How many stay in memory, unless more of them are wanted at once. */
@@ -23,12 +24,17 @@ interface Building {
  * - a basin in the middle, 5.25 m from there to its rim, and the ring of projectors 7.6 m above it;
  * - an opening in the roof where OCULUS says, at least as wide;
  * - 14 lamps around the wall, 18 degrees apart, about 12 m from the middle.
+ *
+ * The surface is no building but lies on the roof of all of them. Eyes over the oculus see it.
  */
 export class Surroundings {
   /** Holds the walls of every building in memory. Only one of them is visible. */
   readonly group = new THREE.Group();
   /** The one where the visitor is comes last. */
   private readonly buildings: Building[] = [];
+  outside: Outside | undefined;
+  /** Whether the visitor is on the roof of that building. */
+  private up = false;
 
   constructor(
     private readonly uniforms: Uniforms,
@@ -37,11 +43,25 @@ export class Surroundings {
 
   /** Where the visitor is. */
   get place(): string | undefined {
+    return this.up ? "surface" : this.building;
+  }
+
+  /** The building that stands, also while the visitor is on its roof. */
+  get building(): string | undefined {
     return this.buildings.at(-1)?.name;
   }
 
   has(name: string): boolean {
-    return this.buildings.some((b) => b.name === name);
+    return name === "surface" ? !!this.outside : this.buildings.some((b) => b.name === name);
+  }
+
+  /** Takes in what lies on the roof. */
+  raise(assets: HallAssets, tConcrete: { value: THREE.Texture }): THREE.Group {
+    this.outside = new Outside(this.uniforms, assets, tConcrete, SKETCH);
+    const { group } = this.outside;
+    group.visible = false;
+    this.group.add(group);
+    return group;
   }
 
   /** Takes in a building that has arrived. Nobody sees it before `enter`. */
@@ -56,11 +76,29 @@ export class Surroundings {
 
   /** Puts this building around the system. Without it everything stays as it is. */
   enter(name: string): boolean {
+    if (name === "surface") {
+      if (!this.outside) return false;
+      this.up = true;
+      this.uniforms.uSharp.value.fromArray(roomOf(name).sharp);
+      return true;
+    }
+    this.up = false;
+    return this.put(name);
+  }
+
+  /** Changes the building under the feet of a visitor on the roof. */
+  under(name: string): void {
+    if (name !== this.building && this.put(name))
+      this.uniforms.uSharp.value.fromArray(roomOf("surface").sharp);
+  }
+
+  private put(name: string): boolean {
     const at = this.buildings.findIndex((b) => b.name === name);
     if (at < 0) return false;
     const [building] = this.buildings.splice(at, 1) as [Building];
     this.buildings.push(building);
     for (const { room } of this.buildings) room.visible = room === building.room;
+    openSky(building.room, this.open);
     this.floor.wear(building.assets);
     this.uniforms.uLightScale.value.copy(building.assets.lightScale);
     const { lamps, ripples, sharp } = roomOf(name);
@@ -70,21 +108,49 @@ export class Surroundings {
     return true;
   }
 
-  /** The camera may stand outside of the walls. Then it looks through the one before it. */
+  /**
+   * The camera may stand outside of the walls. Then it looks through the one before it. Over the oculus
+   * it sees the roof, and the real sky.
+   */
   seenFrom(eye: THREE.Vector3): void {
     const now = this.buildings.at(-1);
-    if (now) openFront(now.room, eye);
+    if (!now) return;
+    openFront(now.room, eye);
+    this.show(eye.y > LOOKS_OUT && now.name !== "shaft");
+  }
+
+  private show(open: boolean): void {
+    if (!this.outside || this.outside.group.visible === open) return;
+    this.outside.group.visible = open;
+    for (const { room } of this.buildings) openSky(room, open);
+  }
+
+  /** Whether the visitor sees what is on the roof. */
+  get open(): boolean {
+    return this.outside?.group.visible ?? false;
+  }
+
+  /** The water mirrors what is in the hall. For that the sky lies over the oculus again. */
+  indoors(draw: () => void): void {
+    const { open } = this;
+    this.show(false);
+    draw();
+    this.show(open);
   }
 
   /** A GPU that has lost its memory needs all pictures again. */
   async revive(): Promise<void> {
-    await Promise.all(this.buildings.map(({ assets }) => assets.revive()));
+    const all = this.buildings.map(({ assets }) => assets);
+    if (this.outside) all.push(this.outside.assets);
+    await Promise.all(all.map((assets) => assets.revive()));
   }
 
   /** Forgets the oldest ones, but never one that is wanted or the one where the visitor is. */
   tidy(wanted: ReadonlySet<string>): void {
     while (this.buildings.length > MOST) {
-      const old = this.buildings.findIndex(({ name }) => name !== this.place && !wanted.has(name));
+      const old = this.buildings.findIndex(
+        ({ name }) => name !== this.building && !wanted.has(name),
+      );
       if (old < 0) return;
       this.forget(...(this.buildings.splice(old, 1) as [Building]));
     }

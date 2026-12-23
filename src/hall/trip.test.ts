@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { landing, TOP, WALL } from "./shaft";
-import { Dive, FAR_END, mouthFor, Stand, Trip, wayFrom } from "./trip";
+import { ROOF } from "./outside";
+import { Climb, Dive, FAR_END, mouthFor, Stand, Trip, wayFrom } from "./trip";
 
 function standAt(x: number, y: number, z: number): Stand {
   const stand = new Stand();
@@ -167,5 +168,61 @@ describe("the way through the water", () => {
     expect(wayFrom("hall", "shaft")).toBeInstanceOf(Dive);
     expect(wayFrom("shaft", "archive")).toBeInstanceOf(Dive);
     expect(wayFrom("hall", "archive")).toBeInstanceOf(Trip);
+  });
+});
+
+describe("the way to the roof", () => {
+  const room = standAt(-3, 1.9, 12.2);
+  const deep = standAt(1, landing(5) + 2.5, 3.2);
+  const roof = standAt(0, ROOF + 3.9, 9.3);
+  const ways = [
+    { name: "from the hall", from: "hall", to: "surface", start: room, end: roof },
+    { name: "back into a room", from: "surface", to: "archive", start: roof, end: room },
+    { name: "from the shaft", from: "shaft", to: "surface", start: deep, end: roof },
+    { name: "down into the shaft", from: "surface", to: "shaft", start: roof, end: deep },
+  ] as const;
+
+  it.each(ways)("ends where the camera stands, and never jumps: $name", (way) => {
+    const { from, to, start, end } = way;
+    let last: { place: string; position: THREE.Vector3 } | undefined;
+    const places: string[] = [];
+    for (let i = 0; i <= 600; i++) {
+      const climb = new Climb(from, to, i / 600);
+      climb.lay(start, end);
+      const now = new Stand();
+      climb.stand(start, end, now);
+      const { place } = climb;
+      if (places.at(-1) !== place) places.push(place);
+      if (i % 600 === 0) {
+        const there = i ? end : start;
+        expect(now.position.distanceTo(there.position)).toBeLessThan(0.01);
+        expect(now.turn.angleTo(there.turn)).toBeLessThan(0.01);
+        expect(climb.veil).toBe(0);
+      }
+      const { x, y, z } = now.position;
+      // The oculus needs no dark. The water does.
+      if (last && last.place !== place && [last.place, place].includes("shaft"))
+        expect(climb.veil).toBeGreaterThan(0.95);
+      else if (last) expect(now.position.distanceTo(last.position)).toBeLessThan(0.6);
+      if (place === "surface") expect(y).toBeGreaterThan(ROOF - 1);
+      // Through the hole in the roof, and past the ring of projectors.
+      if (place !== "shaft" && Math.abs(y - ROOF) < 0.6) expect(Math.hypot(x, z)).toBeLessThan(4.8);
+      if (place !== "shaft" && Math.abs(y - 7.6) < 0.5)
+        expect(Math.hypot(x, z)).toBeGreaterThan(3.6);
+      last = { place, position: now.position };
+    }
+    const through = [from, to].includes("shaft" as never) ? ["hall"] : [];
+    expect(places).toEqual([from, ...through, to]);
+  });
+
+  it("has the building of the visitor under the roof", () => {
+    expect(new Climb("archive", "surface").building).toBe("archive");
+    expect(new Climb("surface", "station").building).toBe("station");
+    expect(new Climb("shaft", "surface").building).toBe("hall");
+  });
+
+  it("is the only one that leads there", () => {
+    expect(wayFrom("station", "surface")).toBeInstanceOf(Climb);
+    expect(wayFrom("surface", "shaft")).toBeInstanceOf(Climb);
   });
 });

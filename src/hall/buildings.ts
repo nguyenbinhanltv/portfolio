@@ -1,10 +1,18 @@
 import { DOORS } from "./doors";
 
 /**
- * The buildings of this site. Each has its own files in public/hall, see files.ts. The shaft lies under the
- * basin of all others. No system stands there.
+ * The places of this site. Each has its own files in public/hall, see files.ts. The shaft lies under the
+ * basin of all others, and the surface over their roofs. No system stands in these two.
  */
-export const PLACES = ["hall", "archive", "dispatch", "station", "vault", "shaft"] as const;
+export const PLACES = [
+  "hall",
+  "archive",
+  "dispatch",
+  "station",
+  "vault",
+  "shaft",
+  "surface",
+] as const;
 export type PlaceName = (typeof PLACES)[number];
 
 /** The systems that have a room of their own. The others stand in the hall. */
@@ -33,7 +41,8 @@ interface Room {
   hurry?: number;
 }
 const BLUR = [3, 13] as const;
-export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
+type Indoors = Exclude<PlaceName, "shaft" | "surface">;
+export const ROOM: Record<Exclude<Indoors, "hall">, Room> = {
   archive: { exit: 18, lamps: [1, 1, 1], ripples: 1, sharp: BLUR, runsOn: [] },
   dispatch: {
     exit: 54,
@@ -60,11 +69,14 @@ export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
 };
 const isRoom = (place: string): place is keyof typeof ROOM => place in ROOM;
 const OTHERS: Room = { exit: 0, lamps: [1, 1, 1], ripples: 1, sharp: BLUR, runsOn: [] };
+/** From the roof, the valley is sharp, and what lies behind it nearly so. */
+const SURFACE: Room = { ...OTHERS, sharp: [30, 150] };
 /** What is special about a place. */
-export const roomOf = (place: string): Room => (isRoom(place) ? ROOM[place] : OTHERS);
+export const roomOf = (place: string): Room =>
+  isRoom(place) ? ROOM[place] : place === "surface" ? SURFACE : OTHERS;
 
-/** The direction of the door that leads from one place to another. The way to the shaft has none. */
-export function doorTo(from: Exclude<PlaceName, "shaft">, to: PlaceName): number {
+/** The direction of the door that leads from one place to another. The ways up and down have none. */
+export function doorTo(from: Indoors, to: PlaceName): number {
   if (from !== "hall") return ROOM[from].exit;
   return DOORS.find(({ slug }) => placeOf(slug) === to)?.bay ?? DOORS[0].bay;
 }
