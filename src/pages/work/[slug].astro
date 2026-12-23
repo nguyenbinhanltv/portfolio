@@ -7,6 +7,7 @@ import type { SystemDef } from "../../content/types";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
+import { placeOf } from "../../hall/buildings";
 
 export function getStaticPaths() {
   return systems.map((system, i) => ({
@@ -20,6 +21,7 @@ interface Props {
 }
 const { system, next } = Astro.props;
 const base = import.meta.env.BASE_URL;
+const place = placeOf(system.slug);
 const notes = published(await getCollection("notes")).filter((n) => n.data.system === system.slug);
 ---
 
@@ -27,10 +29,11 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   title={system.search}
   description={system.summary}
   picture={system.slug}
+  place={place}
   shows={`the services of the ${system.title}`}
   about={(home) => systemPage(home, system)}
 >
-  <section class="live work" id="top" data-system={system.slug}>
+  <section class="live work" id="top" data-system={system.slug} data-place={place}>
     <div>
       <h1>{system.title}</h1>
       <p class="lead">{system.summary}</p>
@@ -40,7 +43,12 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   </section>
 
   {system.steps.map((step) => (
-    <section class="live step" data-system={system.slug} data-focus={step.nodes.join(" ")}>
+    <section
+      class="live step"
+      data-system={system.slug}
+      data-place={place}
+      data-focus={step.nodes.join(" ")}
+    >
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
@@ -68,7 +76,7 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   )}
 
   {notes.length > 0 && (
-    <section class="live step" data-system={system.slug}>
+    <section class="live step" data-system={system.slug} data-place={place}>
       <div>
         <h2>Try it, then read why</h2>
         <ul class="proof">
@@ -85,7 +93,12 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   )}
 
   <!-- The next system already stands here, framed as on its own page, so the click only swaps words. -->
-  <section class="live slide next" id="next" data-system={next.slug}>
+  <section
+    class="live slide next"
+    id="next"
+    data-system={next.slug}
+    data-place={placeOf(next.slug)}
+  >
     <div>
       <p class="tag">Next</p>
       <h2>

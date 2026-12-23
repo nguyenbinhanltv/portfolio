@@ -1,4 +1,4 @@
-"""The three light groups of the hall. Each is baked alone, so the site can dim or tint it live.
+"""The three light groups of every place. Each is baked alone, so the site can dim or tint it live.
 
 cool: moon and night sky through the oculus.  warm: lamps.  holo: the glow of the system itself.
 """
@@ -32,8 +32,58 @@ def area(group, at, target, size, watts):
 UPLIGHTS = {-63: 1.0, -45: 0.75, -27: 0.22, -9: 0.5, 9: 0.18, 27: 0.55, 45: 0.35, 63: 0.9, 81: 0.6, -81: 0.6}
 
 
-# The same as in build.py.
+# The same as in build.py and archive.py.
 PORTALS = (-18, 36, 54, -54)
+EXIT = 18
+
+
+def corridor(deg, high=4.2):
+    """Behind a portal: a lamp at the far end, and one close to the way in."""
+    area("warm", polar(24.5, deg, high - 0.5), polar(19, deg, 1.0), (2.6, 0.3), 420)
+    area("warm", polar(17.6, deg, high - 0.45), polar(17.6, deg, 0), (2.6, 0.1), 60)
+
+
+def hall():
+    for deg, k in UPLIGHTS.items():
+        area("warm", polar(12.0, deg, 0.5), polar(12.75, deg, 5), (0.55, 0.12), 120 * k)
+    for deg in range(14, 100, 9):              # strip under the gallery
+        if min(abs(deg - p) for p in PORTALS) > 8:
+            area("warm", polar(12.6, deg, 5.3), polar(13.3, deg, 0), (1.7, 0.06), 22)
+    for deg in PORTALS:
+        corridor(deg)
+    for deg, k in ((135, 0.5), (153, 0.3), (207, 0.45), (225, 0.6)):       # the pillars beside the gate
+        area("warm", polar(13.75, deg, 0.5), polar(14.3, deg, 5), (0.55, 0.12), 120 * k)
+        side = 9 if deg < 180 else -9
+        area("warm", polar(13.7, deg - side, 0.4), polar(14.9, deg - side, 3.4), (1.8, 0.1), 70 * k)
+    for x in (-2.1, 0, 2.1):                                             # and over it
+        area("warm", (x, -13.96, 4.98), (x, -14.4, 0), (0.9, 0.10), 130)
+    # The lamp on the desk and the one on the gallery, see build.py.
+    area("warm", polar(8.6, 94, 1.17), polar(8.6, 94, 0), (0.18, 0.08), 26)
+    area("warm", polar(12.66, 47.5, 6.64), polar(12.66, 47.5, 0), (0.18, 0.08), 30)
+
+
+def archive():
+    """Every storey of shelves has a strip of light over it, and some bays are brighter than others."""
+    for deg in range(-117, 118, 18):
+        k = (1.0, 0.2, 0.65, 0.12, 0.8)[(deg // 9) % 5]
+        area("warm", polar(11.85, deg, 0.36), polar(12.5, deg, 4), (0.45, 0.10), 34 * k)
+    for deg in range(-108, 109, 18):
+        for z, watts in ((3.46, 40), (6.96, 26), (10.66, 9)):
+            if deg == EXIT and z < 4:
+                continue
+            k = (1.1, 0.22, 0.7, 0.08, 0.5, 0.16, 0.95)[(deg // 18 * 3 + int(z)) % 7]
+            area("warm", polar(12.0, deg, z), polar(12.95, deg, z - 2.6), (3.0, 0.05), watts * k)
+    corridor(EXIT, 3.4)
+    for deg, k in ((144, 0.6), (162, 1.0), (198, 0.8), (216, 0.5)):
+        for z in (3.7, 7.2):
+            area("warm", polar(13.0, deg, z), polar(14.0, deg, z - 2.4), (3.0, 0.05), 26 * k)
+    area("warm", (0, -13.5, 3.93), (0, -13.7, 0), (1.2, 0.08), 60)           # over the entrance
+    for r, deg, dx, z in ((8.72, 74, -0.75, 1.10), (8.72, 74, 0.75, 1.10), (8.72, -78, 0, 1.10), (10.6, 55, -0.5, 1.60)):
+        at = polar(r, deg, z) + polar(1, deg + 90) * dx                      # on the tables, see archive.py
+        area("warm", at, at - Vector((0, 0, 1)), (0.30, 0.10), 16)
+
+
+PLACES = {"hall": hall, "archive": archive}
 
 
 def build():
@@ -50,23 +100,7 @@ def build():
     scene.collection.objects.link(ob)
     ob["group"] = "cool"
 
-    for deg, k in UPLIGHTS.items():
-        area("warm", polar(12.0, deg, 0.5), polar(12.75, deg, 5), (0.55, 0.12), 120 * k)
-    for deg in range(14, 100, 9):              # strip under the gallery
-        if min(abs(deg - p) for p in PORTALS) > 8:
-            area("warm", polar(12.6, deg, 5.3), polar(13.3, deg, 0), (1.7, 0.06), 22)
-    for deg in PORTALS:
-        area("warm", polar(24.5, deg, 3.7), polar(19, deg, 1.0), (2.6, 0.3), 420)
-        area("warm", polar(17.6, deg, 3.75), polar(17.6, deg, 0), (2.6, 0.1), 60)
-    for deg, k in ((135, 0.5), (153, 0.3), (207, 0.45), (225, 0.6)):       # the pillars beside the gate
-        area("warm", polar(13.75, deg, 0.5), polar(14.3, deg, 5), (0.55, 0.12), 120 * k)
-        side = 9 if deg < 180 else -9
-        area("warm", polar(13.7, deg - side, 0.4), polar(14.9, deg - side, 3.4), (1.8, 0.1), 70 * k)
-    for x in (-2.1, 0, 2.1):                                             # and over it
-        area("warm", (x, -13.96, 4.98), (x, -14.4, 0), (0.9, 0.10), 130)
-    # The lamp on the desk and the one on the gallery, see build.py.
-    area("warm", polar(8.6, 94, 1.17), polar(8.6, 94, 0), (0.18, 0.08), 26)
-    area("warm", polar(12.66, 47.5, 6.64), polar(12.66, 47.5, 0), (0.18, 0.08), 30)
+    PLACES[scene["place"]]()
 
     glow = bpy.data.materials.new("holo")
     glow.use_nodes = True

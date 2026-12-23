@@ -4,6 +4,19 @@ import { edgesOf } from "./edges";
 import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
+/** The wall with the entrance. The camera often stands right before it, or even behind it. */
+const FRONT = "front";
+/** Metres from the middle. Its pillars and lamps begin at about 13.8. */
+const BEFORE_FRONT = 13.2;
+/** True for a point on that side of the building, while the camera stands behind it. */
+const LEFT_OUT = /* glsl */ `
+bool leftOut(vec3 p, float from) {
+  return p.z > from && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)};
+}
+const vec4 NOWHERE = vec4(0., 0., -2., 1.);`;
+/** Shelves and racks beyond this belong to it. */
+const FRONT_BAYS = "6.3";
+
 const concreteFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
@@ -56,8 +69,10 @@ void main() {
 const SURFACE_VERTEX = surfaceVertex();
 const rackVertex = surfaceVertex(
   /* glsl */ `attribute vec2 aPanel;
-varying vec2 vF;`,
+varying vec2 vF;
+${LEFT_OUT}`,
   /* glsl */ `vF = aPanel / 512.;`,
+  /* glsl */ `if (leftOut(position, ${FRONT_BAYS})) gl_Position = NOWHERE;`,
 );
 
 /** Status lights: which node a rack belongs to decides how it blinks, and whether it goes dark. */
@@ -183,12 +198,8 @@ void main() {
   gl_FragColor = vec4(fog(c * vShade, vP, cameraPosition), clamp(a, 0., 1.));
 }`;
 
-/** The wall with the entrance. The camera often stands right before it, or even behind it. */
-const FRONT = "front";
-/** Metres from the middle. Its pillars and lamps begin at about 13.8. */
-const BEFORE_FRONT = 13.2;
-
 const propVertex = /* glsl */ `
+${LEFT_OUT}
 attribute vec3 aLit;
 attribute vec4 aPaint;
 varying vec3 vP, vA;
@@ -199,7 +210,7 @@ void main() {
   vC = aPaint;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
   // The gate goes with its wall.
-  if (position.z > 13.3 && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)}) gl_Position = vec4(0., 0., -2., 1.);
+  if (leftOut(position, 13.3)) gl_Position = NOWHERE;
 }`;
 /** Small painted things. Some parts of them shine: screens, bulbs, and the frames of light at the doors. */
 const propFragment = /* glsl */ `
@@ -221,12 +232,90 @@ void main() {
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
+/** Boxes, ledgers and folders. A waiting job pulls one of them out of its shelf and lights its label. */
+const fileVertex = /* glsl */ `
+${LEFT_OUT}
+attribute vec3 aPlace;
+attribute vec4 aShape; // width, height, direction, colour
+attribute float aRank;
+attribute vec4 aLow, aHigh;
+uniform float uFiled;
+varying vec3 vP, vN, vA, vQ;
+varying vec2 vL;
+varying vec4 vC; // width, height, colour, how far it is out
+void main() {
+  float out_ = smoothstep(0., 1., clamp((uFiled - aRank) / 14., 0., 1.));
+  vec2 way = vec2(sin(aShape.z), -cos(aShape.z)), side = -vec2(way.y, -way.x);
+  vP = aPlace + vec3(side.x, 0., side.y) * position.x * aShape.x + vec3(0., position.y * aShape.y, 0.);
+  vP.xz += way * (position.z * .40 - out_ * .17);
+  vN = vec3(side.x, 0., side.y) * normal.x + vec3(0., normal.y, 0.) + vec3(way.x, 0., way.y) * normal.z;
+  vA = mix(aLow.rgb, aHigh.rgb, position.y);
+  vL = vec2(0.);
+  // Metres from the middle of the front and from its foot, and into the shelf.
+  vQ = vec3(position.x * aShape.x, position.y * aShape.y, position.z);
+  vC = vec4(aShape.xy, aShape.w + fract(aRank * .618) * .9, out_);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  if (leftOut(aPlace, ${FRONT_BAYS})) gl_Position = NOWHERE;
+}`;
+const fileFragment = /* glsl */ `
+${HALL_FRAGMENT}
+${SURFACE}
+varying vec3 vA, vQ;
+varying vec4 vC;
+vec3 cloth(float kind) {
+  if (kind < .5) return vec3(.30, .205, .115);
+  if (kind < 1.5) return vec3(.135, .14, .14);
+  if (kind < 2.5) return vec3(.15, .042, .030);
+  if (kind < 3.5) return vec3(.045, .080, .058);
+  if (kind < 4.5) return vec3(.040, .060, .100);
+  return vec3(.40, .34, .25);
+}
+void main() {
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  vec3 n = normalize(vN);
+  float kind = floor(vC.z), h = fract(vC.z) / .9;
+  vec2 q = vQ.xy, half_ = vC.xy * vec2(.5, 1.);
+  float front = step(vQ.z, .001), edge = min(half_.x - abs(q.x), min(q.y, half_.y - q.y));
+  float inside = drawing(vP);
+  if (inside > 0.) {
+    float inked = front * (1. - smoothstep(0., fwidth(edge) * 1.5, edge));
+    gl_FragColor = paper(vP, n, inside) + vec4(.30, .48, .80, 0.) * inked;
+    return;
+  }
+  vec3 albedo = cloth(kind) * (.72 + .5 * h);
+  // Narrow ones are ledgers with a band of cloth, wide ones are boxes with a label and a hole for a finger.
+  float narrow = step(vC.x, .215), soft = fwidth(q.y) * .8 + .001;
+  vec2 label = narrow > .5 ? vec2(vC.x * .32, .062) : vec2(min(vC.x * .30, .10), .042);
+  vec2 at = q - vec2(0., half_.y * (narrow > .5 ? .72 : .64));
+  vec2 in_ = label - abs(at);
+  float tag = front * smoothstep(-soft, soft, min(in_.x, in_.y));
+  float lines = smoothstep(.35, .5, abs(fract(at.y * 46.) - .5)) * step(abs(at.x) + h * .02, label.x * .76) * smoothstep(.02, .006, fwidth(at.y));
+  float hole = front * (1. - narrow) * smoothstep(.020 + soft, .020 - soft, length(q - vec2(0., half_.y * .27)));
+  float bands = front * narrow * step(.90, abs(sin(q.y * 21.)));
+  albedo *= 1. - .35 * bands;
+  albedo = mix(albedo, vec3(.52, .49, .42) * (1. - .55 * lines), tag);
+  albedo *= 1. - .92 * hole;
+  // Corners are worn, and gaps between two boxes are dark.
+  albedo *= .55 + .45 * smoothstep(0., .022, edge + (1. - front) * .05);
+  albedo *= mix(1., .55, (1. - front) * smoothstep(0., .5, vQ.z));
+  vec3 light = lightFrom(amounts(vA), vP) + struck(vP, n) + caustics(vP, n) * CAUSTICS;
+  vec3 c = albedo * (light * (.80 + .20 * front) + blaze(vP, n) + torch(vP, n));
+  // One that waits shines on its label, and a little on itself, in the colour of a queue that fills.
+  vec3 shine = vec3(1., .62, .20) * vC.w;
+  c += shine * (tag * (1. - .6 * lines) * 2.6 + front * exp(-length(at) * 9.) * .22);
+  c += band(d) * vec3(.30, .50, 1.);
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
+}`;
+
 const wireVertex = /* glsl */ `
+${LEFT_OUT}
 varying vec3 vP;
 void main() {
   vP = position;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
   gl_Position.z -= .0006 * gl_Position.w;
+  if (leftOut(position, ${FRONT_BAYS})) gl_Position = NOWHERE;
 }`;
 
 /** Lines run ahead, surfaces follow and swallow them. */
@@ -308,7 +397,12 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
     new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment)),
     new THREE.Mesh(parts.metal, solid(litVertex, metalFragment)),
     new THREE.Mesh(parts.props, solid(propVertex, propFragment)),
-    new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true })),
+    ...(parts.plants
+      ? [new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true }))]
+      : []),
+    ...(assets.filing
+      ? [new THREE.Mesh(assets.filing.geometry, solid(fileVertex, fileFragment))]
+      : []),
     new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
     new THREE.LineSegments(
       edges([parts.room, parts.rig, parts.racks]),

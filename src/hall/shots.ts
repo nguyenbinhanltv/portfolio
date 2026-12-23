@@ -1,3 +1,4 @@
+import type { PlaceName } from "./buildings";
 import type { Layout } from "./shapes";
 
 /** Where the camera stands for each system, and how it travels between two of them. */
@@ -28,6 +29,8 @@ export interface View {
   blend: number;
   /** Project pages keep text on the left, so the system moves right to make room. */
   textBeside: boolean;
+  /** The buildings in which these two stops are. Usually both are in the hall. */
+  places?: readonly [from: PlaceName, to: PlaceName];
 }
 
 export interface Frame {

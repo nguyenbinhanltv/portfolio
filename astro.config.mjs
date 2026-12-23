@@ -28,12 +28,13 @@ const sizeLimit = {
   },
 };
 
-/** Changes when any file of the hall does. It is part of their addresses, see src/hall/files.ts. */
+/** Changes when any file of any place does. It is part of their addresses, see src/hall/files.ts. */
 async function hallVersion() {
   const folder = fileURLToPath(new URL("public/hall", import.meta.url));
   const hash = createHash("sha256");
-  for (const file of (await readdir(folder)).sort())
-    hash.update(await readFile(join(folder, file)));
+  const files = await readdir(folder, { recursive: true, withFileTypes: true });
+  const paths = files.filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
+  for (const path of paths.sort()) hash.update(await readFile(path));
   return hash.digest("hex").slice(0, 10);
 }
 

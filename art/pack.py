@@ -1,8 +1,9 @@
-"""Packs the baked hall for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
+"""Packs a baked place for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
 
-hall.bin   geometry, small integers, described by hall.json
-hall-rest.bin   the same for plants, railings, small things and the wall with the entrance, which the first lines on the screen do not need
-*.webp     one grey image per light group, the concrete, the leaves; the small ones are for phones
+<place>.bin   geometry, small integers, described by <place>.json
+<place>-rest.bin   the same for plants, railings, small things and the wall with the entrance, which the first lines on the screen do not need
+*.webp     one grey image per light group; the small ones are for phones. The hall also has the concrete that
+           every place is made of, and the leaves
 Light is stored as (value / scale) ^ (1 / 3), which keeps dark corners smooth in 8 bits.
 """
 import json, os, subprocess, sys
@@ -14,6 +15,9 @@ OUT, SITE = (os.path.abspath(a) for a in args[:2])
 os.makedirs(SITE, exist_ok=True)
 BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
+PLACE = bpy.context.scene["place"]
+# Pixels of the light of the moon and of the lamps, and as many less for phones.
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
@@ -45,19 +49,20 @@ for g in GROUPS:
     light[g] = round(scale, 5)
     # The lamps and the system are close and soft. The beam has edges, so it keeps more pixels.
     stored = np.clip(v / scale, 0, 1) ** (1 / 3)
-    webp(f"light-{g}", stored, *((80, 1536) if g == "cool" else (82, 1024)))
-    webp(f"light-{g}-small", stored, *((80, 768) if g == "cool" else (82, 512)))
+    webp(f"light-{g}", stored, *((80, SHARP) if g == "cool" else (82, SOFT)))
+    webp(f"light-{g}-small", stored, *((80, SHARP // 2) if g == "cool" else (82, SOFT // 2)))
     print(g, "scale", scale, "median", float(np.median(v[v > 0])))
 
-tile = pixels(os.path.join(OUT, "concrete.png"))
-# Slope, colour, slope. The colour is in green, the channel that webp keeps sharpest.
-webp("concrete", tile[..., [0, 2, 1]], 75)
-# For phones. Their pictures have a third of the pixels, and no wall comes close enough to tell.
-webp("concrete-small", tile[..., [0, 2, 1]], 75, 512)
-leaf = pixels(os.path.join(OUT, "leaves.png"))
-# Even on sharp screens the leaves never show more than half of the drawn size.
-webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 1024)
-webp("leaves-small", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 512)
+if PLACE == "hall":
+    tile = pixels(os.path.join(OUT, "concrete.png"))
+    # Slope, colour, slope. The colour is in green, the channel that webp keeps sharpest.
+    webp("concrete", tile[..., [0, 2, 1]], 75)
+    # For phones. Their pictures have a third of the pixels, and no wall comes close enough to tell.
+    webp("concrete-small", tile[..., [0, 2, 1]], 75, 512)
+    leaf = pixels(os.path.join(OUT, "leaves.png"))
+    # Even on sharp screens the leaves never show more than half of the drawn size.
+    webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 1024)
+    webp("leaves-small", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 512)
 
 
 def steps(a):
@@ -136,6 +141,8 @@ for name in ("room", "rig", "floor", "racks", "front"):
     pack(name, p, tri, extra)
 
 for name in ("metal", "plants", "props"):
+    if name not in bpy.data.objects:
+        continue
     vi, p, n, uv, tri = corners(bpy.data.objects[name])
     lit = np.stack([BAKED[f"{name}_{g}"][vi] / light[g] for g in GROUPS], 1)
     extra = {"lit": (np.minimum(coarse(np.clip(lit, 0, 1) ** (1 / 3) * 255, 4), 255), np.uint8)}
@@ -149,11 +156,31 @@ for name in ("metal", "plants", "props"):
     # A leaf may hang 4 mm beside its place. Railings may not, or they would bend.
     pack(name, p, tri, extra, 4 if name == "plants" else 1)
 
-for file, blob in ("hall.bin", building), ("hall-rest.bin", rest):
+about = {"light": light, "parts": parts}
+if "files_cool" in BAKED:
+    # One row for each file: bay, shelf, metres along it, how far out it stands, size, colour, light low and high.
+    with open(os.path.join(OUT, "files.json")) as f:
+        rows = np.array(json.load(f))
+    x, y, z, w, h, _, deg, colour = rows.T
+    out, side = np.radians(deg), np.radians(deg + 90)
+    storey = np.floor(z / 3.5)
+    light_ = np.stack([BAKED[f"files_{g}"].reshape(-1, 2) / light[g] for g in GROUPS], 2).reshape(-1, 6)
+    columns = {
+        "bay": ((deg + 108) / 18, np.uint8),
+        "shelf": (np.round(storey * 5 + (z - 0.30 - storey * 3.5) / 0.65), np.uint8),
+        "along": ((x * np.sin(side) + y * np.cos(side)) * 512, np.int16),
+        "ahead": ((x * np.sin(out) + y * np.cos(out) - 12.7) * 200, np.uint8),
+        "size": (np.stack([w, h], 1) * 256, np.uint8),
+        "colour": (colour, np.uint8),
+        "light": (coarse(np.clip(light_, 0, 1) ** (1 / 3) * 255, 4).clip(0, 255), np.uint8),
+    }
+    about["files"] = {key: add(rest, np.round(a), dtype) for key, (a, dtype) in columns.items()}
+    print("files", len(rows))
+for file, blob in (f"{PLACE}.bin", building), (f"{PLACE}-rest.bin", rest):
     with open(os.path.join(SITE, file), "wb") as f:
         f.write(blob)
-with open(os.path.join(SITE, "hall.json"), "w") as f:
-    json.dump({"light": light, "parts": parts}, f, separators=(",", ":"))
+with open(os.path.join(SITE, f"{PLACE}.json"), "w") as f:
+    json.dump(about, f, separators=(",", ":"))
 total = 0
 for f in sorted(os.listdir(SITE)):
     s = os.path.getsize(os.path.join(SITE, f)); total += s

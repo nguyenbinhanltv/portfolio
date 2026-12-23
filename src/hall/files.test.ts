@@ -1,21 +1,41 @@
 import { expect, it } from "vitest";
-import { FIRST_FILES, HALL_FILES, hallUrl, isSmall, SMALL_FILES } from "./files";
+import {
+  FIRST_FILES,
+  fileOf,
+  HALL_FILES,
+  type HallFile,
+  isSmall,
+  placeUrl,
+  SMALL_FILES,
+} from "./files";
+import { PLACES } from "./buildings";
 
-it("knows every file of the hall", () => {
-  const files = Object.keys(import.meta.glob("/public/hall/*", { query: "?url" }));
-  expect(files.map((f) => f.split("/").pop()).sort()).toEqual(
-    [...Object.values(HALL_FILES), ...Object.values(SMALL_FILES)].sort(),
+const kinds = Object.keys(HALL_FILES) as HallFile[];
+
+it("knows every file of every place", () => {
+  const files = Object.keys(import.meta.glob("/public/hall/**/*", { query: "?url" }));
+  const known = PLACES.flatMap((place) =>
+    kinds.flatMap((file) => [fileOf(place, file), fileOf(place, file, true)]),
+  );
+  expect(files.map((f) => f.replace("/public/hall/", "")).sort()).toEqual(
+    [...new Set(known.filter((name) => name !== undefined))].sort(),
   );
 });
 
-it("puts the version into the address", () => {
-  expect(hallUrl("/", "data")).toMatch(/^\/hall\/hall\.bin\?v=/);
+it("puts the place and the version into the address", () => {
+  expect(placeUrl("/", "hall", "data")).toMatch(/^\/hall\/hall\.bin\?v=/);
+  expect(placeUrl("/", "archive", "data")).toMatch(/^\/hall\/archive\/archive\.bin\?v=/);
+});
+
+it("takes the concrete of the hall everywhere, and leaves only where plants grow", () => {
+  expect(placeUrl("/", "archive", "tConcrete")).toBe(placeUrl("/", "hall", "tConcrete"));
+  expect(placeUrl("/", "archive", "tLeaves")).toBeUndefined();
 });
 
 it("gives phones the smaller picture where there is one", () => {
-  expect(hallUrl("/", "tConcrete", true)).toMatch(/^\/hall\/concrete-small\.webp\?v=/);
-  expect(hallUrl("/", "tConcrete")).toMatch(/^\/hall\/concrete\.webp\?v=/);
-  expect(hallUrl("/", "data", true)).toBe(hallUrl("/", "data"));
+  expect(placeUrl("/", "hall", "tConcrete", true)).toMatch(/^\/hall\/concrete-small\.webp\?v=/);
+  expect(placeUrl("/", "archive", "tWarm", true)).toMatch(/archive\/light-warm-small\.webp\?v=/);
+  expect(placeUrl("/", "hall", "data", true)).toBe(placeUrl("/", "hall", "data"));
   expect([isSmall(true, 390), isSmall(true, 820), isSmall(false, 500)]).toEqual([
     true,
     false,

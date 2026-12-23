@@ -39,9 +39,18 @@ vec3 behindDoor(vec3 p) {
   ${cases.join("\n  ")}
 }`;
 
-/** The door of the project in view, or -1. */
-export const doorInView = ({ from, to, blend }: View): number =>
-  DOORS.findIndex(({ slug }) => slug === (blend < 0.5 ? from : to));
+/** The door of the project in view, or -1. Whoever is in the room behind that door has no use for it. */
+export function doorInView({ from, to, blend, places }: View): number {
+  const [slug, place] = blend < 0.5 ? [from, places?.[0]] : [to, places?.[1]];
+  return place && place !== "hall" ? -1 : DOORS.findIndex((door) => door.slug === slug);
+}
+
+/** Which of these lights burns behind a door in this direction. Other buildings share them. */
+export const lightAt = (bay: number): number =>
+  DOORS.reduce(
+    (best, d, i) => (Math.abs(d.bay - bay) < Math.abs(DOORS[best]!.bay - bay) ? i : best),
+    0,
+  );
 
 /** Moves the light toward one door, or evenly behind all of them. */
 export function lightDoors(doors: THREE.Vector4, shown: number, dt: number): void {
