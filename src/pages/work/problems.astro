@@ -1,0 +1,90 @@
+---
+import { problems } from "../../content/problems";
+import { listPage } from "../../content/schema";
+import Page from "../../layouts/Page.astro";
+import WorkHead from "../../layouts/WorkHead.astro";
+
+const base = import.meta.env.BASE_URL;
+const first = problems[0]!;
+---
+
+<Page
+  title="Problems solved: outages, peaks, double bookings"
+  description="Service outages, traffic peaks, double bookings, slow exports: what An Nguyen built against each of them, and the project where it runs."
+  picture="work"
+  about={(home) =>
+    listPage(
+      home,
+      "Problems solved",
+      "work/problems/",
+      problems.map(({ problem, to }) => [problem, to]),
+    )
+  }
+>
+  <section
+    class="solid list problems"
+    id="top"
+    data-view="work"
+    data-system={first.system.slug}
+    data-focus={first.nodes.join(" ")}
+  >
+    <div class="wrap">
+      <WorkHead at="problem" />
+      <ul class="rows">
+        {problems.map(({ problem, solved, project, system, nodes, to }) => (
+          <li data-system={system.slug} data-focus={nodes.join(" ")}>
+            <a href={`${base}${to}`}>
+              <span>{problem}</span>
+              <small>{project}</small>
+              <p>{solved}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Page>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .problems .rows a {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 13px 0;
+  }
+  .problems .rows p {
+    flex-basis: 100%;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--dim);
+    text-wrap: pretty;
+  }
+  .problems .rows .on p {
+    color: var(--soft);
+  }
+  @media (min-width: 861px) and (min-height: 480px) {
+    /* All of them at once, for whoever looks for one. */
+    .problems.solid.list[data-view] {
+      padding-top: clamp(100px, 50svh - 300px, 30svh);
+      padding-bottom: 60px;
+    }
+    .problems .rows {
+      margin-top: 20px;
+    }
+    /* The heading stands close to the menu, so the shade of the menu ends sooner. */
+    .reading:not(.covered):has(.problems) nav::before {
+      inset: 0 0 -20px;
+    }
+  }
+  /* The parts in question often stand low in the picture, so the shade begins right above the words. */
+  @media (max-aspect-ratio: 17/20) {
+    main:has(.problems)::before {
+      background: linear-gradient(0deg, #06080af2 230px, #06080a00 290px);
+    }
+  }
+  /* The hall names the parts that solve the problem in hand. */
+  body:has(.problems:not([data-focus=""])) #labels,
+  body:has(.problems:not([data-focus=""])) #labels button:not(.far) {
+    visibility: visible !important;
+  }
+</style>

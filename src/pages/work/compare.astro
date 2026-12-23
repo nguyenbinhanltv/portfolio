@@ -3,6 +3,7 @@ import { inBoth, listed } from "../../app/pair";
 import { sideOf, type Side } from "../../content/compare";
 import { systems } from "../../content/systems";
 import Page from "../../layouts/Page.astro";
+import WorkHead from "../../layouts/WorkHead.astro";
 
 const base = import.meta.env.BASE_URL;
 const sides = systems.map(sideOf);
@@ -26,7 +27,7 @@ const plain: [head: string, text: (side: Side) => string][] = [
 >
   <section class="solid list compare" id="top" data-view="work" data-system={left.slug}>
     <div class="wrap">
-      <h1>Compare</h1>
+      <WorkHead at="compare" />
       <p role="status">
         In both: <b>{listed(shared)}</b>
       </p>
@@ -182,7 +183,7 @@ const plain: [head: string, text: (side: Side) => string][] = [
     inset: -80px 0 100%;
     background: inherit;
   }
-  .compare :is(h1, [role="status"]) {
+  .compare :is(.over, [role="status"]) {
     position: relative;
     z-index: 2;
   }
