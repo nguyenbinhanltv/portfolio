@@ -37,6 +37,7 @@ import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import { Cutter } from "./forms/cutter";
+import { gapOf } from "./gap";
 import { Orbit, walkAround } from "./orbit";
 import { Attention, Pace } from "./pace";
 import { Post } from "./post";
@@ -55,7 +56,7 @@ import { Knot, ringOf } from "./knot";
 import { Lamps, LAMPS } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { Iris } from "./iris";
-import { berth, lotOf } from "./balance";
+import { berth, lotOf, stepsIn } from "./balance";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { Other, RISE } from "./other";
@@ -79,7 +80,7 @@ import { SKETCH, SYSTEM } from "./room";
 import { TOP } from "./shaft";
 import { createDrop, Fall } from "./fall";
 import { ROOF } from "./outside";
-import { count, instanceOf, stackHeight } from "./stack";
+import { count, instanceOf, stackHeight, storey } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { Shines, type Shining } from "./shine";
@@ -1205,6 +1206,25 @@ export class Hall {
     this.view = view;
   }
 
+  /** Which instance of a stack is at this height on screen. */
+  instanceAt(id: string, y: number): number {
+    const i = this.world.def.nodes.findIndex((n) => n.id === id);
+    const [{ w }, tall] = [this.uniforms.uN.value[i]!, this.uniforms.uTall.value[i]!];
+    const far = Array.from({ length: Math.max(1, Math.floor(w + 1e-3)) }, (_, k) => {
+      const p = this.scratch.copy(this.uniforms.uC.value[i]!);
+      p.y += storey(k, w)[0] * tall;
+      return Math.abs((0.5 - p.project(this.camera).y * 0.5) * this.height - y);
+    });
+    return far.indexOf(Math.min(...far));
+  }
+
+  /** One instance of a stack is about to land, with a smaller splash. In a downpour lightning takes it. */
+  lose(id: string): void {
+    const place = this.place(id);
+    this.storm.strike(place);
+    this.floor.water.drop(place.x, place.z, this.uniforms.uT.value + LANDS, 0.8);
+  }
+
   /** Ripples in the wet floor where a node is about to land. In a downpour lightning brings it down. */
   drop(id: string): void {
     const node = this.world.def.nodes.find((n) => n.id === id);
@@ -1554,7 +1574,8 @@ export class Hall {
   private readonly above = (id: string) => {
     const i = this.world.def.nodes.findIndex((n) => n.id === id);
     const { y: down, w } = this.uniforms.uN.value[i]!;
-    return berth(this.lot(i), w) * this.uniforms.uTall.value[i]! * (1 - down);
+    const { x: lost, w: shift } = this.uniforms.uGone.value[i]!;
+    return berth(this.lot(i), w, lost, shift) * this.uniforms.uTall.value[i]! * (1 - down);
   };
 
   /** Lights up the instance that has the request. */
@@ -1562,7 +1583,12 @@ export class Hall {
     const guest = this.uniforms.uGuest.value;
     const i = this.world.def.nodes.findIndex((n) => n.id === this.riding?.stays);
     const many = i < 0 ? 1 : Math.floor(this.uniforms.uN.value[i]!.w + 1e-3);
-    const now = many > 1 ? i * 9 + instanceOf(this.lot(i), many) : undefined;
+    let now: number | undefined;
+    if (many > 1) {
+      const mine = instanceOf(this.lot(i), many);
+      const { x: lost, w: shift } = this.uniforms.uGone.value[i]!;
+      now = i * 9 + (mine === lost && shift > 0.5 ? stepsIn(this.lot(i), lost, many) : mine);
+    }
     // The one before goes out first.
     if (now !== undefined && guest.y < 0.05) guest.x = now;
     const goal = Number(now !== undefined && now === guest.x);
@@ -1722,7 +1748,13 @@ export class Hall {
       kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w) * behind;
       kept.y = mendedOf(s);
       kept.z = s.down > 0 ? storeysOf(s, n.min) : u.w;
-      keeping ||= kept.x > 0;
+      const gap = gapOf(s, this.options.reducedMotion);
+      uniforms.uGone.value[i]!.set(s.hurt > 0 ? s.which : -1, gap.fall, gap.climb, gap.shift);
+      if (gap.seen > 0 && u.y < 0.02) {
+        kept.x = -gap.seen * behind;
+        kept.y = gap.drawn;
+      }
+      keeping ||= kept.x !== 0;
       const light = uniforms.uLit.value;
       light[i]! += (lit(n.id) - light[i]!) * dim;
       const open = uniforms.uOpen.value;

@@ -32,6 +32,10 @@ import {
   wake,
   type Controls,
   type World,
+  canLose,
+  loseOne,
+  running,
+  REPLACE_SECONDS,
 } from "../sim/engine";
 import { Replay } from "../sim/replay";
 import { LEAD, Tape, type Settings } from "../sim/tape";
@@ -207,11 +211,21 @@ function drop(id: string): void {
   readout();
 }
 
+/** Seconds for which a stack says what it has lost, before it says what the next click does. */
+const TELLS = 2.4;
+
 /** Seconds. A standby that is less than this behind has as good as everything. */
 const BEHIND = 0.15;
 
-/** What a click on a service does: it falls, or comes back at once. A store has a standby for that. */
-function strike(id: string): void {
+/**
+ * What a click on a service does: one of its instances falls, and if there is no other or one is gone
+ * already, all of it. The next click brings it back at once. A store has a standby for that.
+ */
+function strike(id: string, y?: number): void {
+  if (world && canLose(world, id)) {
+    loseOne(world, id, y === undefined ? undefined : hall?.instanceAt(id, y));
+    return hall?.lose(id);
+  }
   if (!world || !hasStandby(world, id)) return drop(id);
   failOver(world, id);
   readout();
@@ -239,7 +253,7 @@ function reconnect(id: string): void {
  * for, then lets the callers back off, then puts a circuit breaker in its place, then one with a store to fall back on, then the queue
  * again. Clicking any other shape takes it down, and a store that is down hands over to its standby.
  */
-function press(id: string | undefined): void {
+function press(id: string | undefined, y?: number): void {
   // What was cannot be changed.
   if (replay) return endReplay();
   if (!id) hall?.leave();
@@ -247,7 +261,7 @@ function press(id: string | undefined): void {
     hall.ride(id);
     rode = true;
   } else if (isQueue(id)) reconnect(id);
-  else strike(id);
+  else strike(id, y);
   if (id && !isStart(id)) record();
   readout();
 }
@@ -591,7 +605,12 @@ function readout(onPaper = false): void {
       note =
         n.kind === "queue"
           ? `${jobs} waiting`
-          : `${Math.round(Math.min(1, s.throughput / (n.capacity * s.instances)) * 100)}% busy`;
+          : `${Math.round(Math.min(1, s.throughput / (n.capacity * running(s))) * 100)}% busy`;
+    else if (running(s) < s.instances)
+      note =
+        traced === n.id && s.hurt < REPLACE_SECONDS - TELLS
+          ? "take the rest down"
+          : `${running(s)} of ${s.instances} instances`;
     else if (s.strain > 0.2) note = `gives way in ${Math.ceil(GIVES_WAY - s.strain)} s`;
     else if (s.served > 0) note = `answers ${Math.max(1, Math.round(s.age))} s old`;
     else if (s.open > 0) note = `open, retry in ${Math.ceil(s.open)} s`;
@@ -682,7 +701,9 @@ function readout(onPaper = false): void {
                 : s.bypassed
                   ? `Let callers back off in place of ${n.label}`
                   : `Bypass ${n.label}`
-            : `Take ${n.label} down`,
+            : canLose(world!, n.id)
+              ? `Take one of ${s.instances} instances of ${n.label} down`
+              : `Take ${n.label} down`,
     );
     put(button.lastElementChild!, "textContent", note);
   });
@@ -1004,9 +1025,25 @@ const ROOF_LATE = 500;
 function lookAhead(): void {
   if (!hall?.standing) return;
   hall.nearby = placesAhead();
-  if (sparing()) return;
+  if (sparing() || !stirred) return;
   for (const place of hall.nearby) void bring(place);
 }
+
+/**
+ * Whoever only looks at the first picture goes nowhere, and needs no other building. The first touch, key
+ * or movement comes some time before the click that leads there.
+ */
+let stirred = false;
+for (const sign of ["pointermove", "pointerdown", "keydown", "wheel", "scroll"])
+  addEventListener(
+    sign,
+    () => {
+      if (stirred) return;
+      stirred = true;
+      lookAhead();
+    },
+    { once: true, passive: true },
+  );
 
 // The menu is on every page, and a list leads to many places. So what is behind those links is only
 // fetched once somebody reaches for one of them.
@@ -1222,7 +1259,7 @@ for (const surface of [labels, canvas])
     const plinth = plinthOf(e);
     if (plinth) visit(plinth);
     else if (knot) pinch(knot);
-    else press(nodeOf(e));
+    else press(nodeOf(e), surface === canvas ? e.clientY : undefined);
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {

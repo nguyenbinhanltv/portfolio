@@ -70,7 +70,10 @@ export function createUniforms() {
     uC: { value: list(MAX_NODES, () => new THREE.Vector3()) },
     /** On the way back from an outage: 0 lies on the water, 1 hangs in its place. */
     uRise: { value: list(MAX_NODES, () => 1) },
-    /** The outline that keeps the place of a fallen shape: how much is seen, the share mended, storeys. */
+    /**
+     * The outline that keeps the place of a fallen shape: how much is seen, the share mended, storeys.
+     * Below 0 it is only for the one instance that is lost.
+     */
     uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
     /** 1: what lies on the water turns as one slow spiral. See whirl.ts. */
     uWhirl: { value: 0 },
@@ -127,6 +130,11 @@ export function createUniforms() {
     uLit: { value: list(MAX_NODES, () => 1) },
     /** The instance that has the followed request, as 9 times its node plus its number, and how bright. */
     uGuest: { value: new THREE.Vector2(-9, 0) },
+    /**
+     * The instance that a stack has lost: its place, how far it has fallen, how far a new one has climbed
+     * back, and how many of its calls have turned to the others. See gap.ts.
+     */
+    uGone: { value: list(MAX_NODES, () => new THREE.Vector4(-1, 0, 0, 0)) },
     /** 1 for a shape that somebody looks into, so its glass is open. */
     uOpen: { value: list(MAX_NODES, () => 0) },
     /** The lamps around the wall: brightness and heat. */

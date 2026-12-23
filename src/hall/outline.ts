@@ -47,6 +47,7 @@ ${STACK}
 attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch, aBody;
 uniform vec3 uC[${MAX_NODES}], uKept[${MAX_NODES}];
+uniform vec4 uGone[${MAX_NODES}];
 uniform float uMix, uForm, uAway, uTall[${MAX_NODES}], uCable[${MAX_NODES}];
 varying vec3 vP, vN, vAt;
 varying vec4 vPatch, vSeen;
@@ -56,7 +57,10 @@ void main() {
   vec3 kept = uKept[k];
   vec2 place = storey(aInstance, kept.z);
   float later = aInstance - floor(kept.z), seen = later < 0. ? 1. : later < 1. ? fract(kept.z) : 0.;
-  seen *= kept.x * smoothstep(.25, 0., uCable[k]) * smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * smoothstep(.2, 0., uAway);
+  // Below 0 only one instance is lost, and only its place is kept.
+  bool lone = kept.x < 0.;
+  if (lone && aInstance != uGone[k].x) seen = 0.;
+  seen *= abs(kept.x) * smoothstep(.25, 0., uCable[k]) * smoothstep(.8, 1., uForm) * smoothstep(.8, 1., uMix) * smoothstep(.2, 0., uAway);
   // Where the shape stood, however deep it lies now.
   vP = uC[k] + vec3(position.x, place.x * uTall[k] + position.y * place.y, position.z);
   vN = normal;
@@ -64,7 +68,7 @@ void main() {
   vPatch = aPatch * vec4(1., abs(normal.y) < .5 ? place.y : 1., 1., abs(normal.y) < .5 ? place.y : 1.);
   // How far this point lies up the whole stack, not only its own storey.
   float tall = 1. + .1 * max(kept.z - 1., 0.);
-  vSeen = vec4(seen, kept.y, (place.x + .5 + (aLevel - .5) * place.y) / tall, aBody.w);
+  vSeen = vec4(seen, kept.y, lone ? aLevel : (place.x + .5 + (aLevel - .5) * place.y) / tall, aBody.w);
   gl_Position = seen > .004 ? projectionMatrix * viewMatrix * vec4(vP, 1.) : vec4(2., 2., 2., 1.);
 }`;
 
