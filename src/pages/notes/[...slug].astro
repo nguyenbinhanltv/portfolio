@@ -5,6 +5,7 @@ import { dated, published } from "../../content/note";
 import { profile } from "../../content/profile";
 import { listPage, notePage } from "../../content/schema";
 import { findSystem } from "../../content/systems";
+import Go from "../../layouts/Go.astro";
 import Page from "../../layouts/Page.astro";
 
 /** The list and its notes. Until the first one is published there is neither. */
@@ -50,12 +51,14 @@ const next = note && notes[(notes.indexOf(note) + 1) % notes.length]!;
     {next && next !== note && (
       <section class="live slide next" id="next" data-system={next.data.system}>
         <div>
-          <p class="tag">Next</p>
           <h2>
             <a href={`${base}notes/${next.id}/`} data-astro-prefetch="viewport">
               {next.data.title}
             </a>
           </h2>
+          <p class="brief">
+            <Go text="Next note" />
+          </p>
         </div>
       </section>
     )}
@@ -92,3 +95,116 @@ const next = note && notes[(notes.indexOf(note) + 1) % notes.length]!;
     </section>
   </Page>
 )}
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  /* Notes are read, so the system steps aside for them. On small screens it stands behind a dark sheet. */
+  body .note > div {
+    max-width: none;
+    width: min(100%, 620px);
+  }
+  body .live.note {
+    justify-content: flex-start;
+    padding-top: 132px;
+    padding-bottom: 180px;
+    pointer-events: none;
+  }
+  body .note > div {
+    pointer-events: auto;
+  }
+  body .note h1 {
+    text-wrap: balance;
+  }
+  body .note :is(p, li, td) {
+    line-height: 1.65;
+    color: var(--soft);
+  }
+  body .note .tag {
+    margin: 0 0 14px;
+    font-size: 15px;
+    color: var(--dim);
+  }
+  body .note h2 {
+    margin-top: 52px;
+    font-size: 26px;
+  }
+  body .note :is(p, ul, ol, table) {
+    margin: 16px 0 0;
+  }
+  body .note h1 + p {
+    margin-top: 24px;
+    font-size: 18px;
+    color: var(--ink);
+  }
+  body .note :is(ul, ol) {
+    padding-left: 1.25em;
+    list-style: revert;
+  }
+  body .note li + li {
+    margin-top: 10px;
+  }
+  body .note strong {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  body .note table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  body .note :is(th, td) {
+    padding: 9px 16px 9px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  body .note th {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--dim);
+  }
+  body .note code {
+    font-size: 0.9em;
+  }
+  .noting main::before {
+    opacity: 1;
+    background: #06080aec;
+  }
+  @media (min-width: 861px) and (min-height: 480px) {
+    .noting main::before {
+      width: 74vw;
+      background: linear-gradient(90deg, #06080af2 58%, #06080ab0 78%, #06080a00);
+    }
+    /* The text ends above the controls. */
+    body .note > div {
+      width: min(100%, 47vw, 620px);
+    }
+  }
+  /* Words scroll away before they reach the controls. */
+  .noting .dock::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(-1 * var(--edge)) -10px;
+    z-index: -1;
+    background: linear-gradient(90deg, #06080a 60%, #06080a00 80%);
+  }
+  @media not ((min-width: 861px) and (min-height: 480px)) {
+    .noting .dock {
+      visibility: hidden;
+    }
+    .noting #labels {
+      opacity: 0;
+    }
+  }
+  @media (min-width: 1600px) and (min-height: 860px) {
+    body .note :is(p, li, td) {
+      font-size: 18px;
+    }
+    body .note h1 + p {
+      font-size: 20px;
+    }
+    body .note > div {
+      width: min(100%, 47vw, 720px);
+    }
+  }
+</style>

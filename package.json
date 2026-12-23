@@ -12,7 +12,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "vitest run",
+    "test": "vitest run --exclude \".claude/**\"",
     "format": "prettier --write .",
     "lab:new": "node scripts/lab-new.mjs",
     "lab:check": "node scripts/lab-check.mjs",

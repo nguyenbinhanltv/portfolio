@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placesOf } from "../content/places";
+import { problemPlaces } from "../content/problems";
 import { almost, cut, find, type Piece } from "./find";
 import { TRIES } from "./tries";
 
@@ -19,12 +20,36 @@ describe("the search", () => {
   it("finds a skill in every project that used it, and shows the line that says so", () => {
     const found = look("redis");
     expect(found.map((f) => f.place.to)).toEqual([warranty, dashcam, pinbus, vitachain]);
-    for (const f of found) {
-      expect(said(f.where)).toBe("Built with");
-      expect(asked(f.line)).toEqual(["Redis"]);
-    }
+    for (const f of found) expect(asked(f.line)).toContain("Redis");
     expect(names("mysql")).toEqual([dashcam]);
     expect(names("rabbitmq")).toEqual([pinbus]);
+  });
+
+  it("prefers the sentence about what it was used for, and leads there", () => {
+    const [first, second] = look("redis");
+    expect(first!.to).toBe(`${warranty}#heavy-work-leaves-the-request`);
+    expect(second!.to).toBe(`${dashcam}#a-lock-on-every-slot`);
+    // Nothing but the list names it there.
+    const [listed] = look("angular");
+    expect([said(listed!.where), listed!.to]).toEqual(["Built with", `${dashcam}#facts`]);
+  });
+
+  it("leads to the part that says the line, wherever there is one", () => {
+    const typed = ["redis", "team", "aws", "japan", "lock", "cqrs", "oleqima", "certificate"];
+    for (const f of typed.flatMap(look)) {
+      const [page, part] = f.to.split("#");
+      const lines = f.place.says.filter(([where]) => where === said(f.where));
+      expect(page).toBe(f.place.to.split("#")[0]);
+      if (part && !f.place.to.includes("#")) expect(lines.map(([, , at]) => at)).toContain(part);
+    }
+  });
+
+  it("does not lead to the same part twice", () => {
+    const all = [...places, ...problemPlaces];
+    for (const typed of ["redis", "redis lock", "double booking", "kubernetes"]) {
+      const to = find(all, typed).found.map((f) => f.to);
+      expect(new Set(to).size, typed).toBe(to.length);
+    }
   });
 
   it("only ever shows words of the page", () => {

@@ -113,15 +113,15 @@ button {
 }
 .skip {
   position: absolute;
-  left: -999px;
-  z-index: 9;
-}
-.skip:focus {
-  left: 16px;
   top: 16px;
+  left: 16px;
+  z-index: 9;
   padding: 10px 14px;
   background: var(--ink);
   color: var(--bg);
+}
+.skip:not(:focus) {
+  translate: 0 -99px;
 }
 
 nav {
@@ -578,7 +578,7 @@ html:has(#finder[open]) {
 @media (max-width: 600px), (max-height: 479px) {
   /* A small screen is all panel. */
   #finder {
-    width: 100vw;
+    width: 100%;
     height: 100dvh;
     margin: 0;
     border: 0;
@@ -1147,11 +1147,6 @@ main {
 .live > div {
   max-width: 460px;
 }
-.tag {
-  margin-bottom: 10px;
-  font-size: 15px;
-  color: var(--soft);
-}
 .slide,
 .live[data-opening] {
   justify-content: flex-end;
@@ -1175,11 +1170,6 @@ main {
 .slide > div::before {
   inset: -38px -30px -48px calc(-1 * var(--edge));
 }
-.slide :is(.tag, .brief) {
-  text-shadow:
-    0 0 3px #000,
-    0 0 8px #000c;
-}
 .slide > div::before,
 .live[data-opening] > div::before {
   content: "";
@@ -1197,6 +1187,13 @@ main {
   margin-top: 12px;
   color: var(--soft);
   text-wrap: pretty;
+  text-shadow:
+    0 0 3px #000,
+    0 0 8px #000c;
+}
+[data-opening] .brief {
+  font-size: 18px;
+  white-space: nowrap;
 }
 .slide h2 a {
   text-decoration: none;
@@ -1589,6 +1586,10 @@ main::before {
     scroll-margin-top: calc(100svh - 218px);
   }
 }
+#contact {
+  /* It grows upward when the message comes in. The browser would scroll away from the end for that. */
+  overflow-anchor: none;
+}
 @media (min-height: 480px) {
   /* The visit ends as large as it began. */
   #contact h2 {
@@ -1620,10 +1621,12 @@ main::before {
   .step > div {
     max-width: 520px;
   }
+  [data-opening] .brief {
+    font-size: 21px;
+  }
   .solid[data-view] .wrap {
     width: 620px;
   }
-  .tag,
   #labels button {
     font-size: 17px;
   }
@@ -1778,6 +1781,11 @@ main::after {
     flex: 1;
     width: 60px;
   }
+  /* The way in has a line of its own, and what it says stays together. */
+  .go {
+    display: block;
+    margin: 0;
+  }
   .dock .long {
     display: none;
   }
@@ -1874,6 +1882,9 @@ main::after {
   .work h1,
   .solid h1 {
     font-size: 24px;
+  }
+  [data-opening] .wide {
+    display: none;
   }
   .live {
     padding: 76px var(--edge) 24px;
@@ -2078,115 +2089,5 @@ main::after {
   #hall,
   #labels {
     opacity: var(--dip, 1);
-  }
-}
-
-/* Notes are read, so the system steps aside for them. On small screens it stands behind a dark sheet. */
-.note > div {
-  max-width: none;
-  width: min(100%, 620px);
-}
-.live.note {
-  justify-content: flex-start;
-  padding-top: 132px;
-  padding-bottom: 180px;
-  pointer-events: none;
-}
-.note > div {
-  pointer-events: auto;
-}
-.note h1 {
-  text-wrap: balance;
-}
-.note :is(p, li, td) {
-  line-height: 1.65;
-  color: var(--soft);
-}
-.note .tag {
-  margin-bottom: 14px;
-  color: var(--dim);
-}
-.note h2 {
-  margin-top: 52px;
-  font-size: 26px;
-}
-.note :is(p, ul, ol, table) {
-  margin: 16px 0 0;
-}
-.note h1 + p {
-  margin-top: 24px;
-  font-size: 18px;
-  color: var(--ink);
-}
-.note :is(ul, ol) {
-  padding-left: 1.25em;
-  list-style: revert;
-}
-.note li + li {
-  margin-top: 10px;
-}
-.note strong {
-  font-weight: 500;
-  color: var(--ink);
-}
-.note table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.note :is(th, td) {
-  padding: 9px 16px 9px 0;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.note th {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--dim);
-}
-.note code {
-  font-size: 0.9em;
-}
-.noting main::before {
-  opacity: 1;
-  background: #06080aec;
-}
-@media (min-width: 861px) and (min-height: 480px) {
-  .noting main::before {
-    width: 74vw;
-    background: linear-gradient(90deg, #06080af2 58%, #06080ab0 78%, #06080a00);
-  }
-  /* The text ends above the controls. */
-  .note > div {
-    width: min(100%, 47vw, 620px);
-  }
-}
-/* Words scroll away before they reach the controls. */
-.noting .dock::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--edge)) -10px;
-  z-index: -1;
-  background: linear-gradient(90deg, #06080a 60%, #06080a00 80%);
-}
-@media not ((min-width: 861px) and (min-height: 480px)) {
-  .noting .dock {
-    visibility: hidden;
-  }
-  .noting #labels {
-    opacity: 0;
-  }
-}
-@media (min-width: 1600px) and (min-height: 860px) {
-  .note :is(p, li, td) {
-    font-size: 18px;
-  }
-  .note h1 + p {
-    font-size: 20px;
-  }
-  .note > div {
-    width: min(100%, 47vw, 720px);
   }
 }

@@ -1,6 +1,8 @@
 export const profile = {
   name: "An Nguyen",
   role: "Solution Architect",
+  /** The one sentence under the first title. A phone shows its first half, which fits into one line. */
+  brief: ["Solution architect and tech lead", "for platforms with 100,000+ users"],
   /** The name on GitHub and X. */
   alsoKnownAs: "Alan Nguyen",
   city: "Ho Chi Minh City",
@@ -27,6 +29,15 @@ export const profile = {
     ["GitHub", "https://github.com/nguyenbinhanltv"],
     ["X", "https://x.com/AlanNguyen1ns"],
   ] as [label: string, href: string][],
+};
+
+/** The parts of the page about him, and the storeys of the shaft it goes down, from the top. */
+export const storeys = {
+  built: "What I have built",
+  failure: "How I design for failure",
+  runs: "Where it runs",
+  own: "What I make myself",
+  fit: "Where I fit best",
 };
 
 /** The shaft below the hall has a storey for each of them. */

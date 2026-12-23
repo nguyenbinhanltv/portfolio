@@ -4,6 +4,8 @@ import type { Place } from "../content/places";
 export type Piece = [text: string, asked: boolean];
 export interface Found {
   place: Place;
+  /** The part of the page where the line stands. */
+  to: string;
   title: Piece[];
   tag: Piece[];
   /** The line that says so, and the words above it on the page. */
@@ -78,7 +80,14 @@ const EMPTY = new Set(
 );
 /** How much a hit counts, by where it stands. */
 const [TITLE, TAG, BUILT, ROLE, FACT, SUMMARY, STEP] = [100, 60, 50, 45, 35, 25, 20];
-const FACTS: Record<string, number> = { "": SUMMARY, "Built with": BUILT, Role: ROLE };
+const FACTS: Record<string, number> = {
+  "": SUMMARY,
+  "Built with": BUILT,
+  Role: ROLE,
+  Strengths: 10,
+};
+/** A sentence about what it was used for says more than a list with its name, so that is only shown without one. */
+const LISTED = 10;
 /** Shorter words are too much alike for a guess. */
 const GUESSED = 5;
 
@@ -173,11 +182,12 @@ function look(places: readonly Place[], typed: string, guess: boolean, share: nu
     const tag = mark(place.tag, fits);
     const best = fits.map((_, i) => (title.hits.has(i) ? TITLE : tag.hits.has(i) ? TAG : 0));
     let most = 0;
-    let line: Pick<Found, "where" | "line"> = {
+    let line: Pick<Found, "to" | "where" | "line"> = {
+      to: place.to,
       where: [],
       line: [[sentences(place.says[0]![1])[0]!.trim(), false]],
     };
-    for (const [i, [where, text]] of place.says.entries()) {
+    for (const [i, [where, text, at]] of place.says.entries()) {
       const above = mark(where, fits);
       const known = FACTS[where] ?? (/^[A-Z][a-z]+( in)?$/.test(where) ? FACT : STEP);
       for (const sentence of sentences(text)) {
@@ -185,10 +195,12 @@ function look(places: readonly Place[], typed: string, guess: boolean, share: nu
         const both = new Set([...hits, ...above.hits]);
         for (const w of both) best[w] = Math.max(best[w]!, known);
         // What answers more of the question goes first, then what counts more, then what comes first.
-        const worth = both.size && both.size * 1000 + (hits.size ? 500 : 0) + known - i / 100;
+        const tells = known === BUILT ? LISTED : known;
+        const worth = both.size && both.size * 1000 + (hits.size ? 500 : 0) + tells - i / 100;
         if (worth <= most) continue;
         most = worth;
-        line = { where: above.pieces, line: cut(pieces) };
+        const to = at ? `${place.to}#${at}` : place.to;
+        line = { to, where: above.pieces, line: cut(pieces) };
       }
     }
     const met = best.filter(Boolean).length;
@@ -200,10 +212,14 @@ function look(places: readonly Place[], typed: string, guess: boolean, share: nu
       });
   }
   const top = Math.max(...found.map(({ met }) => met));
-  return found
-    .filter(({ met }) => met === top)
-    .sort((a, b) => b.score - a.score)
-    .map(({ it }) => it);
+  return (
+    found
+      .filter(({ met }) => met === top)
+      .sort((a, b) => b.score - a.score)
+      .map(({ it }) => it)
+      // A problem and its project can both lead to the step that solves it. Once is enough.
+      .filter(({ to }, i, all) => all.findIndex((f) => f.to === to) === i)
+  );
 }
 
 /** The places that say what was typed, the best first. */

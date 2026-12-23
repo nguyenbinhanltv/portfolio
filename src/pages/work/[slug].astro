@@ -112,6 +112,6 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
     data-system={next.slug}
     data-place={placeOf(next.slug)}
   >
-    <Intro system={next} tag="Next" />
+    <Intro system={next} go="Next project" />
   </section>
 </Page>

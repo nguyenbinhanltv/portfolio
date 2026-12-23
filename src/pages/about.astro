@@ -1,7 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
-import { facts, profile } from "../content/profile";
+import { facts, profile, storeys as parts } from "../content/profile";
 import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
 import { systems } from "../content/systems";
@@ -17,14 +17,6 @@ const teams: Record<string, string> = {
   dashcam: "Team of 7",
   pinbus: "Core team of 8",
   vitachain: "Team of 8",
-};
-/** The storeys of the shaft, from the top. */
-const parts = {
-  built: "What I have built",
-  failure: "How I design for failure",
-  runs: "Where it runs",
-  own: "What I make myself",
-  fit: "Where I fit best",
 };
 ---
 

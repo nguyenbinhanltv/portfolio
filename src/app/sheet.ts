@@ -20,6 +20,36 @@ export interface Facts {
   mark: Mark;
 }
 
+/** What the controls and the names say at this moment. */
+export function factsNow(
+  title: string,
+  scene: string,
+  load: number,
+  labels: HTMLElement,
+  mark: Mark,
+): Facts {
+  const page = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  const address = (page ?? location.origin + location.pathname) + scene;
+  return {
+    title,
+    address: address.replace(/^https?:\/\/|\/$/g, ""),
+    figures: [
+      { name: "Load", value: `${load}×`, level: "" },
+      ...[...document.querySelectorAll(".metrics > div")].map((box) => ({
+        name: box.firstElementChild!.textContent!,
+        value: box.lastElementChild!.textContent!,
+        level: box.className,
+      })),
+    ],
+    names: [...labels.children].map((button) => ({
+      name: button.firstChild!.textContent!,
+      note: button.lastElementChild!.textContent!,
+      level: button.className,
+    })),
+    mark,
+  };
+}
+
 interface Box {
   x: number;
   y: number;

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { placesOf } from "./places";
-import { experience, facts } from "./profile";
+import { nameOf } from "../app/scene";
+import factsPart from "../layouts/Facts.astro?raw";
+import drillPart from "../layouts/Scenario.astro?raw";
+import { DRILL, FACTS, placesOf } from "./places";
+import { experience, facts, storeys } from "./profile";
 import { systems } from "./systems";
 
 const project = (id: string, published: boolean, steps = 1) =>
@@ -51,10 +54,23 @@ describe("the places of the site", () => {
         expect(said).toContain(text);
     }
     const about = all.find((p) => p.to === "about/")!.says;
-    expect(about).toEqual(expect.arrayContaining(facts));
+    expect(about.map(([where, text]) => [where, text])).toEqual(expect.arrayContaining(facts));
     expect(about.map(([, text]) => text)).toEqual(
       expect.arrayContaining(experience.map((e) => e[2])),
     );
     for (const place of all) for (const [, text] of place.says) expect(text).toBeTruthy();
+  });
+
+  it("name parts that the pages have", () => {
+    const parts = new Set(
+      [...systems.flatMap((s) => s.steps.map((x) => x.name)), ...Object.values(storeys), "A step"]
+        .map(nameOf)
+        .concat(FACTS, DRILL),
+    );
+    for (const { says } of all) for (const [, , at] of says) if (at) expect(parts).toContain(at);
+    expect(factsPart).toContain(`id="${FACTS}"`);
+    expect(drillPart).toContain(`id="${DRILL}"`);
+    // Without a page of its own there is no part to go to.
+    expect(all.find((p) => p.title === "small")!.says.some(([, , at]) => at)).toBe(false);
   });
 });
