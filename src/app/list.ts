@@ -26,7 +26,6 @@ const middleOf = (row: Element) => {
 };
 
 export class ProjectList {
-  private readonly rows: HTMLElement[];
   /** Everything on the page. On upright phones they fade before they reach the picture. */
   private readonly lines: HTMLElement[];
   /** A pointer or the keyboard holds a row, so scrolling does not take it away. */
@@ -42,7 +41,6 @@ export class ProjectList {
     /** Called when the section names another form or system. */
     private readonly show: (section: HTMLElement) => void,
   ) {
-    this.rows = [...section.querySelectorAll<HTMLElement>(ROW)];
     this.lines = [...section.querySelectorAll<HTMLElement>("h1, h2, li, .wrap > p")];
     const rowOf = (e: Event) => (e.target as Element).closest<HTMLElement>(ROW);
     section.addEventListener("pointerover", (e) => {
@@ -67,13 +65,19 @@ export class ProjectList {
     section.addEventListener("focusout", () => (this.held = false));
   }
 
+  /** Asked for each time: the page that matches a job description takes some out, and sorts them. */
+  private get rows(): HTMLElement[] {
+    return [...this.section.querySelectorAll<HTMLElement>(ROW)].filter((row) => !row.hidden);
+  }
+
   /** Only the full list is read by scrolling. The one on the home page fits a screen. */
   scroll(): void {
-    if (!this.section.matches(".list") || !this.rows.length) return;
-    const middles = this.rows.map(middleOf);
+    const { rows } = this;
+    if (!this.section.matches(".list") || !rows.length) return;
+    const middles = rows.map(middleOf);
     // The line runs where the first row stands when the page opens.
     const line = middles[0]! + scrollY;
-    if (!this.held) this.choose(this.rows[nearest(middles, line)]!);
+    if (!this.held) this.choose(rows[nearest(middles, line)]!);
     // Nothing rises above where the title stood.
     const [title] = this.lines;
     const top = title!.getBoundingClientRect().top + scrollY;
@@ -92,7 +96,7 @@ export class ProjectList {
 
   private choose(row: HTMLElement): void {
     if (row.classList.contains("on")) return;
-    for (const r of this.rows) r.classList.toggle("on", r === row);
+    for (const r of this.section.querySelectorAll(ROW)) r.classList.toggle("on", r === row);
     const { dataset } = this.section;
     const same = (["form", "system", "focus", "project"] as const).every(
       (what) => row.dataset[what] === dataset[what],

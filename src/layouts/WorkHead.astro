@@ -3,19 +3,25 @@ import ListHead from "./ListHead.astro";
 
 interface Props {
   /** Which of the ways to look at the work this page is. */
-  at: "project" | "problem" | "compare";
+  at: "project" | "problem" | "compare" | "match";
 }
 const { at } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const ways = [
-  ["project", "By project", "work/"],
-  ["problem", "By problem", "work/problems/"],
+  ["project", "Projects", "work/"],
+  ["problem", "Problems", "work/problems/"],
   ["compare", "Compare", "work/compare/"],
+  ["match", "Match a role", "work/match/"],
 ] as const;
-const said = { project: "", problem: " by problem", compare: ", two projects compared" };
+const said = {
+  project: "",
+  problem: " by problem",
+  compare: ", two projects compared",
+  match: ", matched to a role",
+};
 ---
 
-<!-- The three pages about the work belong together. Each is one press away from the others. -->
+<!-- The four pages about the work belong together. Each is one press away from the others. -->
 <ListHead
   title="Work"
   rest={said[at]}

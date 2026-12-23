@@ -149,8 +149,8 @@ const SIDE_LABELS = 100;
 /** Upright phones, in pixels: the menu on top, and the words with their margin below. */
 const MENU = 88;
 const WORDS: Record<string, number> = { [OPENING]: 276, contact: 280, work: 270, project: 242 };
-/** The least that five lines and a button need. */
-const STEP = 274;
+/** The least that five lines and a button need, or the first screen of a project, over its bar. */
+const STEP = 332;
 /** A table under the system needs more of them, but never more than half of the screen. */
 const TABLE = 398;
 /** Size of an upright system with its labels, in metres. */

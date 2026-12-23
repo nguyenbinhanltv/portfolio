@@ -9,8 +9,6 @@ const { slug, scenario } = Astro.props.system;
 ---
 
 <div class="scenario" id="drill">
-  <h2>{scenario.name}</h2>
-  <p>{scenario.text}</p>
   <div class="actions">
     <button
       type="button"
@@ -22,10 +20,64 @@ const { slug, scenario } = Astro.props.system;
     <a href={`#${LOSSES}`}>What if it fails?</a>
     <a href={`${import.meta.env.BASE_URL}work/compare/#${slug}`}>Compare projects</a>
   </div>
+  <h2>{scenario.name}</h2>
+  <p>{scenario.text}</p>
 </div>
 <style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .work .part {
+    margin-top: 12px;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--hot);
+    text-wrap: balance;
+  }
+  .work .part + .lead {
+    margin-top: 12px;
+  }
+  .work .scenario {
+    margin-top: 20px;
+    padding-top: 0;
+    border-top: 0;
+  }
   /* The button and two ways on, in one line. */
   .scenario .actions {
     column-gap: 16px;
+    margin-top: 0;
+  }
+  .work .scenario h2 {
+    margin: 18px 0 2px;
+  }
+  .scenario p {
+    color: var(--soft);
+  }
+  .work .scenario + .facts {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  /* Upright phones: name, part, summary and the button fit the first screen, and shots.ts fits the system above. */
+  @media (max-width: 860px) and (max-aspect-ratio: 17/20) {
+    body .work[data-system] {
+      justify-content: flex-start;
+      min-height: 0;
+      padding-top: calc(100svh - 318px);
+    }
+    .work[data-system] > div {
+      padding-top: 16px;
+    }
+    .work[data-system] .part {
+      margin-top: 6px;
+      font-size: 16px;
+    }
+    .work[data-system] .part + .lead {
+      margin-top: 8px;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+    .work[data-system] .scenario {
+      margin-top: 14px;
+    }
   }
 </style>
