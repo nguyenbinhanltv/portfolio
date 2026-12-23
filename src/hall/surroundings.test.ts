@@ -133,3 +133,31 @@ it("leaves out what a building does not have", () => {
   const room = surroundings.add("archive", bare);
   expect(room.children.length).toBe(surroundings.add("hall", building(1)).children.length - 1);
 });
+
+it("lays the roof on whatever stands, and keeps that standing under it", () => {
+  const { surroundings, visible } = world();
+  surroundings.add("hall", building(1));
+  surroundings.enter("hall");
+  expect(surroundings.enter("surface")).toBe(false);
+  const dot = () => ({ value: new THREE.Texture() });
+  const roof = building(2);
+  Object.assign(roof.textures, { tCool: dot(), tWarm: dot(), tHolo: dot() });
+  surroundings.raise(roof, dot());
+  surroundings.add("station", building(3));
+  expect(surroundings.enter("surface")).toBe(true);
+  expect([surroundings.place, surroundings.building, surroundings.has("surface")]).toEqual([
+    "surface",
+    "hall",
+    true,
+  ]);
+  surroundings.under("station");
+  expect([surroundings.place, surroundings.building]).toEqual(["surface", "station"]);
+
+  surroundings.seenFrom(new THREE.Vector3(0, 18, 9));
+  expect([surroundings.open, visible()]).toEqual([true, 2]);
+  // The water sees the hall from within.
+  surroundings.indoors(() => expect(surroundings.open).toBe(false));
+  expect(surroundings.open).toBe(true);
+  surroundings.seenFrom(new THREE.Vector3(0, 2, 12));
+  expect([surroundings.open, visible()]).toEqual([false, 1]);
+});

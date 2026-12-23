@@ -6,8 +6,8 @@ import { doorInView, DOORS, lightAt } from "./doors";
 it("has one system at most in every room, and the rest in the hall", () => {
   const rooms = systems.map(({ slug }) => placeOf(slug)).filter((place) => place !== "hall");
   expect(new Set(rooms).size).toBe(rooms.length);
-  // The shaft is for people, not for systems.
-  expect(new Set(["hall", "shaft", ...rooms])).toEqual(new Set(PLACES));
+  // The shaft and the roof are for people, not for systems.
+  expect(new Set(["hall", "shaft", "surface", ...rooms])).toEqual(new Set(PLACES));
 });
 
 it("leads to a room through the door of its project, and back through the only one there", () => {

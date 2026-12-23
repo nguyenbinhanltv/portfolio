@@ -162,7 +162,16 @@ def vault():
     area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 26)
 
 
-PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "vault": vault, "shaft": shaft}
+def surface():
+    """Sodium lamps around the terrace and over the door. What glows is the oculus: the hall under it."""
+    for deg in (-82, -47, 47, 82, 131, 229):
+        area("warm", polar(10.8, deg, 17.30), polar(10.4, deg, 13.9), (0.5, 0.15), 190)
+    area("warm", polar(10.1, 208.5, 16.25), polar(9.0, 207, 13.9), (0.7, 0.08), 60)
+    disc = area("holo", (0, 1.5, 13.75), (0, 1.5, 30), (10.8, 10.8), 1500)
+    disc.data.shape = "ELLIPSE"
+
+
+PLACES = {"surface": surface, "hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "vault": vault, "shaft": shaft}
 
 
 def build():
@@ -181,6 +190,8 @@ def build():
     aim(ob, Vector((0, 1.5, 13)) + Vector((-9.3, 8.6, -8.2)))
     scene.collection.objects.link(ob)
     ob["group"] = "cool"
+    if scene["place"] == "surface":                # the system is far below
+        return
 
     glow = bpy.data.materials.new("holo")
     glow.use_nodes = True

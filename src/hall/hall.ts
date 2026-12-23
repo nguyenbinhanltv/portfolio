@@ -42,6 +42,7 @@ import { Attention, Pace } from "./pace";
 import { Post } from "./post";
 import {
   Governor,
+  LOWEST_RUNG,
   pickTier,
   qualityFor,
   ratioFor,
@@ -72,6 +73,8 @@ import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN, soak } from "./rain";
 import { SKETCH, SYSTEM } from "./room";
 import { TOP } from "./shaft";
+import { createDrop, Fall } from "./fall";
+import { ROOF } from "./outside";
 import { count, stackHeight } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
@@ -83,6 +86,7 @@ import {
   gathered,
   leanTo,
   lookBack,
+  OPENING,
   overlook,
   type Pose,
   poseFor,
@@ -99,7 +103,7 @@ import { Scar } from "./scar";
 import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
-import { type Dive, mouthFor, Stand, Trip, wayFrom } from "./trip";
+import { Climb, type Dive, mouthFor, Stand, Trip, wayFrom } from "./trip";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
 import { Surroundings } from "./surroundings";
@@ -120,6 +124,8 @@ export interface HallOptions {
   /** The building where the visit begins, and what it is made of. */
   place: PlaceName;
   assets: HallAssets;
+  /** What lies on the roof, for a visit that begins there and falls in. */
+  roof?: HallAssets | undefined;
   world: World;
   /** Other systems the reader can scroll to on this page. */
   ahead: readonly SystemDef[];
@@ -143,6 +149,14 @@ const SPACE_SQUEEZE = 2.5;
 const COOL = new THREE.Vector3(0.45, 0.75, 1);
 const GOLD = new THREE.Vector3(1, 0.62, 0.22);
 const LAMPLIGHT = new THREE.Vector3(1.6, 0.98, 0.5).multiplyScalar(2.2);
+/** On the roof a hand moves the eyes between these heights over it, in metres. */
+const OVER_ROOF = [1.8, 8] as const;
+/** What the lines of the hall send up through the oculus, before there is more. */
+const LINELIGHT = new THREE.Vector3(0.1, 0.19, 0.42);
+/** Seconds that the opening waits for the light on the roof. */
+const ROOF_WAITS = 1.2;
+/** From the roof, the mirror picture of the water is hardly seen. One in this many pictures is enough. */
+const SELDOM = 6;
 /** Metres a second. A camera this slow moves the picture by less than a pixel in a second. */
 const STEADY = 0.01;
 /** The sun does not move faster than this. About ten seconds. */
@@ -328,7 +342,10 @@ export class Hall {
 
   private readonly rig: Rig;
   /** The way between two buildings, while the camera is on it. */
-  private trip: Trip | Dive | undefined;
+  private trip: Trip | Dive | Climb | undefined;
+  /** The way in from the roof, at the start of a visit. */
+  private fall: Fall | undefined;
+  private readonly falling: THREE.Mesh | undefined;
   private readonly passage: Passage;
   /** Those that could be entered without a pause. */
   private readonly prepared = new Set<PlaceName>();
@@ -389,6 +406,7 @@ export class Hall {
   /** Seconds that the lines have had, and whether the pictures and shaders for the rest are there. */
   private drawn = 0;
   private dressed = false;
+  private readonly roofLit: Promise<void>;
   private warm = false;
   /** Whether there is something in the mirror under the water. */
   private mirrored = false;
@@ -487,6 +505,18 @@ export class Hall {
       this.spark.mesh,
       this.answer.mesh,
     );
+    if (options.roof) {
+      this.surroundings.raise(options.roof, options.assets.textures.tConcrete);
+      this.prepared.add("surface");
+      // A fall in a few pictures a second is none. There the visit begins in the hall.
+      if (tier !== "low" && rung < LOWEST_RUNG) {
+        this.surroundings.enter("surface");
+        this.fall = new Fall();
+        this.falling = createDrop(this.uniforms);
+        this.falling.visible = true;
+        this.scene.add(this.falling);
+      }
+    }
     const places: THREE.Object3D[] = [this.surroundings.group, this.passage.group, this.floor.mesh];
     for (const part of this.scene.children)
       if (!places.includes(part)) part.traverse((o) => o.layers.set(SYSTEM));
@@ -506,7 +536,14 @@ export class Hall {
     addEventListener("pointerup", (e) => e.pointerType === "touch" && this.rest());
     // Whoever does something while the camera is on its way to another page wants to be there.
     for (const sign of ["pointerdown", "keydown", "wheel"])
-      addEventListener(sign, () => this.leftFrom && this.trip?.hurry(), { passive: true });
+      addEventListener(
+        sign,
+        () => {
+          this.fall?.hurry();
+          if (this.leftFrom) this.trip?.hurry();
+        },
+        { passive: true },
+      );
     addEventListener("pointercancel", () => this.rest());
     document.documentElement.addEventListener("pointerleave", () => this.rest());
     // three.js rebuilds its GPU state by itself. Until then the canvas shows its CSS gradient.
@@ -522,6 +559,9 @@ export class Hall {
       this.resize();
       if (this.wanted) this.resume();
     });
+    const lit = options.roof && this.lightRoof(options.roof);
+    // The opening only waits for that light if it begins in it.
+    this.roofLit = (this.fall && lit) ?? Promise.resolve();
     void this.build();
     void this.dress();
   }
@@ -533,25 +573,48 @@ export class Hall {
   }
 
   private async dress(): Promise<void> {
-    await this.options.assets.dress((texture) => {
+    const upload = (texture: THREE.Texture) => {
+      this.renderer.initTexture(texture);
+      return breathe();
+    };
+    await this.roofLit;
+    await this.options.assets.dress(upload);
+    this.dressed = true;
+    this.open();
+  }
+
+  /** Resolves once there is light on the roof, if the visit begins there. */
+  private async lightRoof(roof: HallAssets): Promise<void> {
+    const late = new Promise((done) => setTimeout(done, ROOF_WAITS * 1000, true));
+    const dressed = roof.dress((texture) => {
       this.renderer.initTexture(texture);
       return breathe();
     });
-    this.dressed = true;
-    this.open();
+    // Nobody waits for that in front of a dark page. Then the visit begins in the hall.
+    if ((await Promise.race([dressed, late])) && this.fall) this.land();
+  }
+
+  /** The way in from the roof is over. */
+  private land(): void {
+    this.fall = undefined;
+    this.uniforms.uDrop.value = this.uniforms.uVeil.value = 0;
+    if (this.falling) this.falling.visible = false;
+    this.moveTo(this.surroundings.building as PlaceName);
   }
 
   /** What stands in the rooms follows the system: files on shelves, cars in streets. */
   private furnish(dt: number): void {
     const { uFiled, uCrowd, uRan, uAlive } = this.uniforms;
     const { nodes, waiting } = this.world;
+    // Also while somebody stands on its roof.
+    const room = this.surroundings.building!;
     // From the usual load up to where the drills go.
     const crowd = THREE.MathUtils.clamp((this.options.load() - 1) / 7, 0, 1);
     uCrowd.value += (crowd - uCrowd.value) * toward(dt, 0.9);
-    const jobs = waiting * JOBS_PER_UNIT * (this.here === "station" ? DOORS_PER_JOB : 1);
-    const filed = this.here === "dispatch" ? busyShops(uCrowd.value) : jobs;
+    const jobs = waiting * JOBS_PER_UNIT * (room === "station" ? DOORS_PER_JOB : 1);
+    const filed = room === "dispatch" ? busyShops(uCrowd.value) : jobs;
     uFiled.value += (filed - uFiled.value) * toward(dt, 3.5);
-    const { runsOn, hurry = 0 } = roomOf(this.here);
+    const { runsOn, hurry = 0 } = roomOf(room);
     const stops = runsOn.some((id) => (nodes[id]?.down ?? 0) > 0);
     uAlive.value += (Number(!stops) - uAlive.value) * toward(dt, 2.2);
     if (!this.options.reducedMotion) uRan.value += dt * uAlive.value * (1 + hurry * uCrowd.value);
@@ -569,7 +632,10 @@ export class Hall {
   /** Takes in another building, so that the camera can go there without a pause. */
   async prepare(place: PlaceName, assets: HallAssets): Promise<void> {
     if (this.has(place)) return assets.dispose();
-    const room = this.surroundings.add(place, assets);
+    const room =
+      place === "surface"
+        ? this.surroundings.raise(assets, this.options.assets.textures.tConcrete)
+        : this.surroundings.add(place, assets);
     this.tidy(place);
     // It can be forgotten again before it is ready. What the GPU gets after that would stay there.
     const gone = () => !room.parent;
@@ -604,11 +670,23 @@ export class Hall {
     return this.here === "shaft";
   }
 
+  /** Whether the visitor is on the roof, and the system far below. */
+  private get aloft(): boolean {
+    return this.here === "surface";
+  }
+
+  /** Whether the last section is seen from up there. Its place may be missing. */
+  get roof(): boolean {
+    return this.aloft || this.trip instanceof Climb;
+  }
+
   /** Puts another building around the system. */
   private moveTo(place: PlaceName): void {
     if (this.here === place) return;
     this.mirrored = false;
-    if (place === "shaft") this.leave();
+    if (place === "shaft" || place === "surface") this.leave();
+    // On its way up from the shaft the camera comes through the hall.
+    if (place === "surface" && this.below) this.surroundings.under("hall");
     this.surroundings.enter(place);
     this.uniforms.uWell.value = Number(this.below);
     if (this.warm) this.showSystem();
@@ -645,7 +723,7 @@ export class Hall {
     const lines = parts.filter((o) => o.layers.test(camera.layers));
     renderer.setRenderTarget(post.main);
     const sketch: Promise<unknown>[] = lines.map((o) => renderer.compileAsync(o, camera, scene));
-    sketch.push(post.compile(renderer));
+    sketch.push(post.compile(renderer), this.roofLit);
     // The browser is busy with these. In between, one thing at a time, so the page never stands still.
     await breathe();
     renderer.setRenderTarget(post.main);
@@ -716,6 +794,8 @@ export class Hall {
   show(world: World): void {
     const morph = world.def !== this.world.def && !this.options.reducedMotion;
     this.world = world;
+    // Some readers are past the first system before there was any to see. `build` puts up this one.
+    if (this.architecture.empty) return;
     for (const mend of this.mends) mend.level = 0;
     this.trace(undefined);
     this.leave();
@@ -816,7 +896,7 @@ export class Hall {
    * replay that is possible at any moment. Says whether there is anything to see.
    */
   stopTime(): boolean {
-    if (this.below) return false;
+    if (this.below || this.aloft) return false;
     const { story, riding, inside, pouring, mending, squeezing, comparing } = this;
     if (story) this.still = (story.incident.lastFall(story.at) ?? story.incident.falls[0])!.id;
     else if (riding || inside || pouring || mending || squeezing || comparing) return false;
@@ -957,7 +1037,14 @@ export class Hall {
   /** The node at this place on screen, once the shapes stand. */
   nodeAt(x: number, y: number): string | undefined {
     const { uForm, uMix, uAway } = this.uniforms;
-    if (this.trip || this.below || uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1)
+    if (
+      this.trip ||
+      this.below ||
+      this.aloft ||
+      uForm.value < 0.85 ||
+      uMix.value < 0.85 ||
+      uAway.value > 0.1
+    )
       return undefined;
     // A little room for an unsteady hand.
     const targets = this.outlines().map((t) => ({
@@ -971,8 +1058,8 @@ export class Hall {
   /** The queue whose callers wait at this place on screen in one big knot. */
   knotAt(x: number, y: number): string | undefined {
     const i = this.knot.reachable;
-    if (i === undefined || this.trip || this.below || this.uniforms.uAway.value > 0.1)
-      return undefined;
+    if (i === undefined || this.trip || this.below || this.aloft) return undefined;
+    if (this.uniforms.uAway.value > 0.1) return undefined;
     const { place } = this.knot;
     const p = this.scratch.set(place.x, place.y, place.z);
     const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
@@ -1143,7 +1230,8 @@ export class Hall {
     // The power-on follows real time, so a slow first second does not stretch it.
     const passed = Math.min(elapsed, 0.6);
     this.drawn += passed;
-    if (!this.waiting) this.intro += passed;
+    if (this.fall) this.fallOn(passed, this.fall);
+    else if (!this.waiting) this.intro += passed;
 
     this.options.onFrame(real);
     if (!this.story) {
@@ -1167,6 +1255,7 @@ export class Hall {
       this.floor.water.drop(x, z, uniforms.uT.value, 0.22),
     );
     this.powerOn(real);
+    this.lookUp();
     this.follow(dt);
     if (!this.options.reducedMotion) this.beat(dt);
     this.readWorld(dt);
@@ -1234,7 +1323,7 @@ export class Hall {
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
     // The embers are light enough. A torch that wanders by itself would only wash out the words.
     const embers = this.below ? 0 : this.whirl.level;
-    const needed = this.pointing ? 1 : 1 - 0.8 * embers;
+    const needed = this.aloft ? 0 : this.pointing ? 1 : 1 - 0.8 * embers;
     // The spiral of embers is a lamp of its own.
     this.night = dark * (1 - 0.8 * embers);
     this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
@@ -1265,7 +1354,8 @@ export class Hall {
     const { renderer, camera, quality } = this;
     const { uOther } = this.uniforms;
     // Lines have no mirror image.
-    if (this.warm && (!this.mirrored || this.frames % quality.reflectionEvery === 0)) {
+    const every = this.aloft && !this.fall ? SELDOM : quality.reflectionEvery;
+    if (this.warm && (!this.mirrored || this.frames % every === 0)) {
       this.mirrored = true;
       const { other, knot } = this;
       this.floor.close = uOther.value.y > 0.02;
@@ -1275,7 +1365,9 @@ export class Hall {
       const { uSoaked } = this.uniforms;
       const wet = uSoaked.value;
       uSoaked.value = 0;
-      other.draw(() => this.floor.reflect(renderer, this.scene, camera, hide));
+      this.surroundings.indoors(() =>
+        other.draw(() => this.floor.reflect(renderer, this.scene, camera, hide)),
+      );
       uSoaked.value = wet;
     }
     renderer.setRenderTarget(this.post.main);
@@ -1351,6 +1443,19 @@ export class Hall {
     u.uMix.value = Math.min(1, u.uMix.value + dt / 1.7);
   }
 
+  /** What shines out of the oculus into the night, and the light of that night itself. */
+  private lookUp(): void {
+    const { outside } = this.surroundings;
+    if (!outside) return;
+    const { uUp, uOver, uGlow, uHolo, uWarm } = this.uniforms;
+    const lines = smooth(this.drawn, 0.3, 2.4) * (1 - smooth(this.intro, 1.4, 3.4));
+    uUp.value.copy(LINELIGHT).multiplyScalar(lines);
+    uUp.value.addScaledVector(uGlow.value, uHolo.value * 0.42).addScaledVector(uWarm.value, 0.07);
+    const { y } = this.camera.position;
+    uOver.value = this.surroundings.open ? smooth(y, ROOF - 0.6, ROOF + 2.4) : 0;
+    outside.light(this.sky, this.lamps.powered / LAMPS);
+  }
+
   /** Old lamps stutter twice before they hold. */
   private flicker(intro: number): number {
     return intro > 4.2 || Math.sin(intro * 41) > -0.35 ? 1 : 0.25;
@@ -1392,7 +1497,8 @@ export class Hall {
 
   /** Where the visitor points, unless the hand has something else to do. */
   private finger(): THREE.Ray | undefined {
-    if (!this.pointing || this.riding || this.inside || this.pouring) return undefined;
+    if (!this.pointing || this.riding || this.inside || this.pouring || this.aloft)
+      return undefined;
     this.raycaster.setFromCamera(this.pointer, this.camera);
     return this.raycaster.ray;
   }
@@ -1642,7 +1748,9 @@ export class Hall {
       const { to } = this.world.def.links.find((l) => l.from === this.squeezing)!;
       return this.closeTo(to, SPACE_SQUEEZE);
     }
-    const pose = overlook(poseFor(this.view, this), this.below ? 0 : this.whirl.level, this.layout);
+    // The whirl is in the water of the hall.
+    const whirl = this.below || this.aloft ? 0 : this.whirl.level;
+    const pose = overlook(poseFor(this.view, this), whirl, this.layout);
     if (this.comparing) return atTheWater(pose, this.layout, this.width / this.height);
     if (this.recalled && !this.options.reducedMotion) {
       const { seconds, side } = this.returning;
@@ -1710,7 +1818,12 @@ export class Hall {
     const goal = this.goal();
     const around = this.layout === "wide";
     const { height } = goal;
-    orbit.step(dt, goal, around, this.below ? [height - HEADROOM, height + HEADROOM] : undefined);
+    const range = this.below
+      ? ([height - HEADROOM, height + HEADROOM] as const)
+      : height > ROOF
+        ? ([ROOF + OVER_ROOF[0], ROOF + OVER_ROOF[1]] as const)
+        : undefined;
+    orbit.step(dt, goal, around, range);
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
@@ -1727,7 +1840,9 @@ export class Hall {
   /** Looks from this pose, with what the visitor adds to it. */
   private look(pose: Pose): void {
     const { rig, mouse, orbit } = this;
-    const around = this.layout === "wide";
+    const up = pose.height > ROOF;
+    // There is room on all sides of the oculus.
+    const around = this.layout === "wide" && !up;
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const { pan, look, shift, lift } = pose;
@@ -1754,13 +1869,46 @@ export class Hall {
     Object.assign(this.cut, { shift, lift });
   }
 
+  /** Goes on with the way in, and with the power, which waits for the drop to hit the water. */
+  private fallOn(dt: number, fall: Fall): void {
+    const { hit } = fall;
+    const on = fall.step(dt, this.warm && this.dressed);
+    this.uniforms.uDrop.value = fall.since;
+    if (fall.hit && !hit) {
+      this.intro = LINES_ONLY;
+      this.floor.water.drop(0, 0, this.uniforms.uT.value, 2.6);
+    }
+    this.intro += on;
+  }
+
+  /** Follows the drop from the roof to where the page wants the camera. */
+  private fallIn(dt: number, fall: Fall): void {
+    const { end, now } = this.stands;
+    // Whoever reads on already does not want to wait for it.
+    if (this.view.blend > 0 || this.view.from !== OPENING) fall.hurry();
+    this.captured(end);
+    fall.stand(end, this.layout, now);
+    if (this.aloft && now.position.y < ROOF) this.moveTo(this.surroundings.building as PlaceName);
+    this.uniforms.uVeil.value = 1 - smooth(this.drawn, 0, 0.7);
+    this.stepInto(now);
+    this.rush(dt);
+    if (!fall.over || this.intro < 4.6) return;
+    this.uniforms.uRush.value.z = 0;
+    this.land();
+  }
+
   /** Goes where the page is. From one building to another the camera takes the way through a door. */
   private goPlaces(dt: number): void {
+    if (this.fall) return this.fallIn(dt, this.fall);
     const { view, wish, prepared, uniforms } = this;
-    const [from, to] = view.places ?? HALL_ONLY;
-    const place = view.blend < 0.5 ? from : to;
-    if (place === wish.place) wish.seconds += dt;
-    else this.wish = { place, seconds: 0 };
+    const places = view.places ?? HALL_ONLY;
+    const asked = places[view.blend < 0.5 ? 0 : 1];
+    if (asked === wish.place) wish.seconds += dt;
+    else this.wish = { place: asked, seconds: 0 };
+    // Without its files the roof does not exist, and what plays there plays in the hall.
+    const real = (p: PlaceName) => (p === "surface" && !prepared.has(p) ? "hall" : p);
+    const [from, to] = [real(places[0]), real(places[1])];
+    const place = real(asked);
     if (this.intro < 4.6 || this.blink || this.options.reducedMotion) {
       this.blinkTo(place, dt, from !== to);
       return;
@@ -1813,6 +1961,7 @@ export class Hall {
     this.captured(end);
     trip.lay(start, end);
     trip.stand(start, end, now);
+    if (trip instanceof Climb && trip.place === "surface") this.surroundings.under(trip.building);
     this.moveTo(trip.place);
     if (!(trip instanceof Trip)) this.passage.hide();
     else if (trip.place === trip.from) this.passage.leave(trip.door);
@@ -1872,7 +2021,10 @@ export class Hall {
     blink.seconds += dt;
     const t = blink.seconds;
     uVeil.value = t < DIMS ? smooth(t, 0, DIMS) : 1 - smooth(t, DIMS, DIMS * 2.6);
-    if (t >= DIMS) this.moveTo(blink.to);
+    if (t >= DIMS && this.here !== blink.to) {
+      this.moveTo(blink.to);
+      this.rig.jump(this.goal());
+    }
     if (t >= DIMS * 2.6) this.blink = undefined;
   }
 
@@ -1903,6 +2055,8 @@ export class Hall {
   /** The lights that fall on the words of the page now. */
   get shining(): Shining {
     const { night, camera, width, height } = this;
+    // The roof is between them and the words.
+    if (this.aloft) return { left: 1, lights: [] };
     return this.shines.read(this.world.def.nodes.length, night, camera, width, height);
   }
 
@@ -1940,7 +2094,10 @@ export class Hall {
     // Names wait until the dots have landed, on arrival and when one system turns into another.
     const { uForm, uMix } = this.uniforms;
     const there = !this.trip || this.trip.at === 0 || this.trip.legs[1] > 0.94;
-    this.options.onLabels(this.labels, there && uForm.value > 0.85 && uMix.value > 0.85);
+    this.options.onLabels(
+      this.labels,
+      there && !this.aloft && uForm.value > 0.85 && uMix.value > 0.85,
+    );
   }
 
   private resize(): void {

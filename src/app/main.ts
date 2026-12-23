@@ -3,6 +3,7 @@ import { findSystem, systems } from "../content/systems";
 import type { NodeKind, SystemDef } from "../content/types";
 import { type HallFile, isSmall, placeUrl } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
+import type { HallAssets } from "../hall/assets";
 import type { Hall } from "../hall/hall";
 import type { Shining } from "../hall/shine";
 import { neighbours } from "../hall/pick";
@@ -913,8 +914,12 @@ const small = isSmall(touch, Math.min(screen.width, screen.height));
 const brought = new Set<PlaceName>();
 
 /** The building behind a link of this site. */
-const behind = ({ pathname }: HTMLAnchorElement): PlaceName =>
-  pathname.endsWith("/about/") ? "shaft" : placeOf(/\/work\/([\w-]+)\/$/.exec(pathname)?.[1] ?? "");
+const behind = ({ pathname, hash }: HTMLAnchorElement): PlaceName =>
+  hash === "#contact"
+    ? "surface"
+    : pathname.endsWith("/about/")
+      ? "shaft"
+      : placeOf(/\/work\/([\w-]+)\/$/.exec(pathname)?.[1] ?? "");
 
 /** Where the links of a section lead. A list of several rooms does not say which one it will be. */
 function leadsTo(section: HTMLElement): PlaceName[] {
@@ -927,14 +932,43 @@ function leadsTo(section: HTMLElement): PlaceName[] {
 function placesAhead(): PlaceName[] {
   const at = Math.max(0, current ? sections.indexOf(current) : 0);
   const next = sections.slice(at, at + 2).flatMap(leadsTo);
-  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...next])];
+  // Every page ends on the roof. It has time until the reader comes near.
+  const here = sections.filter((s, i) => placeFor(s) !== "surface" || i <= at + 2).map(placeFor);
+  return [...new Set<PlaceName>(["hall", ...here, ...next])];
 }
 
 /** Fetches them once this one stands, so that a visitor who goes there does not wait at the door. */
+const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+
+/** What lies on the roof, if the visit begins there: on the front page, with nothing else to show first. */
+async function roofFirst(section: HTMLElement): Promise<HallAssets | undefined> {
+  // An address with something behind it leads there.
+  if (!("opening" in section.dataset) || location.hash) return undefined;
+  if (reducedMotion || sparing()) return undefined;
+  try {
+    const { loadHall } = await import("../hall/assets");
+    const roof = await loadHall(
+      // It is of the same concrete as the hall, which brings that along.
+      (file) =>
+        file === "tConcrete"
+          ? undefined
+          : placeUrl(import.meta.env.BASE_URL, "surface", file, small),
+      Promise.resolve(),
+    );
+    await roof.whole;
+    return roof;
+  } catch (error) {
+    console.warn("The visit begins in the hall.", error);
+    return undefined;
+  }
+}
+/** Milliseconds that the hall waits for that. */
+const ROOF_LATE = 500;
+
 function lookAhead(): void {
   if (!hall?.standing) return;
   hall.nearby = placesAhead();
-  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  if (sparing()) return;
   for (const place of hall.nearby) void bring(place);
 }
 
@@ -966,11 +1000,16 @@ async function openHall(): Promise<void> {
   try {
     const code = import("../hall/hall");
     const place = placeFor(sections[0]);
+    const above = roofFirst(current);
     const [{ Hall }, assets] = await Promise.all([
       code,
       import("../hall/assets").then((m) =>
         m.loadHall((file) => placeUrl(import.meta.env.BASE_URL, place, file, small), code),
       ),
+    ]);
+    const roof = await Promise.race([
+      above,
+      new Promise<undefined>((done) => setTimeout(done, ROOF_LATE, undefined)),
     ]);
     hall = new Hall({
       canvas,
@@ -978,6 +1017,7 @@ async function openHall(): Promise<void> {
       reducedMotion,
       place,
       assets,
+      roof,
       world,
       ahead: systems.filter((d) => document.querySelector(`main [data-system="${d.slug}"]`)),
       view: viewNow(),

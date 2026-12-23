@@ -20,7 +20,7 @@ lights.build()
 lights.use_gpu(SAMPLES)
 result = {}
 # Thin and small things get light per point.
-points = {name: [v.co.copy() for v in objects[name].data.vertices] for name in ("metal", "props")}
+points = {name: [v.co.copy() for v in objects[name].data.vertices] for name in ("metal", "props") if name in objects}
 if "beds" in scene:
     green, cards = plants.build(ast.literal_eval(scene["beds"]), os.path.join(OUT, "leaves.png"))
     points["plants"] = cards.v

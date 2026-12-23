@@ -14,8 +14,10 @@ import {
   standStill,
   travel,
   type Frame,
+  type Pose,
   type View,
 } from "./shots";
+import { ROOF } from "./outside";
 
 const desktop: Frame = { width: 1920, height: 1080, layout: "wide" };
 const phone: Frame = { width: 390, height: 844, layout: "tall" };
@@ -110,6 +112,17 @@ describe("shots", () => {
       const there = poseFor(at("contact"), frame);
       for (const [key, value] of Object.entries(poseFor(arriving, frame)))
         expect(value, key).toBeCloseTo(there[key as keyof typeof there], 6);
+    }
+  });
+
+  it("sees the contact from the roof, where there is one", () => {
+    for (const frame of [desktop, phone]) {
+      const [above, inside] = [true, false].map((roof) =>
+        poseFor(at("contact"), { ...frame, roof }),
+      ) as [Pose, Pose];
+      expect(above.height).toBeGreaterThan(ROOF + 2);
+      expect(inside.height).toBeLessThan(6);
+      expect(poseFor(at("about"), { ...frame, roof: true })).toEqual(poseFor(at("about"), frame));
     }
   });
 

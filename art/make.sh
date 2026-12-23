@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuilds the places in public/hall from nothing: models, textures, light, then web files. About four
 # minutes for each on an M4. Needs Blender 5.3 and cwebp.
-# Usage: sh art/make.sh [place: hall, archive, dispatch, station, vault or shaft] [work folder] [lightmap size] [samples]
+# Usage: sh art/make.sh [place: hall, archive, dispatch, station, vault, shaft or surface] [work folder] [lightmap size] [samples]
 set -e
 cd "$(dirname "$0")/.."
 place=${1:-hall}

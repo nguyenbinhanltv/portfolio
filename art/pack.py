@@ -17,7 +17,7 @@ BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
 PLACE = bpy.context.scene["place"]
 # Pixels of the light of the moon and of the lamps, and as many less for phones.
-SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024), "station": (768, 1024), "vault": (768, 1024)}[PLACE]
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024), "station": (768, 1024), "vault": (768, 1024), "surface": (640, 512)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
@@ -137,6 +137,10 @@ for name in ("room", "rig", "floor", "racks", "front"):
     if name not in bpy.data.objects:
         continue
     _, p, n, uv, tri = corners(bpy.data.objects[name])
+    if PLACE == "surface" and name == "floor":           # a slope, not a floor: round, and with fewer corners
+        m = bpy.data.objects[name].data
+        n = np.array([v.normal for v in m.vertices], np.float32)[_]
+        n = web(n)
     extra = {"normal": (np.round(n * 127), np.int8), "light": (np.minimum(coarse(uv["light"] * 65535, 8), 65535), np.uint16)}
     if name == "racks":
         extra["panel"] = (np.round(uv["panel"] * 512), np.int16)
@@ -147,6 +151,10 @@ for name in ("metal", "plants", "props"):
         continue
     vi, p, n, uv, tri = corners(bpy.data.objects[name])
     lit = np.stack([BAKED[f"{name}_{g}"][vi] / light[g] for g in GROUPS], 1)
+    if PLACE == "surface":                               # faces that meet share their corners, and so the light there
+        _, same = np.unique(np.round(p * 512), axis=0, return_inverse=True)
+        same = same.ravel()
+        lit = np.stack([(np.bincount(same, k) / np.bincount(same))[same] for k in lit.T], 1)
     extra = {"lit": (np.minimum(coarse(np.clip(lit, 0, 1) ** (1 / 3) * 255, 4), 255), np.uint8)}
     if name == "plants":
         extra["sprite"] = (np.round(uv["sprite"] * 255), np.uint8)

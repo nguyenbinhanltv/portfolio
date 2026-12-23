@@ -28,6 +28,11 @@ export function createUniforms() {
     /** 1 while the visitor is in the shaft under the basin, and the height of the eyes there. */
     uWell: { value: 0 },
     uAt: { value: 2 },
+    /** What shines up out of the oculus, and how much of that light in the air counts for the visitor. */
+    uUp: { value: new THREE.Vector3() },
+    uOver: { value: 0 },
+    /** Seconds since the drop of the opening was let go. See fall.ts. */
+    uDrop: { value: 0 },
     /** How dark the sky over the oculus is: 1 shows all stars, 0 none. */
     uNight: { value: 1 },
     uBeamSteps: { value: 10 },

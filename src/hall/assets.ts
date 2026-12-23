@@ -168,6 +168,8 @@ export async function loadHall(
   ]);
   const first = Promise.all([shapes, code]);
   const last = first.then(() => get(urlOf("rest")!)).then((b) => b.arrayBuffer());
+  // Without the shapes nobody ever waits for the rest. Whoever has them hears of it.
+  last.catch(() => {});
   const files = new Map<THREE.Texture, Blob>();
   const common = shared?.files ?? new Map<THREE.Texture, Blob>();
   const textures = {} as HallAssets["textures"];

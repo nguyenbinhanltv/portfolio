@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { doorTo, type PlaceName } from "./buildings";
+import { ROOF } from "./outside";
 import { TOP } from "./shaft";
 
 /** Where a camera is, which way it looks, and how its picture is cut. */
@@ -281,8 +282,124 @@ export class Dive extends Journey {
   }
 }
 
+/** The gap between two bars of the oculus that the camera takes, in front of the lamp ring. */
+const HOLE = new THREE.Vector3(0, ROOF - 0.35, 2.9);
+/** Outside of that ring, at its height, on the way there. */
+const AROUND = new THREE.Vector3(0, 7.8, 5.1);
+/** How steep it looks up there, in degrees, and the lens. */
+const [UPWARD, OPEN] = [74, 62];
+
+/**
+ * Out through the oculus onto the roof, or back in. Whoever comes from the shaft passes through the water
+ * and the whole hall on the way. Each part is laid from the lower end to the upper one.
+ */
+export class Climb extends Journey {
+  protected readonly dark = [0.15, 2.4] as const;
+  private readonly inside = new Way();
+  private readonly steep = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(THREE.MathUtils.degToRad(UPWARD), 0, 0, "YXZ"),
+  );
+
+  private get deep(): boolean {
+    return this.from === "shaft" || this.to === "shaft";
+  }
+  private get up(): boolean {
+    return this.to === "surface";
+  }
+  /** Metres above the lower end. `out` is the shaft, `inside` the hall, and `way` the open air. */
+  private get climbed(): number {
+    return (this.up ? this.at : 1 - this.at) * this.total;
+  }
+  private get total(): number {
+    return (this.deep ? this.out.length : 0) + this.inside.length + this.way.length;
+  }
+  private get water(): number {
+    return this.deep ? this.out.length : 0;
+  }
+
+  lay(start: Stand, end: Stand): void {
+    const [low, high] = this.up ? [start, end] : [end, start];
+    const { v0, v1, v2, v3 } = this.inside.curve;
+    if (this.deep) {
+      const { v0: w0, v1: w1, v2: w2, v3: w3 } = this.out.curve;
+      w0.copy(low.position);
+      w3.set(0, UNDER, HATCH);
+      w1.copy(w0).setY(Math.min(w0.y + 3, UNDER));
+      w2.set(0, UNDER - 5, HATCH);
+      this.out.measure();
+      v0.set(0, OVER, HATCH);
+      v1.set(0, 3, HATCH + 0.6);
+    } else {
+      v0.copy(low.position);
+      v1.copy(v0)
+        .lerp(AROUND, 0.35)
+        .setY(v0.y + 0.6);
+    }
+    v3.copy(HOLE);
+    // A curve does not touch the points between its ends, so this one lies farther out than the ring.
+    v2.set(0, AROUND.y + 1.2, AROUND.z + 1.4);
+    this.inside.measure();
+
+    const { v0: w0, v1: w1, v2: w2, v3: w3 } = this.way.curve;
+    w0.copy(HOLE);
+    w3.copy(high.position);
+    w1.set(0, HOLE.y + 3.4, HOLE.z - 0.4);
+    w2.lerpVectors(w1, w3, 0.62).setY(w3.y + 0.7);
+    this.way.measure();
+  }
+
+  stand(start: Stand, end: Stand, now: Stand): void {
+    const [low, high] = this.up ? [start, end] : [end, start];
+    const { lerp } = THREE.MathUtils;
+    const { climbed, water } = this;
+    const roof = water + this.inside.length;
+    if (climbed >= roof) {
+      const near = (climbed - roof) / this.way.length;
+      this.way.at(climbed - roof, now.position);
+      const there = smooth(near, 0.12, 1);
+      now.turn.slerpQuaternions(this.steep, high.turn, there);
+      now.shift = high.shift * there;
+      now.lift = high.lift * there;
+      now.fov = lerp(OPEN, high.fov, there);
+      return;
+    }
+    const share = climbed / roof;
+    if (climbed < water) this.out.at(climbed, now.position);
+    else this.inside.at(climbed - water, now.position);
+    now.turn.slerpQuaternions(low.turn, this.steep, smooth(share, 0.04, this.deep ? 0.4 : 0.8));
+    const left = 1 - smooth(share, 0, 0.5);
+    now.shift = low.shift * left;
+    now.lift = low.lift * left;
+    now.fov = lerp(low.fov, OPEN, smooth(share, 0.1, 0.9));
+  }
+
+  /** What is under the roof, as long as the visitor is on it. */
+  get building(): PlaceName {
+    return this.deep ? "hall" : this.up ? this.from : this.to;
+  }
+
+  override get place(): PlaceName {
+    const { climbed, water } = this;
+    if (climbed < water) return "shaft";
+    if (climbed > water + this.inside.length) return "surface";
+    return this.building;
+  }
+
+  /** Nothing changes at the oculus, so it is only dark in the water. */
+  override get veil(): number {
+    if (!this.deep) return 0;
+    return 1 - smooth(Math.abs(this.climbed - this.water), ...this.dark);
+  }
+
+  override get legs(): readonly [out: number, way: number] {
+    const half = (this.up ? this.total - this.way.length : this.way.length) / this.total;
+    return [Math.min(1, this.at / half), Math.max(0, (this.at - half) / (1 - half))];
+  }
+}
+
 /** The way that leads from one place to the other. */
-export const wayFrom = (from: PlaceName, to: PlaceName, at = 0): Trip | Dive =>
-  from === "shaft" || to === "shaft"
-    ? new Dive(from, to, at)
-    : new Trip(from, to, doorTo(from, to), at);
+export function wayFrom(from: PlaceName, to: PlaceName, at = 0): Trip | Dive | Climb {
+  if (from === "surface" || to === "surface") return new Climb(from, to, at);
+  if (from === "shaft" || to === "shaft") return new Dive(from, to, at);
+  return new Trip(from, to, doorTo(from, to), at);
+}
