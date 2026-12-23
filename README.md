@@ -86,6 +86,17 @@ One panel does both. On a phone it opens from the two lines in the bar, elsewher
 
 Each result shows the sentence that answers. Other words for the same thing, such as k8s for Kubernetes, are in `ALSO` in `src/app/find.ts`. The words to begin with are in `src/app/tries.ts`, and a test makes sure that each one finds at least three places.
 
+## Break it, and what the hall says
+
+Whoever has never looked inside a system sees shapes fall and numbers change. The button over the controls breaks something for them, and the words beside it tell what happens, who notices, and how it ended: "Workers are down. Claims still go through, and jobs wait in the queue." Then the button says "Bring it back". The same words follow a click on a shape, the controls, and the connections behind a queue.
+
+- `src/app/teller.ts` is the button and the place for the words. `src/app/story.ts` finds the words, and is loaded only once a visitor has touched anything.
+- Every sentence comes from the simulation, never from a script. `src/app/story.test.ts` takes down each part of each system at two loads and compares what is said with what happens. It also makes sure that a line can be read before the next one comes, and fits beside the button on a phone.
+- `breaks` in `src/content/systems.ts` lists what the button breaks, in order. The first one must do no harm, and a test checks that.
+- On a phone the words need the whole width, so on project pages they lie over the end of the page while there is something to say.
+
+The line on the water ("Without the queue 60%") looks for a free place between the names, the words and the controls (`src/app/room.ts`).
+
 ## Send someone a scene
 
 What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). In the rain, drops gather on the lens as well and run down it (`src/hall/drops.ts`). It can be written by hand too:
@@ -114,7 +125,7 @@ Services go by the names on their labels, in lower case with hyphens. `?hour=18`
 
 ## Add a system
 
-Add an entry to `src/content/systems.ts`. `tag` is the one technical word beside the title on the home page. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
+Add an entry to `src/content/systems.ts`. On the home page it shows `tag`, the one technical word over the title, and `brief`, one line with the role, the size of the team and the scale. `work` is what goes through the system, in the plural ("claims"), and `breaks` is what the button breaks. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
 
 `decisions` is empty for every project on purpose. The section appears on a project page once real decisions are written there.
 

@@ -228,16 +228,28 @@ nav [aria-current] {
   }
 }
 .cta,
-.scenario button {
+.scenario button,
+#tell button {
   padding: 0 18px;
   border: 1px solid var(--ink);
   background: none;
 }
-.cta:hover,
-.scenario button:hover {
+.cta:active,
+.scenario button:active,
+#tell button:active {
   background: var(--ink);
   color: var(--bg);
   text-decoration: none;
+}
+/* A finger leaves the hover behind on what it touched last. */
+@media (hover: hover) {
+  .cta:hover,
+  .scenario button:hover,
+  #tell button:hover {
+    background: var(--ink);
+    color: var(--bg);
+    text-decoration: none;
+  }
 }
 
 /* The sound of the hall is off until somebody asks for it, see src/app/sounding.ts. */
@@ -768,6 +780,7 @@ html:has(#finder[open]) {
   right: 0;
   bottom: 100%;
   display: flex;
+  padding-bottom: 12px;
 }
 .extras button {
   min-height: 44px;
@@ -779,6 +792,57 @@ html:has(#finder[open]) {
 .extras button:hover {
   text-decoration: underline;
   text-underline-offset: 5px;
+}
+/*
+ * Right over the controls: a button that breaks something, and words for what happens then. Until there
+ * is something to say, they tell what else can be clicked.
+ */
+#tell {
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  left: 0;
+  /* Blueprint and Replay stand on the other side. */
+  right: 190px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+  padding-bottom: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+#tell button {
+  flex: none;
+  /* Wide enough for all that it says, so that nothing beside it moves. */
+  width: 138px;
+  min-height: 44px;
+  padding: 0;
+  background-color: #06080a8c;
+  pointer-events: auto;
+}
+#tell > span {
+  color: var(--soft);
+}
+#tell :is(p, span) {
+  text-wrap: pretty;
+  text-shadow:
+    0 0 3px #000,
+    0 0 8px #000c;
+}
+#tell p:empty,
+#tell.learned > span,
+#tell:has(p:not(:empty)) > span {
+  display: none;
+}
+#tell small {
+  font-size: inherit;
+  color: var(--dim);
+}
+/* The drill of a project has its own button, right over these words. What was cannot be broken. */
+.drilling #tell :is(button, button + span),
+.replay #tell {
+  display: none;
 }
 /* A sheet of paper that the hall was drawn on. It lies over the page until somebody puts it away. */
 #sheet {
@@ -1053,7 +1117,7 @@ main {
   flex-direction: column;
   justify-content: center;
   min-height: 100svh;
-  padding: 96px var(--edge) 112px;
+  padding: 96px var(--edge) 128px;
   /* These sections run under the nav, so undo the scroll padding. */
   scroll-margin-top: -72px;
 }
@@ -1080,6 +1144,19 @@ main {
   position: relative;
   isolation: isolate;
 }
+/* Titles and what they say fit into one line each, under the lowest names of the shapes. */
+.slide > div {
+  width: fit-content;
+  max-width: 680px;
+}
+.slide > div::before {
+  inset: -38px -30px -48px calc(-1 * var(--edge));
+}
+.slide :is(.tag, .brief) {
+  text-shadow:
+    0 0 3px #000,
+    0 0 8px #000c;
+}
 .slide > div::before,
 .live[data-opening] > div::before {
   content: "";
@@ -1092,12 +1169,45 @@ main {
 .slide > div:focus-within {
   opacity: 1;
 }
+/* What I did there, and the way in. The one link of a slide is as large as all of its words. */
+.brief {
+  margin-top: 12px;
+  color: var(--soft);
+  text-wrap: pretty;
+}
 .slide h2 a {
   text-decoration: none;
-  pointer-events: auto;
 }
-.slide h2 a:hover {
-  text-decoration: underline;
+.slide h2 a::after {
+  content: "";
+  position: absolute;
+  inset: -10px -14px;
+}
+.slide h2 a:focus-visible {
+  outline: none;
+}
+.slide h2 a:focus-visible::after {
+  outline: 2px solid var(--ink);
+}
+.go {
+  margin-left: 6px;
+  color: var(--ink);
+  text-decoration: underline 1px;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+.go svg {
+  width: 16px;
+  height: 10px;
+  margin-left: 3px;
+  fill: none;
+  stroke: currentColor;
+}
+.slide > div:hover .go {
+  text-decoration-thickness: 2px;
+}
+.slide > div:hover .go svg {
+  translate: 5px 0;
 }
 .step p {
   max-width: 400px;
@@ -1473,9 +1583,15 @@ main::before {
   .solid h1 {
     font-size: 54px;
   }
-  .slide > div,
   .live[data-opening] > div {
     max-width: 640px;
+  }
+  .slide > div {
+    max-width: 900px;
+  }
+  .brief,
+  #tell {
+    font-size: 18px;
   }
   .work > div,
   .step > div {
@@ -1521,10 +1637,10 @@ main::after {
     gap: 16px;
   }
   .live {
-    padding: 84px var(--edge) 132px;
+    padding: 84px var(--edge) 158px;
   }
   .slide {
-    padding-bottom: 32px;
+    padding-bottom: 86px;
   }
   /* The system gets the top of the screen, then the text slides over it. */
   .work {
@@ -1568,8 +1684,50 @@ main::after {
     gap: 0 16px;
     bottom: 6px;
   }
+  /* The controls leave with the first screen, and only the button and its words glide down. */
+  .dock {
+    --tall: 91px;
+    height: var(--tall);
+  }
   body:not(.opening) #dock {
     visibility: hidden;
+  }
+  #tell {
+    right: 0;
+    gap: 14px;
+    padding-bottom: 8px;
+    font-size: 14px;
+  }
+  .extras {
+    padding-bottom: 8px;
+  }
+  #tell button {
+    width: 124px;
+    font-size: 16px;
+  }
+  body:not(.opening) #tell {
+    translate: 0 calc(var(--tall) - 7px);
+  }
+  .choosing #tell {
+    visibility: visible;
+  }
+  /* Words need the whole row. */
+  #tell:has(p:not(:empty)) + .extras {
+    visibility: hidden;
+  }
+  /* On other pages they lie over the page, and only while there is something to say. */
+  body:not(.opening, .choosing, .reading, .dark) #tell:has(p:not(:empty)) {
+    right: calc(-1 * var(--edge));
+    left: calc(-1 * var(--edge));
+    /* Down to the end of the screen, or a line of the page would show under them. */
+    padding: 12px var(--edge) 20px;
+    margin-bottom: -14px;
+    border-top: 1px solid var(--line);
+    background: #07090b;
+    visibility: visible;
+  }
+  body:not(.opening, .choosing) #tell button {
+    display: none;
   }
   /* Right under the words, where it takes no room from the picture. Its place stays when it goes. */
   #knob {
@@ -1635,6 +1793,20 @@ main::after {
   #labels small {
     font-size: 11px;
   }
+  #tell {
+    gap: 12px;
+    font-size: 13px;
+  }
+  #tell button {
+    width: 104px;
+    font-size: 15px;
+  }
+}
+/* On the shortest phones the camera stands so far back that the floor would end behind the words. */
+@media (max-width: 600px) and (max-height: 600px) {
+  #hall {
+    mask-image: linear-gradient(#000 42%, #0000 60%);
+  }
 }
 /* The narrowest phones: all controls in one row, or the heading would run into them. */
 @media (max-width: 340px) {
@@ -1676,9 +1848,15 @@ main::after {
   .solid h1 {
     font-size: 24px;
   }
-  .live,
-  .slide {
+  .live {
     padding: 76px var(--edge) 24px;
+  }
+  .slide {
+    padding: 76px var(--edge) 82px;
+  }
+  .brief {
+    font-size: 15px;
+    line-height: 1.4;
   }
   .live > div,
   .work > div,
@@ -1687,7 +1865,27 @@ main::after {
     max-width: none;
   }
   .live[data-opening] {
-    padding-bottom: 80px;
+    padding-bottom: 112px;
+  }
+  .dock {
+    --tall: 51px;
+  }
+  /* The shapes stand on the right. */
+  #tell {
+    max-width: 39vw;
+    font-size: 13px;
+  }
+  .opening #tell {
+    max-width: 53vw;
+  }
+  @media (max-height: 380px) {
+    /* The longest words take four lines. */
+    .slide {
+      padding-bottom: 94px;
+    }
+    .brief {
+      font-size: 14px;
+    }
   }
   .lead {
     margin-top: 14px;
@@ -1793,6 +1991,15 @@ main::after {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  #tell p > * {
+    animation: appear 0.4s;
+  }
+  #tell {
+    transition: translate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .go svg {
+    transition: translate 0.25s;
+  }
   .leaving main > section > div {
     opacity: 0;
     translate: 0 -10px;

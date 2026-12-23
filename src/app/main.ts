@@ -37,7 +37,7 @@ import {
   running,
   REPLACE_SECONDS,
 } from "../sim/engine";
-import { Replay } from "../sim/replay";
+import type { Replay } from "../sim/replay";
 import { LEAD, Tape, type Settings } from "../sim/tape";
 import { keeperOf, Twin } from "../sim/twin";
 import { holding } from "./holding";
@@ -48,9 +48,11 @@ import { ProjectList } from "./list";
 import { litBy } from "./lit";
 import { markOf } from "./mark";
 import { Pour } from "./pour";
+import { type Box, findRoom } from "./room";
 import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
 import { Sounding } from "./sounding";
+import { Teller } from "./teller";
 import { turning } from "./turning";
 
 const READOUT_SECONDS = 0.12;
@@ -129,16 +131,22 @@ function setControls({ load, autoscale, limit }: Settings): void {
   controls.limit = limitInput.checked = limit;
 }
 
+/** The code for it, fetched once there is something to show again. */
+let replays: Promise<typeof import("../sim/replay") | undefined> | undefined;
+/** Without a network there is none, and the next click tries again. */
+const fetchReplay = () => (replays ??= import("../sim/replay").catch(() => (replays = undefined)));
+
 /** Shows the last outage again. Whatever the visitor does next brings back the present. */
-function startReplay(): void {
+async function startReplay(): Promise<void> {
+  const code = await fetchReplay();
   const incident = tape?.incident;
-  if (!world || !hall || !incident) return;
+  if (!code || !world || !hall || !incident || replay) return;
   pour.cancel();
   trace(undefined);
   mirror(undefined);
   const { returns, seconds } = incident;
   hall.recall(incident);
-  replay = new Replay(incident, world, { ...controls });
+  replay = new code.Replay(incident, world, { ...controls });
   // The part of the line in which something was down is red.
   const from = `${(LEAD / seconds) * 100}%`;
   const to = `${((returns.at(-1)?.at ?? seconds) / seconds) * 100}%`;
@@ -178,6 +186,7 @@ function goOn(): void {
 /** The button is there once an outage is over. */
 function offerReplay(): void {
   replayButton.hidden = !hall || !tape?.incident;
+  if (!replayButton.hidden) void fetchReplay();
   replayButton.textContent = replay ? "Live" : "Replay";
   replayButton.ariaLabel = replay ? "Live: back to the present" : "Replay the last outage";
   timeline.hidden = !replay;
@@ -263,6 +272,7 @@ function press(id: string | undefined, y?: number): void {
     rode = true;
   } else if (isQueue(id)) reconnect(id);
   else strike(id, y);
+  if (id) teller.learned();
   if (id && !isStart(id)) record();
   readout();
 }
@@ -351,6 +361,7 @@ async function print(): Promise<void> {
 /** Sets a system up as a scene says. The outage comes after `seconds`, or at once. */
 function play(scene: Scene, seconds = 0): void {
   if (!world) return;
+  teller.prepare();
   endReplay();
   const { slug, nodes } = world.def;
   pour.cancel();
@@ -522,21 +533,21 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
 
 const percent = (share: number) => `${(share * 100).toFixed(share > 0.9995 ? 0 : 1)}%`;
 
-/** Where the titles stand on screen, with room around them for the line on the water. */
-let titles: { left: number; right: number; top: number; bottom: number }[] = [];
+/** Where words stand on screen, for the line on the water, and how low that may lie. */
+let texts: Box[] = [];
+let lowest = 0;
+let lineSize = { wide: 0, tall: 22 };
 let headings: HTMLElement[] = [];
-function measureTitles(): void {
-  const { offsetWidth: wide, offsetHeight: tall } = otherButton;
-  titles = headings.map((title) => {
+let sentences: HTMLElement[] = [];
+const tell = byId("tell");
+function measureWords(): void {
+  lowest = dock.getBoundingClientRect().top;
+  // Without the padding around it, which only makes it easier to hit.
+  lineSize = { wide: otherButton.offsetWidth - 28, tall: 22 };
+  texts = [...headings, ...sentences, tell].map((el) => {
     const words = document.createRange();
-    words.selectNodeContents(title);
-    const { left, right, top, bottom } = words.getBoundingClientRect();
-    return {
-      left: left - wide / 2,
-      right: right + wide / 2,
-      top: top - tall / 2,
-      bottom: bottom + tall / 2,
-    };
+    words.selectNodeContents(el);
+    return words.getBoundingClientRect();
   });
 }
 
@@ -568,7 +579,7 @@ function readout(onPaper = false): void {
   document.body.classList.toggle("comparing", comparing);
   // Not before the two differ, and only where the water is.
   otherButton.hidden = !hall || !twin || (!comparing && twin.world.success > success - 0.02);
-  if (!otherButton.hidden) measureTitles();
+  if (!otherButton.hidden) measureWords();
   if (twin) {
     put(shares[0]!, "textContent", percent(success));
     put(shares[1]!, "textContent", percent(twin.world.success));
@@ -746,6 +757,7 @@ function live(seconds: number): void {
   if (hall?.mending) hasten(world, hall.mending, seconds);
   if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
+  teller.step(controls, seconds);
   twin?.step(controls, seconds);
   if (twin?.over) mirror(undefined);
   const before = tape?.incident;
@@ -765,6 +777,27 @@ const finder = new Finder(
   byId<HTMLButtonElement>("sound"),
   touch,
   () => rest(),
+);
+
+const teller = new Teller(
+  tell,
+  touch,
+  ([way, id]) => {
+    if (!world) return;
+    endReplay();
+    hall?.leave();
+    if (way === "one") strike(id);
+    else {
+      due = { slug: world.def.slug, ids: [id], saved: way === "standby" ? [id] : [], seconds: 0 };
+      fall(0);
+    }
+    record();
+    readout();
+  },
+  (ids) => {
+    for (const id of ids) drop(id);
+    record();
+  },
 );
 
 /** The hall takes this long to appear. An outage before that would fall in the dark. */
@@ -867,6 +900,8 @@ function follow(): void {
   document.body.classList.toggle("reading", !slug || section.matches(".list"));
   document.body.classList.toggle("covered", !stopOf(section));
   document.body.classList.toggle("opening", "opening" in section.dataset);
+  document.body.classList.toggle("choosing", section.matches(".slide"));
+  document.body.classList.toggle("drilling", section.matches(".work"));
   document.body.classList.toggle("stepping", section.matches(".step"));
   document.body.classList.toggle("noting", section.matches(".note"));
   focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
@@ -900,6 +935,7 @@ function stand(slug: string): void {
   world = createWorld(findSystem(slug));
   tape = new Tape(world);
   drawLabels(world.def);
+  teller.meet(world);
   hall?.show(world);
   offerReplay();
   readout();
@@ -915,6 +951,7 @@ function setDark(dark: boolean): void {
     wake(world);
     // Nobody saw it fall.
     tape = new Tape(world);
+    teller.meet(world);
   }
   offerReplay();
   readout();
@@ -954,7 +991,10 @@ function mount(): void {
     else clips.observe(clip);
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
   // Only those with the hall behind them.
-  headings = sections.filter(stopOf).flatMap((s) => [...s.querySelectorAll<HTMLElement>("h1, h2")]);
+  const all = (names: string) =>
+    sections.filter(stopOf).flatMap((s) => [...s.querySelectorAll<HTMLElement>(names)]);
+  headings = all("h1, h2");
+  sentences = all(".tag, .brief");
   current = undefined;
   lists = sections
     .filter((s) => s.querySelector(".rows"))
@@ -1055,6 +1095,7 @@ for (const sign of ["pointermove", "pointerdown", "keydown", "wheel", "scroll"])
     () => {
       if (stirred) return;
       stirred = true;
+      teller.prepare();
       lookAhead();
     },
     { once: true, passive: true },
@@ -1123,14 +1164,24 @@ async function openHall(): Promise<void> {
           style.visibility = visible ? "visible" : "hidden";
         });
         if (otherButton.hidden || !hall) return;
-        const { x, y } = hall.shore;
-        const across = hall.comparing ? "0" : `calc(${x}px - 50%)`;
-        otherButton.style.transform = `translate(${across}, calc(${y}px - 50%))`;
-        // Where the camera is close, the water can be right behind the title.
-        const behind = titles.some(
-          (t) => x > t.left && x < t.right && y > t.top && y < t.bottom && !hall!.comparing,
-        );
-        otherButton.style.visibility = behind ? "hidden" : "visible";
+        const { shore, comparing } = hall;
+        const names = points.map(({ x, y }, i): Box => {
+          const { wide, tall, above } = nameSizes[i]!;
+          return {
+            left: x - wide / 2,
+            right: x + wide / 2,
+            top: y + above,
+            bottom: y + above + tall,
+          };
+        });
+        const room = comparing
+          ? shore
+          : findRoom(shore, lineSize, names, texts, { right: innerWidth, bottom: lowest });
+        const { style } = otherButton;
+        style.visibility = room ? "visible" : "hidden";
+        if (!room) return;
+        const across = comparing ? "0" : `calc(${room.x}px - 50%)`;
+        style.transform = `translate(${across}, calc(${room.y}px - 50%))`;
       },
     });
     sounding.ready();
@@ -1145,6 +1196,7 @@ async function openHall(): Promise<void> {
     console.warn("The 3D hall could not start.", error);
     labels.hidden = true;
     stills = true;
+    teller.learned();
     if (current.dataset.place === "shaft") still("about");
     else still("opening" in current.dataset ? "home" : world.def.slug);
     gather(current);
@@ -1185,7 +1237,7 @@ otherButton.addEventListener("click", () => {
 });
 // A click beside the sheet closes it, as people expect.
 sheet.addEventListener("click", (e) => e.target === sheet && sheet.close());
-replayButton.addEventListener("click", () => (replay ? endReplay() : startReplay()));
+replayButton.addEventListener("click", () => (replay ? endReplay() : void startReplay()));
 // Some phones move a slider only by its thumb, which is a hairline here. So the whole line listens.
 const seekTo = (e: PointerEvent) => {
   if (!replay) return;

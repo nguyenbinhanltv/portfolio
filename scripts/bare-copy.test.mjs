@@ -10,8 +10,11 @@ it("leaves the words of the systems out, and nothing that runs", async () => {
     `data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(bare))}`
   );
   expect(script.systems).toEqual(
-    systems.map(({ slug, scenario: { load, drop }, entry, nodes, links }) => ({
+    systems.map(({ slug, title, work, breaks, scenario: { load, drop }, entry, nodes, links }) => ({
       slug,
+      title,
+      work,
+      breaks,
       scenario: { load, drop },
       entry,
       nodes,

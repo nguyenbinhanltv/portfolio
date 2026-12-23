@@ -1,4 +1,4 @@
-import type { NodeKind, SystemDef, SystemNode } from "./types";
+import type { NodeKind, SystemDef, SystemNode, SystemPage } from "./types";
 
 const node = (
   id: string,
@@ -10,11 +10,12 @@ const node = (
   max = min,
 ): SystemNode => ({ id, kind, label, at, capacity, min, max });
 
-const warranty: SystemDef = {
+const warranty: SystemPage = {
   slug: "warranty",
   title: "Warranty claims platform",
   search: "Warranty claims platform: CQRS and job queues",
   tag: "CQRS",
+  brief: "Tech lead, team of 9. Claims for about 1,500 dealerships.",
   summary:
     "Used-car warranties for a major Japanese automaker: contracts, repair claims and settlements across about 1,500 dealerships.",
   facts: [
@@ -45,6 +46,12 @@ const warranty: SystemDef = {
     },
   ],
   decisions: [],
+  work: "claims",
+  breaks: [
+    ["all", "work"],
+    ["one", "api"],
+    ["standby", "pg"],
+  ],
   scenario: {
     name: "Drill: worker outage at 6× load",
     text: "Claims keep completing while jobs wait in the queue. When the workers return, the backlog drains.",
@@ -73,11 +80,12 @@ const warranty: SystemDef = {
   ],
 };
 
-const dashcam: SystemDef = {
+const dashcam: SystemPage = {
   slug: "dashcam",
   title: "Dashcam dispatch platform",
   search: "Dashcam dispatch: Redis slot locks, Kubernetes",
   tag: "Distributed locks",
+  brief: "Tech lead, team of 7. Bookings for more than 100,000 drivers.",
   summary:
     "Installation booking and technician dispatch across Japan, for more than 100,000 drivers and 1,500 partner stores.",
   facts: [
@@ -111,6 +119,11 @@ const dashcam: SystemDef = {
     },
   ],
   decisions: [],
+  work: "bookings",
+  breaks: [
+    ["standby", "lock"],
+    ["one", "api"],
+  ],
   scenario: {
     name: "Drill: booking rush at 8× load",
     text: "Responses slow down, autoscaling adds instances, and response times recover on their own.",
@@ -135,11 +148,12 @@ const dashcam: SystemDef = {
   ],
 };
 
-const pinbus: SystemDef = {
+const pinbus: SystemPage = {
   slug: "pinbus",
   title: "IoT power bank network",
   search: "IoT power bank rental: MQTT and RabbitMQ",
   tag: "MQTT",
+  brief: "Senior engineer, team of 8. A nationwide network of battery cabinets.",
   summary:
     "Rent anywhere, return anywhere: a nationwide network of 4G battery cabinets, paid through more than five gateways.",
   facts: [
@@ -170,6 +184,11 @@ const pinbus: SystemDef = {
     },
   ],
   decisions: [],
+  work: "rentals",
+  breaks: [
+    ["all", "ej"],
+    ["standby", "redis"],
+  ],
   scenario: {
     name: "Drill: release outage at 4× load",
     text: "Rentals are still accepted while release commands wait in RabbitMQ. When the service returns, they go out.",
@@ -199,11 +218,12 @@ const pinbus: SystemDef = {
   ],
 };
 
-const vitachain: SystemDef = {
+const vitachain: SystemPage = {
   slug: "vitachain",
   title: "VitaChain rewards platform",
   search: "One indexer for three blockchains",
   tag: "Multichain",
+  brief: "Tech lead, team of 8. Rewards on Ethereum, Solana and Polygon.",
   summary:
     "A health and wellness platform whose rewards and staking live on Ethereum, Solana and Polygon.",
   facts: [
@@ -234,6 +254,11 @@ const vitachain: SystemDef = {
     },
   ],
   decisions: [],
+  work: "requests",
+  breaks: [
+    ["all", "idx"],
+    ["standby", "redis"],
+  ],
   scenario: {
     name: "Drill: indexer outage at 5× load",
     text: "The apps keep working while chain events queue up. When the indexer returns, it catches up.",
@@ -263,8 +288,9 @@ const vitachain: SystemDef = {
   ],
 };
 
-export const systems: SystemDef[] = [warranty, dashcam, pinbus, vitachain];
+export const systems: SystemPage[] = [warranty, dashcam, pinbus, vitachain];
 
+/** Without the words of the pages, because a script in the browser does not have them. */
 export function findSystem(slug: string): SystemDef {
   const found = systems.find((s) => s.slug === slug);
   if (!found) throw new Error(`Unknown system: ${slug}`);
