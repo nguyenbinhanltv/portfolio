@@ -66,6 +66,13 @@ export function createUniforms() {
     /** Seconds until it is at each shape, and at both ends of each connection. */
     uReach: { value: list(MAX_NODES, () => 0) },
     uEnds: { value: list(MAX_LINKS, () => new THREE.Vector2(99, 99)) },
+    /** For each connection: work a second, 1 if nobody waits for it, and how much light it gets. */
+    uF: { value: list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1)) },
+    /**
+     * The water shows the system without its queue: how clearly, how far it has risen over the floor
+     * around the basin, and how red that other hall is.
+     */
+    uOther: { value: new THREE.Vector3() },
     /** The share of a fallen shape that a hand has put back into its outline. */
     uMend: { value: list(MAX_NODES, () => 0) },
     /**

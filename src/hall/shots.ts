@@ -247,6 +247,33 @@ export function overlook(pose: Pose, level: number, layout: Layout): Pose {
   };
 }
 
+/** Metres from the water to the top of the tallest stack, with some air above it. */
+const HEADROOM: Record<Layout, number> = { wide: 7, tall: 8.6, side: 5.8 };
+
+/**
+ * Down at the water, with the line between the hall and its mirror image across the middle of the
+ * picture. Everything that hangs above it hangs below it as well.
+ */
+export function atTheWater(pose: Pose, layout: Layout, aspect: number): Pose {
+  const height = 0.8;
+  const fov = layout === "tall" ? 66 : 62;
+  const half = Math.tan((fov * Math.PI) / 360);
+  // Upright, the picture is narrow, and the ends of the system need to fit as well.
+  const wide = layout === "tall" ? 2.6 : 5.2;
+  const back = Math.max((HEADROOM[layout] - height) / half, wide / (half * aspect));
+  return {
+    ...pose,
+    turn: pose.turn * 0.4,
+    height,
+    look: height,
+    // The nearest shapes hang in front of the middle.
+    back: Math.min(back + 0.9, 12.8),
+    fov,
+    shift: 0,
+    lift: 0.01,
+  };
+}
+
 /** Metres to the middle of the hall, for a look around one shape while time stands still. */
 const AROUND = 6.8;
 

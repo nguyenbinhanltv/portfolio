@@ -96,9 +96,12 @@ void main() {
   gl_Position = projectionMatrix * mv;
   // A few are much brighter: the calls themselves, on a way that shines faintly.
   float call = step(.97, aSeed.z);
-  gl_PointSize = max(1.2, mix(.021, .062, call) * uPx / -mv.z);
+  float size = mix(.021, .062, call) * uPx / -mv.z;
+  gl_PointSize = max(1.2, size);
   vec3 tint = mix(vec3(.66, .82, 1.), vec3(1., .46, .13), clamp(uState.x * 1.25 - .3 + .5 * (h(i + 6.4) - .5), 0., 1.) * (1. - .9 * uState.w));
   vC = vec4(mix(tint, vec3(1., .95, .88), call * .55), uState.z * grown * mix(.95, 2.4, call) * (1. - t));
+  // In the small mirror picture they are less than a pixel, and must not add up to a ball of light.
+  vC.a *= min(1., size * size / 1.44);
 }`;
 
 /** The plate that the ring is drawn on is this much wider than the ring. */

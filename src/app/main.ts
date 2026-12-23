@@ -30,6 +30,7 @@ import {
 } from "../sim/engine";
 import { Replay } from "../sim/replay";
 import { LEAD, Tape, type Settings } from "../sim/tape";
+import { keeperOf, Twin } from "../sim/twin";
 import { holding } from "./holding";
 import { openAhead } from "./ahead";
 import { KnobBar } from "./knob";
@@ -56,6 +57,9 @@ const printButton = byId<HTMLButtonElement>("print");
 const replayButton = byId<HTMLButtonElement>("replay");
 const sheet = byId<HTMLDialogElement>("sheet");
 const timeline = byId<HTMLInputElement>("timeline");
+const otherButton = byId<HTMLButtonElement>("other");
+/** The share of answers of this system and of the other one. */
+const shares = [...otherButton.querySelectorAll("b")];
 
 const controls = {
   load: Number(loadInput.value),
@@ -88,6 +92,8 @@ const pour = new Pour();
 /** Records what happens, and shows the last outage again. */
 let tape: Tape | undefined;
 let replay: Replay | undefined;
+/** The same system without the queue that carries the present outage. The water shows it. */
+let twin: Twin | undefined;
 /** Whether a hand is on the timeline. */
 let grabbed = false;
 /** Services that an address wants down, those whose standby takes over, and the seconds until then. */
@@ -116,6 +122,7 @@ function startReplay(): void {
   if (!world || !hall || !incident) return;
   pour.cancel();
   trace(undefined);
+  mirror(undefined);
   const { returns, seconds } = incident;
   hall.recall(incident);
   replay = new Replay(incident, world, { ...controls });
@@ -176,9 +183,18 @@ function playBack(seconds: number): void {
   if (replay.over) endReplay();
 }
 
+/** Lets the water show the other system, or mirror the hall again. */
+function mirror(other: Twin | undefined): void {
+  if (!other && !twin) return;
+  twin = other;
+  hall?.mirror(other);
+}
+
 function drop(id: string): void {
   if (!world) return;
   toggleOutage(world, id);
+  const queue = world.nodes[id]!.down > STEP ? keeperOf(world, id) : undefined;
+  if (hall && queue && !twin) mirror(new Twin(world, queue));
   hall?.drop(id);
   readout();
 }
@@ -447,18 +463,24 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
   put(box.lastElementChild!, "textContent", value);
 }
 
+const percent = (share: number) => `${(share * 100).toFixed(share > 0.9995 ? 0 : 1)}%`;
+
 /** On paper stands what is, not what a tap would do. */
 function readout(onPaper = false): void {
   if (!world) return;
   const { success, latency, waiting, instances, def, nodes } = world;
   const riding = hall?.riding;
   const inside = hall?.inside;
-  document.body.classList.toggle("riding", !!riding || !!inside || !!hall?.squeezing);
-  metric(
-    "success",
-    `${(success * 100).toFixed(success > 0.9995 ? 0 : 1)}%`,
-    success < 0.95 ? "bad" : success < 0.995 ? "warn" : "",
-  );
+  const comparing = !!hall?.comparing;
+  document.body.classList.toggle("riding", !!riding || !!inside || !!hall?.squeezing || comparing);
+  document.body.classList.toggle("comparing", comparing);
+  // Not before the two differ, and only where the water is.
+  otherButton.hidden = !hall || !twin || (!comparing && twin.world.success > success - 0.02);
+  if (twin) {
+    put(shares[0]!, "textContent", percent(success));
+    put(shares[1]!, "textContent", percent(twin.world.success));
+  }
+  metric("success", percent(success), success < 0.95 ? "bad" : success < 0.995 ? "warn" : "");
   metric("latency", time(latency), latency > 1.5 ? "bad" : latency > 0.4 ? "warn" : "");
   metric("waiting", String(Math.round(waiting * JOBS_PER_UNIT)));
   metric("instances", String(instances));
@@ -619,6 +641,8 @@ function live(seconds: number): void {
   if (hall?.mending) hasten(world, hall.mending, seconds);
   if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
+  twin?.step(controls, seconds);
+  if (twin?.over) mirror(undefined);
   const before = tape?.incident;
   tape?.record(seconds, controls);
   if (tape?.incident !== before) offerReplay();
@@ -753,6 +777,7 @@ function stand(slug: string): void {
   if (slug === world?.def.slug) return;
   endReplay();
   trace(undefined);
+  mirror(undefined);
   world = createWorld(findSystem(slug));
   tape = new Tape(world);
   drawLabels(world.def);
@@ -765,6 +790,7 @@ function stand(slug: string): void {
 function setDark(dark: boolean): void {
   document.body.classList.toggle("dark", dark);
   if (!world) return;
+  mirror(undefined);
   if (dark) shutDown(world);
   else if (Object.values(world.nodes).every((s) => s.down === Infinity)) {
     wake(world);
@@ -853,6 +879,10 @@ async function openHall(): Promise<void> {
           style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`;
           style.visibility = visible ? "visible" : "hidden";
         });
+        if (otherButton.hidden || !hall) return;
+        const { x, y } = hall.shore;
+        const across = hall.comparing ? "0" : `calc(${x}px - 50%)`;
+        otherButton.style.transform = `translate(${across}, calc(${y}px - 50%))`;
       },
     });
     hall.focusOn(focus);
@@ -898,6 +928,11 @@ limitInput.addEventListener("change", () => {
   record();
 });
 printButton.addEventListener("click", () => void print());
+otherButton.addEventListener("click", () => {
+  if (hall?.comparing) hall.leave();
+  else hall?.compare();
+  readout();
+});
 // A click beside the sheet closes it, as people expect.
 sheet.addEventListener("click", (e) => e.target === sheet && sheet.close());
 replayButton.addEventListener("click", () => (replay ? endReplay() : startReplay()));
@@ -975,7 +1010,8 @@ const wasDrag = turning(
   () => hall?.orbit,
   () => {
     if (stopTime()) stopped = true;
-    else hall?.leave();
+    // Down at the water a hand looks around, and the comparison goes on.
+    else if (!hall?.comparing) hall?.leave();
   },
   goOn,
   // In a replay the hand that stops time is the one that turns the hall.

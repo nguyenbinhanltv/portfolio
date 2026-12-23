@@ -5,12 +5,12 @@ import {
   canSqueeze,
   fallbackOf,
   hasStandby,
-  isOverloaded,
   RETRY,
   type NodeState,
   type World,
 } from "../sim/engine";
 import type { Incident } from "../sim/tape";
+import type { Twin } from "../sim/twin";
 import { Air } from "./air";
 import {
   arriveAt,
@@ -53,7 +53,9 @@ import { lookInto, OPENS } from "./inside";
 import { Iris } from "./iris";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
+import { Other, RISE } from "./other";
 import { mendedOf, seenOf, storeysOf } from "./outline";
+import { busyOf, glowOf, overloadOf } from "./signs";
 import { Heart } from "./heart";
 import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
@@ -74,6 +76,7 @@ import {
   poseFor,
   poseOnPaper,
   Rig,
+  atTheWater,
   standStill,
   type View,
 } from "./shots";
@@ -115,6 +118,8 @@ export interface HallOptions {
   nameSizes(): readonly { wide: number; tall: number; above: number }[];
 }
 
+/** Metres in front of the middle of the basin, where the water carries a line of words. */
+const SHORE = 3.4;
 /** Room around the service at whose door a hand holds the calls. The rest of the system stays in view. */
 const SPACE_SQUEEZE = 2.5;
 /** Tails of a request and of its answer. */
@@ -138,12 +143,8 @@ const LABEL_DROP: Record<Layout, number> = { wide: 1.14, tall: 0.86, side: 0.9 }
 /** How often names look for a better place. */
 const SETTLE_FRAMES = 6;
 const NAMELESS: Name = { x: 0, y: 0, wide: 0, tall: 0, dx: 0, dy: 0 };
-/** In units of ten jobs. */
-const QUEUE_FILL = 7.2;
 /** How firmly the camera follows the scroll. At 3.6 it settles about 1.3 s after the reader stops. */
 const CAMERA_STIFFNESS = 3.6;
-/** Seconds for a service to climb back out of the water. */
-const RISE = 1.7;
 /** Beside a request it keeps up more closely, or the request would leave the picture. */
 const RIDE_STIFFNESS = 5;
 /** How quickly a hand stops time, and how quickly it runs again, per second. */
@@ -209,6 +210,7 @@ export class Hall {
   private readonly sear: Sear;
   private readonly charge: Charge;
   private readonly knot: Knot;
+  private readonly other: Other;
   private readonly whirl: Whirl;
   private readonly heart: Heart;
   private readonly crowd: Crowd;
@@ -235,6 +237,8 @@ export class Hall {
   mending: string | undefined;
   /** The queue whose waiting calls a hand squeezes, so that fewer of them try again. */
   squeezing: string | undefined;
+  /** Whether the camera is down at the water, to compare the system with its other self. */
+  comparing = false;
   private readonly mends = list(MAX_NODES, () => new Mend());
   private sinceRipple = 0;
   /** The service whose outage is shown once more, if any. */
@@ -361,6 +365,7 @@ export class Hall {
     this.whirl = new Whirl(this.uniforms);
     this.heart = new Heart(this.uniforms);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
+    this.other = new Other(this.uniforms, Math.round(this.quality.packets * 0.4), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
     this.blaze = new Blaze(this.uniforms, reducedMotion);
@@ -384,6 +389,7 @@ export class Hall {
       this.scar.steam,
       this.knot.mesh,
       this.knot.ring,
+      this.other.knot.mesh,
       this.crowd.mesh,
       this.gates.iris,
       this.gates.sparks,
@@ -508,6 +514,7 @@ export class Hall {
     this.trace(undefined);
     this.leave();
     this.knot.clear();
+    this.other.clear();
     this.whirl.clear();
     this.heart.clear();
     this.sear.clear();
@@ -535,6 +542,7 @@ export class Hall {
 
   /** Sends one request from this node, and follows it with the camera. */
   ride(from: string): void {
+    this.comparing = false;
     this.riding = new Ride(this.world, from);
   }
 
@@ -543,6 +551,7 @@ export class Hall {
     const node = this.world.def.nodes.find((n) => n.id === id);
     if (!node || !CONTENTS.has(node.kind) || this.empty(id)) return false;
     this.riding = undefined;
+    this.comparing = false;
     this.inside = id;
     return true;
   }
@@ -572,7 +581,27 @@ export class Hall {
     this.riding = this.inside = this.pouring = this.recalled = this.story = undefined;
     this.mending = this.squeezing = this.knot.held = undefined;
     this.arrival = this.still = undefined;
+    this.comparing = false;
     this.tempo = 1;
+  }
+
+  /** Lets the basin show this system in place of a mirror image. None makes it a mirror again. */
+  mirror(twin: Twin | undefined): void {
+    this.other.show(twin);
+    if (!twin) this.comparing = false;
+  }
+
+  /** Goes down to the water, where both systems are seen at once, until `leave`. */
+  compare(): void {
+    this.leave();
+    this.trace(undefined);
+    this.comparing = true;
+  }
+
+  /** Where the water says what it shows, in pixels: under the system, or on the line between the two. */
+  get shore(): { x: number; y: number } {
+    const p = this.scratch.set(0, 0, this.comparing ? 0 : SHORE).project(this.camera);
+    return { x: (p.x * 0.5 + 0.5) * this.width, y: (0.5 - p.y * 0.5) * this.height };
   }
 
   /**
@@ -580,9 +609,9 @@ export class Hall {
    * replay that is possible at any moment. Says whether there is anything to see.
    */
   stopTime(): boolean {
-    const { story, riding, inside, pouring, mending, squeezing } = this;
+    const { story, riding, inside, pouring, mending, squeezing, comparing } = this;
     if (story) this.still = (story.incident.lastFall(story.at) ?? story.incident.falls[0])!.id;
-    else if (riding || inside || pouring || mending || squeezing) return false;
+    else if (riding || inside || pouring || mending || squeezing || comparing) return false;
     else this.still = this.midair;
     return this.still !== undefined;
   }
@@ -625,8 +654,11 @@ export class Hall {
   ): { picture: HTMLCanvasElement; names: { x: number; y: number }[] } | undefined {
     if (!this.standing) return undefined;
     const { renderer, camera, uniforms, post } = this;
-    const { uPlan } = uniforms;
+    const { uPlan, uOther } = uniforms;
     const plan = uPlan.value.clone();
+    // The rim of the basin belongs on the drawing.
+    const risen = uOther.value.y;
+    uOther.value.y = 0;
     this.measure(width, height, ratio);
     this.hidden = 0;
     // Everything on a drawing is sharp. The next frame sets the lens again.
@@ -653,6 +685,7 @@ export class Hall {
     settle(names, this.outlines(), width);
 
     uPlan.value.copy(plan);
+    uOther.value.y = risen;
     this.resize();
     this.moveCamera(1e-4);
     this.draw();
@@ -925,6 +958,13 @@ export class Hall {
     if (!this.options.reducedMotion) this.beat(dt);
     this.readWorld(dt);
     this.knot.step(dt, this.world);
+    this.other.step(dt, this.world, this.layout);
+    const { uOther } = uniforms;
+    uOther.value.x = this.other.level;
+    uOther.value.z = this.other.alarm;
+    uOther.value.y +=
+      (Number(this.comparing) - uOther.value.y) *
+      (this.options.reducedMotion ? 1 : toward(dt, 2.2));
     this.sear.step(dt, this.world, this.story !== undefined);
     this.charge.step(dt, this.world, this.layout, this.storm.since, this.finger());
     // It keeps turning for as long as nobody comes up, so it is not for visitors who want it calm.
@@ -995,10 +1035,15 @@ export class Hall {
 
   private draw(): void {
     const { renderer, camera, quality } = this;
+    const { uOther } = this.uniforms;
     // Lines have no mirror image.
     if (this.warm && (!this.mirrored || this.frames % quality.reflectionEvery === 0)) {
       this.mirrored = true;
-      this.floor.reflect(renderer, this.scene, camera, [this.architecture.dust, this.rain.mesh]);
+      const { other, knot } = this;
+      this.floor.close = uOther.value.y > 0.02;
+      const hide: THREE.Object3D[] = [this.architecture.dust, this.rain.mesh];
+      if (other.shows) hide.push(knot.mesh, knot.ring);
+      other.draw(() => this.floor.reflect(renderer, this.scene, camera, hide));
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
@@ -1140,17 +1185,8 @@ export class Hall {
     world.def.nodes.forEach((n, i) => {
       const s = world.nodes[n.id]!;
       const u = uniforms.uN.value[i]!;
-      // A queue is as full as the work waiting in it: half at 50 jobs, nearly full at 200.
-      const busy =
-        n.kind === "queue"
-          ? 1 - Math.exp(-s.queued / QUEUE_FILL)
-          : Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
-      const overload = s.bypassed
-        ? // Trouble behind a bare cable comes straight back along it, unless a breaker is open.
-          Number(s.open === 0 && this.strained(n.id))
-        : isOverloaded(s)
-          ? Math.min(1, 0.4 + s.wait)
-          : 0;
+      const busy = busyOf(n, s);
+      const overload = overloadOf(world, n.id);
       const cable = uniforms.uCable.value;
       const way = this.options.reducedMotion ? 1 : dt / UNROLL;
       cable[i]! += THREE.MathUtils.clamp(Number(s.bypassed) - cable[i]!, -way, way);
@@ -1210,7 +1246,7 @@ export class Hall {
       const open = uniforms.uOpen.value;
       open[i]! += (Number(n.id === inside) - open[i]!) * toward(dt, 1 / OPENS);
     });
-    this.architecture.keeping = keeping;
+    this.architecture.keeping = keeping || this.other.shows;
     if (mending && !this.options.reducedMotion) this.ripple(dt, this.place(mending));
     this.effort += (effort - this.effort) * toward(dt, 2);
     // Their lamps wait for the pulse as well.
@@ -1242,8 +1278,7 @@ export class Hall {
       f.z += (goal - f.z) * dim;
     });
     this.redirect(lit, dt);
-    const alarm = Math.min(1, (1 - world.success) * 4);
-    uniforms.uGlow.value.set(0.75 + alarm * 0.25, 0.88 - alarm * 0.6, 1 - alarm * 0.85);
+    glowOf(world.success, uniforms.uGlow.value);
   }
 
   /** Draws the way of the answers that a store gives while a breaker is open. */
@@ -1318,15 +1353,6 @@ export class Hall {
     b.w += (Number(s.served > 0) - b.w) * (still ? 1 : toward(dt, 5));
   }
 
-  /** Whether a service that reads from this queue is down or behind. */
-  private strained(queue: string): boolean {
-    const { def, nodes } = this.world;
-    return def.links.some(({ from, to }) => {
-      const reader = nodes[to]!;
-      return from === queue && (reader.down > 0 || isOverloaded(reader));
-    });
-  }
-
   private goal(): Pose {
     const pose = this.shot();
     if (!this.still || this.options.reducedMotion) return pose;
@@ -1348,6 +1374,7 @@ export class Hall {
       return this.closeTo(to, SPACE_SQUEEZE);
     }
     const pose = overlook(poseFor(this.view, this), this.whirl.level, this.layout);
+    if (this.comparing) return atTheWater(pose, this.layout, this.width / this.height);
     if (this.recalled && !this.options.reducedMotion) {
       const { seconds, side } = this.returning;
       return lookBack(pose, this.place(this.recalled), side, seconds, this.layout);
