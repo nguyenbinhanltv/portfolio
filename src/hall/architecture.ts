@@ -47,7 +47,7 @@ uniform vec2 uSear, uPause[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
-uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower;
+uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower, uStill;
 // The two places a form can stand in, and how far the dots are from the first to the second.
 uniform float uSwap, uParts[${MAX_PARTS}];
 uniform vec2 uMotion, uEmber, uKnob;
@@ -366,6 +366,12 @@ void main() {
   float twinkle = .5 + .5 * step(.9, h1(vec2(aSeed.x * 91., floor(uT * 3. + aSeed.y * 9.))));
   float spark = smoothstep(.955 - s.x * .05, 1., aSeed.w) * twinkle;
   col += mix(skin, vec3(1., .96, .88), .6) * (spark * 5. + mid * 1.1 + (1. - f) * .15);
+  // While time stands still every dot is a small mirror. The light runs over them as one walks around.
+  if (uStill > .01) {
+    vec3 facet = normalize(fract(aSeed.yzx * 17.) - .5);
+    float glint = pow(max(dot(facet, normalize(seen + vec3(-.35, .75, -.55))), 0.), 90.);
+    col += mix(skin, vec3(1., .96, .90), .7) * glint * 12. * uStill * uStill * (1. - .6 * idle);
+  }
   // Red hot in the depth, white where it is about to break.
   if (sear > 0.) {
     vec3 heat = mix(vec3(1., .17, .025), vec3(1., .46, .14), clamp(sear * 1.2 - .5 + aSeed.w * .5, 0., 1.));

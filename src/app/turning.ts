@@ -4,22 +4,27 @@ import type { Orbit } from "../hall/orbit";
 const STEADY = 6;
 /** Degrees for one press of an arrow key. */
 const STEP = 9;
+/** Milliseconds after the last arrow key until the look around is over. */
+const RESTS = 900;
 /** Controls that use the arrow keys themselves. */
 const OWN_ARROWS = "input, textarea, select, video, [contenteditable]";
 
 /**
  * Dragging the hall turns it. Fingers turn it sideways only, because up and down scrolls the page.
- * `onTurn` runs when somebody starts to look around. While `taken`, the press means something else. Returns a test for clicks: true when the press
- * that led to one was a drag.
+ * `onTurn` runs when somebody starts to look around, and `onRest` when the hand is gone. While `taken`,
+ * the press means something else. Returns a test for clicks: true when the press that led to one was a
+ * drag.
  */
 export function turning(
   canvas: HTMLElement,
   orbit: () => Orbit | undefined,
   onTurn: () => void,
+  onRest: () => void,
   taken: () => boolean,
 ): () => boolean {
   let press: { id: number; x: number; y: number } | undefined;
   let dragging = false;
+  let rest = 0;
 
   canvas.addEventListener("pointerdown", (e) => {
     dragging = false;
@@ -44,6 +49,7 @@ export function turning(
     press = undefined;
     document.documentElement.classList.remove("turning");
     orbit()?.release();
+    onRest();
   };
   canvas.addEventListener("pointerup", letGo);
   canvas.addEventListener("pointercancel", letGo);
@@ -54,6 +60,8 @@ export function turning(
     if ((e.target as Element).closest?.(OWN_ARROWS)) return;
     onTurn();
     orbit()?.nudge(way * STEP);
+    clearTimeout(rest);
+    rest = window.setTimeout(() => press || onRest(), RESTS);
   });
   return () => dragging;
 }

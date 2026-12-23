@@ -80,6 +80,7 @@ let rode = false;
 let poured = false;
 let mended = false;
 let squeezed = false;
+let stopped = false;
 /** Whether the pointer is on the calls that wait, rather than on the queue they belong to. */
 let onKnot = false;
 /** The load that a visitor makes by holding a screen. */
@@ -91,6 +92,8 @@ let replay: Replay | undefined;
 let grabbed = false;
 /** Services that an address wants down, those whose standby takes over, and the seconds until then. */
 let due: { slug: string; ids: string[]; saved: string[]; seconds: number } | undefined;
+/** Seconds after a fall in which its replay says what a hand can do. */
+const HINT_SECONDS = 1.8;
 /** Seconds in which a visitor sees a store fall, before the standby of an address takes over. */
 const SEEN_FALLING = 2.4;
 
@@ -132,9 +135,24 @@ function endReplay(): void {
   replay = undefined;
   // The hand may still be there, but the line goes away.
   grabbed = false;
+  goOn();
   if (hall?.recalled) hall.leave();
   offerReplay();
   readout();
+}
+
+/** Time stands still under a hand on the hall, as long as there is something to walk around. */
+function stopTime(): boolean {
+  if (!hall?.stopTime()) return false;
+  if (replay) replay.still = true;
+  document.body.classList.add("still");
+  return true;
+}
+
+function goOn(): void {
+  if (replay) replay.still = false;
+  hall?.goOn();
+  document.body.classList.remove("still");
 }
 
 /** The button is there once an outage is over. */
@@ -143,6 +161,7 @@ function offerReplay(): void {
   replayButton.textContent = replay ? "Live" : "Replay";
   replayButton.ariaLabel = replay ? "Live: back to the present" : "Replay the last outage";
   timeline.hidden = !replay;
+  document.body.classList.toggle("replay", !!replay);
 }
 
 function playBack(seconds: number): void {
@@ -457,15 +476,17 @@ function readout(onPaper = false): void {
     const spent = riding?.spent.get(n.id);
     if (s.down > 0)
       note =
-        s.standby > 0
-          ? "standby takes over"
-          : offered(n.id) && hasStandby(world!, n.id)
-            ? s.lag > BEHIND
-              ? `use standby, ${s.lag.toFixed(1)} s behind`
-              : "use the standby"
-            : offered(n.id) && !mended && !onPaper && !replay && canMend(s)
-              ? `hold to repair, ${Math.ceil(s.down)} s`
-              : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
+        replay && !stopped && n.id === hall?.recalled && replay.at < LEAD + HINT_SECONDS
+          ? "drag to stop time"
+          : s.standby > 0
+            ? "standby takes over"
+            : offered(n.id) && hasStandby(world!, n.id)
+              ? s.lag > BEHIND
+                ? `use standby, ${s.lag.toFixed(1)} s behind`
+                : "use the standby"
+              : offered(n.id) && !mended && !onPaper && !replay && canMend(s)
+                ? `hold to repair, ${Math.ceil(s.down)} s`
+                : `${s.overrun ? "overrun, " : ""}back in ${Math.ceil(s.down)} s`;
     else if (inside === n.id)
       note =
         n.kind === "queue"
@@ -577,7 +598,7 @@ function tick(seconds: number): void {
   if (!world) return;
   // Scrolling, Escape and turning the hall make it let go.
   if (replay && !hall?.recalled) endReplay();
-  if (!replay) live(seconds);
+  if (!replay) live(seconds * (hall?.tempo ?? 1));
   else playBack(seconds);
   sinceReadout += seconds;
   if (sinceReadout > READOUT_SECONDS) {
@@ -588,7 +609,7 @@ function tick(seconds: number): void {
 }
 
 function live(seconds: number): void {
-  if (!world) return;
+  if (!world || seconds <= 0) return;
   // The clock of the opening stands still while the hall waits for its pictures.
   if (!hall?.waiting) fall(seconds);
   // Scrolling, Escape and other shapes make the hall let go as well.
@@ -897,6 +918,8 @@ const wasHeld = holding(
   [labels, canvas],
   (e) => {
     const id = e instanceof KeyboardEvent ? traced : nodeOf(e);
+    // In a replay a hand on the hall stops time. It may turn the hall then, or just hold it.
+    if (replay && e.target === canvas) return () => (stopTime(), (stopped = true));
     // Nothing but the hall itself.
     if (!id && e instanceof PointerEvent) return () => hall?.draft(e) ?? false;
     if (!id || replay) return undefined;
@@ -922,6 +945,7 @@ const wasHeld = holding(
   },
   () => {
     if (hall?.drafting) return hall.finish();
+    if (replay) return;
     const id = hall?.squeezing;
     hall?.leave();
     if (id && world) {
@@ -936,8 +960,13 @@ const wasHeld = holding(
 const wasDrag = turning(
   canvas,
   () => hall?.orbit,
-  () => hall?.leave(),
-  wasHeld,
+  () => {
+    if (stopTime()) stopped = true;
+    else hall?.leave();
+  },
+  goOn,
+  // In a replay the hand that stops time is the one that turns the hall.
+  () => wasHeld() && !replay,
 );
 for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {

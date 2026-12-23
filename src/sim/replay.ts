@@ -21,8 +21,9 @@ const GRIP = 11;
 const FASTEST = 4;
 /** Close enough to the place where the hand let go, in seconds. */
 const THERE = 0.04;
-/** How quickly the pace changes. */
+/** How quickly the pace changes, and how much quicker when a hand stops it. */
 const EASE = 6;
+const HALT = 3;
 
 /** How fast an outage is shown at this moment of it. 1 is as it was. */
 export function paceAt({ falls, returns }: Incident, at: number): number {
@@ -41,6 +42,8 @@ export class Replay {
   /** Seconds into the outage. */
   at: number;
   over = false;
+  /** Whether a hand on the hall makes time stand still, to walk around this moment. */
+  still = false;
 
   private readonly present: Bookmark;
   private back = 0;
@@ -58,9 +61,9 @@ export class Replay {
     this.at = incident.seconds;
   }
 
-  /** Whether time follows a hand. */
+  /** Whether time follows a hand, or stands still for one. */
   get held(): boolean {
-    return this.wanted !== undefined;
+    return this.still || this.wanted !== undefined;
   }
 
   /** A hand takes the timeline here. Time goes there, either way, and waits. */
@@ -81,7 +84,10 @@ export class Replay {
   /** Moves on by real seconds. Says how the controls stood, and calls `onFall` for what falls. */
   step(seconds: number, onFall: (id: string) => void): Settings {
     const { incident, world } = this;
+    const stands = this.still && this.wanted === undefined;
+    if (stands) this.turn(0, seconds * HALT);
     if (this.back < REWIND + PAUSE) {
+      if (stands) return incident.show(this.at, world);
       this.back += seconds;
       const way = Math.min(1, this.back / REWIND);
       this.at = incident.seconds * (1 - way * way * (3 - 2 * way));
@@ -89,7 +95,7 @@ export class Replay {
       return incident.show(this.at, world);
     }
     if (this.wanted !== undefined) this.follow(this.wanted, seconds);
-    else {
+    else if (!stands) {
       this.turn(paceAt(incident, this.at), seconds);
       this.at += seconds * Math.max(0, this.tempo);
       if (this.at >= incident.seconds) this.over = true;

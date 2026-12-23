@@ -1,6 +1,7 @@
 """Packs the baked hall for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
 
 hall.bin   geometry, small integers, described by hall.json
+hall-rest.bin   the same for plants and railings, which the first lines on the screen do not need
 *.webp     one grey image per light group, the concrete, the leaves; the small ones are for phones
 Light is stored as (value / scale) ^ (1 / 3), which keeps dark corners smooth in 8 bits.
 """
@@ -13,7 +14,7 @@ OUT, SITE = (os.path.abspath(a) for a in args[:2])
 os.makedirs(SITE, exist_ok=True)
 BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
-blob, parts, light = bytearray(), {}, {}
+building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
 def pixels(path):
@@ -68,7 +69,7 @@ def steps(a):
     return b"".join((column >> shift & 255).astype(np.uint8).tobytes() for column in z.T for shift in (0, 8))
 
 
-def add(values, dtype):
+def add(blob, values, dtype):
     a = np.ascontiguousarray(values, dtype)
     while len(blob) % 4:
         blob.append(0)
@@ -94,13 +95,14 @@ def pack(name, position, corner, extra, grain=1):
     rank = np.empty(len(unique), int)
     rank[first] = np.arange(len(first))
     unique, index = unique[first], rank[index]
-    part = {"position": add(unique[:, :3], np.int16)}
+    blob = rest if name in ("metal", "plants") else building
+    part = {"position": add(blob, unique[:, :3], np.int16)}
     k = 3
     for key, (a, dtype) in extra.items():
         w = 1 if np.ndim(a) == 1 else np.shape(a)[1]
-        part[key] = add(unique[:, k:k + w], dtype)
+        part[key] = add(blob, unique[:, k:k + w], dtype)
         k += w
-    part["index"] = add(index[corner.ravel()], np.uint16)
+    part["index"] = add(blob, index[corner.ravel()], np.uint16)
     parts[name] = part
     print(name, len(unique), "vertices", len(corner), "triangles")
 
@@ -143,8 +145,9 @@ for name in ("metal", "plants"):
     # A leaf may hang 4 mm beside its place. Railings may not, or they would bend.
     pack(name, p, tri, extra, 4 if name == "plants" else 1)
 
-with open(os.path.join(SITE, "hall.bin"), "wb") as f:
-    f.write(blob)
+for file, blob in ("hall.bin", building), ("hall-rest.bin", rest):
+    with open(os.path.join(SITE, file), "wb") as f:
+        f.write(blob)
 with open(os.path.join(SITE, "hall.json"), "w") as f:
     json.dump({"light": light, "parts": parts}, f, separators=(",", ":"))
 total = 0
