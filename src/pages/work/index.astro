@@ -22,7 +22,12 @@ const first = systems[0]!;
 >
   <section class="solid list" id="top" data-view="work" data-system={first.slug}>
     <div class="wrap">
-      <h1>Work</h1>
+      <div class="over">
+        <h1>Work</h1>
+        <a href={`${base}work/compare/`} data-astro-prefetch="viewport">
+          Compare two
+        </a>
+      </div>
       <ul class="rows">
         {systems.map(({ slug, title, tag }) => (
           <li data-system={slug}>
@@ -36,3 +41,19 @@ const first = systems[0]!;
     </div>
   </section>
 </Page>
+<style>
+  .over {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 24px;
+  }
+  .over a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+</style>

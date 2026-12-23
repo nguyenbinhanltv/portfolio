@@ -122,6 +122,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         <span id="mark" style={lift} set:html={mark} transition:persist />
         {profile.name}
       </a>
+      <slot name="stops" />
       <a class="wide" href={`${base}work/`} aria-current={at("work")}>
         Work
       </a>
