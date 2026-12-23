@@ -22,6 +22,7 @@ import { Outline } from "./outline";
 import { pack, REACH, unpack } from "./places";
 import { glassFor, Shells } from "./shells";
 import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } from "./shapes";
+import { ALONG_GLSL, HEART_GLSL, WAKES_GLSL } from "./heart";
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
 import { berthOf, FLIGHT, NEARER } from "./standby";
@@ -57,6 +58,9 @@ ${TOWER_GLSL}
 ${WATER_GLSL}
 ${WHIRL_GLSL}
 ${SHOCK_GLSL}
+${HEART_GLSL}
+${WAKES_GLSL}
+uniform float uReach[${MAX_NODES}];
 // The same arc that the traffic takes.
 vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
 void main() {
@@ -164,6 +168,12 @@ void main() {
       l.y += .2 + t * (.9 + 1.5 * aSeed.x);
       ember0 = 1. - t;
     }
+  }
+  // The pulse after an outage: it swells from the middle, twice.
+  float beat = 0.;
+  if (uBeat.y > 0. && !wreck) {
+    beat = wakes(uReach[k], length(l));
+    l *= 1. + .11 * beat * (1. - cable);
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
@@ -403,6 +413,7 @@ void main() {
   }
   // Embers glow up as the ring stirs them.
   col += vec3(1., .36, .08) * stirred * (.2 + 5. * aSeed.y * aSeed.y * aSeed.y);
+  col += mix(vec3(.42, .68, 1.), vec3(1.), min(beat, 1.) * aSeed.w) * beat * (.18 + 1.7 * aSeed.w * aSeed.w) * (1. - away);
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
@@ -458,6 +469,9 @@ void main() {
 const packetVertex = /* glsl */ `
 ${AIR_GLSL}
 ${IRIS}
+${HEART_GLSL}
+${ALONG_GLSL}
+uniform vec2 uEnds[${MAX_LINKS}];
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
 uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, or 2 to 3 for answers that grow old, z lit
@@ -473,13 +487,16 @@ void main() {
   float arc = sin(t * 3.1416);
   p.y += arc * mix(.22, .5, stale);
   p.z += arc * mix(.5, .9, stale);
-  p += vec3(position.z - .5, fract(position.z * 7.3) - .5, fract(position.z * 13.7) - .5) * (rail ? .012 : .075);
+  // The connection swells where the pulse is.
+  float beat = uBeat.y > 0. ? along(uEnds[k], a, b, t) : 0.;
+  p += vec3(position.z - .5, fract(position.z * 7.3) - .5, fract(position.z * 13.7) - .5) * ((rail ? .012 : .075) + .16 * beat);
   p.xy += airAt(p) * .8;
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  float own = rail ? .014 : .034, disc = spread(-mv.z) * .7, thin = own / (own + disc);
+  float own = (rail ? .014 : .034) + .02 * min(beat, 1.), disc = spread(-mv.z) * .7, thin = own / (own + disc);
   gl_PointSize = max(1.2, (own + disc) * uPx / -mv.z);
   float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
+  vis += 1.6 * beat;
   // The same light on a larger disc.
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b)) * mix(thin, thin * thin, .6);
   vec3 tint = mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z);

@@ -7,6 +7,8 @@ import {
   STAND_INS,
   withoutBuiltInShaders,
   withoutUncalled,
+  withoutUnreached,
+  withoutUnreadDefines,
   withoutUnusedCore,
   withoutUnusedParts,
 } from "./bare-three.mjs";
@@ -148,3 +150,53 @@ it("leaves nothing in the build that asks for a missing method", () => {
   for (const next of ["class WebGLRenderer", "class Matrix4", "class ShaderMaterial"])
     expect(core + renderer).toContain(next);
 }, 30_000);
+
+it("drops the words above a shader that no shader reads, and the features behind them", () => {
+  const glsl = "void main() { \n#ifdef USE_MAP\n#endif\n }";
+  // Otherwise its own shaders would read all of them.
+  const bare = withoutUnreadDefines(withoutBuiltInShaders(three), glsl);
+  const defined = (code) => [...code.matchAll(/\? '#define (\w+)/g)].map((m) => m[1]);
+  // Of those that a material can have, only the one in this shader is left.
+  expect(defined(three).filter((name) => name.endsWith("MAP")).length).toBeGreaterThan(40);
+  expect(new Set(defined(bare).filter((name) => name.endsWith("MAP")))).toEqual(
+    new Set(["USE_MAP"]),
+  );
+  expect(bare).toMatch(/\bmap: HAS_MAP,/);
+  expect(bare).not.toContain("HAS_BUMPMAP");
+  // What every shader gets is still there.
+  for (const line of [
+    "uniform mat4 projectionMatrix;",
+    "attribute vec3 position;",
+    "precision: precision",
+  ])
+    expect(bare).toContain(line);
+  expect(() => withoutUnreadDefines("export {}", glsl)).toThrow(/bare-three/);
+});
+
+it("never asks for a feature of a material that it left out", () => {
+  const read = (path) => readFileSync(path, "utf8");
+  const [, renderer] = bareFiles(read, ownCode());
+  const from = renderer.indexOf("const parameters = {");
+  const known = renderer.slice(from, renderer.indexOf("\n\t\t};", from));
+  const set = new Set([...renderer.matchAll(/\bparameters\.(\w+) = /g)].map((m) => m[1]));
+  const own =
+    /\n\tfunction getProgramCacheKey[^]*?\n\tfunction getUniforms|function WebGLProgram\([^]*?\n}/g;
+  const asked = [...renderer.matchAll(own)].flatMap(([part]) =>
+    [...part.matchAll(/\bparameters\.(\w+)/g)].map((m) => m[1]),
+  );
+  expect(asked.length).toBeGreaterThan(40);
+  for (const name of asked)
+    if (!set.has(name)) expect(known, name).toMatch(new RegExp(`\\b${name}: `));
+});
+
+it("empties what is only for cubes, bending glass and compressed pictures", () => {
+  const bare = withoutUnreached(three);
+  expect(bare).toMatch(/function uploadCubeTexture\(\) \{\}/);
+  expect(bare).toContain("return gl.UNSIGNED_INT_24_8;");
+  expect(bare).not.toContain("extension.COMPRESSED_");
+  expect(() => withoutUnreached("export {}")).toThrow(/bare-three/);
+  for (const file of globSync("src/**/*.ts"))
+    expect(readFileSync(file, "utf8"), file).not.toMatch(
+      /CubeTexture|CompressedTexture|transmission|THREE\.\w+_(?:S3TC|ETC\d?|ASTC|BPTC|RGTC\d?|PVRTC)/,
+    );
+});

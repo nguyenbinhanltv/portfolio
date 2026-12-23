@@ -117,6 +117,84 @@ export function withoutUnusedParts(code) {
   return code;
 }
 
+/** Work inside the renderer for things that the hall does not have, each a function without an answer. */
+const NEVER = ["uploadCubeTexture", "renderTransmissionPass"];
+/** From the first to the second: names for pictures in formats that only some graphics cards can read. */
+const FORMATS = /^\t\t\/\/ S3TC\n[^]*?(?=^\t\tif \( p === UnsignedInt248Type \))/m;
+
+export function withoutUnreached(code) {
+  const stop = (what) => {
+    throw new Error(
+      `${what} not found in three.js. Its files have changed: look at scripts/bare-three.mjs.`,
+    );
+  };
+  for (const name of NEVER) {
+    const whole = new RegExp(`^(\\t+)function ${name}\\([^]*?^\\1}$`, "m");
+    if (!whole.test(code)) stop(name);
+    code = code.replace(whole, `$1function ${name}() {}`);
+  }
+  if (!FORMATS.test(code)) stop("Compressed formats");
+  return code.replace(FORMATS, "");
+}
+
+/** One line of what the renderer writes above a shader: a word that is defined if a material has something. */
+const DEFINE = /^\t\t\t(?:\( )?parameters\..*? \? '#define (\w+)\b.*,(?: \/\/.*)?\n/gm;
+/** Lines there that count only if such a word is defined. */
+const IF_DEFINED =
+  /^\t\t\t'#(?:ifdef|if defined\()\s*(\w+)[^\n]*\n(?:(?!\t\t\t'#endif)[^\n]*\n)*\t\t\t'#endif',\n/gm;
+/** The two ways in which a feature of a material becomes part of the name of its shader. */
+const KEYS = [
+  /^\t\tarray\.push\( parameters\.(\w+) \);\n/gm,
+  /^\t\tif \( parameters\.(\w+)(?: > 0)? \)\n\t\t\t_programLayers\.enable\( \d+ \);\n/gm,
+];
+const FEATURE = /^\t\t\t(\w+): [^\n]*,\n/gm;
+const HAS = /^\t\tconst (HAS_\w+) = [^\n]*;\n/gm;
+
+/**
+ * The renderer defines about a hundred words above every shader, one for each feature of its own materials.
+ * Here a word only stays if a shader of the hall reads it. Then nobody has to ask for the feature either.
+ */
+export function withoutUnreadDefines(code, hall) {
+  const read = new Set(hall.match(/\w+/g));
+  for (const text of code.matchAll(/^(?:var|const) [\w$]+ = ("(?:[^"\\]|\\.)*");$/gm))
+    for (const word of JSON.parse(text[1]).match(/\w+/g) ?? []) read.add(word);
+  let words = 0;
+  const unread = (line, word) => (read.has(word) ? line : (words++, ""));
+  code = code.replace(IF_DEFINED, unread).replace(DEFINE, unread);
+
+  const start = code.indexOf("\tfunction getParameters(");
+  const end = code.indexOf("\tfunction getUniforms(", start);
+  let features = 0;
+  let part = code.slice(start, end);
+  const rest = code.slice(0, start) + code.slice(end);
+  const asked = (name) => new RegExp(`\\bparameters\\.${name}\\b`);
+  // Outside of the names it counts wherever somebody asks for it.
+  const others = rest + KEYS.reduce((text, key) => text.replace(key, ""), part);
+  const [literal] = part.match(/^\t\tconst parameters = \{[^]*?^\t\t\};$/m) ?? [""];
+  const gone = new Set();
+  const short = literal.replace(FEATURE, (line, name) => {
+    if (asked(name).test(others)) return line;
+    features++;
+    gone.add(name);
+    return "";
+  });
+  part = part.replace(literal, () => short);
+  for (const key of KEYS) part = part.replace(key, (line, name) => (gone.has(name) ? "" : line));
+  for (let left = -1; left !== 0;) {
+    left = 0;
+    part = part.replace(HAS, (line, name) => {
+      if (part.match(new RegExp(`\\b${name}\\b`, "g")).length > 1) return line;
+      left++;
+      return "";
+    });
+  }
+  if (words < 100 || features < 60)
+    throw new Error(
+      `Found ${words} words and ${features} features in three.js. Its files have changed: look at scripts/bare-three.mjs.`,
+    );
+  return code.slice(0, start) + part + code.slice(end);
+}
+
 /** Saving to a file, and finding the shape under a pointer. The hall has its own ways, see pick.ts. */
 const METHODS = /^\t(toJSON|raycast)\([^)]*\) \{\n[^]*?^\t\}$/gm;
 /** Set from outside the classes for animation, so no bundler dares to leave those out. */
@@ -140,6 +218,10 @@ export function withoutUnusedCore(code) {
 const withoutComments = (code) => code.replace(/\/\*[^]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 /** A method of a class, from its name to its closing brace. */
 const METHOD = /^\t(?:static )?(?:async )?(\w+)\((?:[^()]|\([^()]*\))*\) \{\n(?:[^]*?\n)?\t\}\n/gm;
+/** The same for what a function hangs onto itself. */
+const OWN_METHOD =
+  /^(\t+)(?:this|scope)\.(\w+) = function \((?:[^()]|\([^()]*\))*\) \{\n(?:[^]*?\n)?\1\};\n/gm;
+const OWN_NAMES = /^\t+(?:this|scope)\.\w+(?= = function \()/gm;
 const NAMES = /^\t(?:static )?(?:async )?\w+(?=\((?:[^()]|\([^()]*\))*\) \{$)/gm;
 
 /**
@@ -152,13 +234,18 @@ export function withoutUncalled(parts, hall) {
   const known = new Set(words(withoutComments(hall)));
   for (let left = -1; left !== 0;) {
     left = 0;
-    const said = new Set(parts.flatMap((part) => words(withoutComments(part).replace(NAMES, ""))));
+    const said = new Set(
+      parts.flatMap((part) =>
+        words(withoutComments(part).replace(NAMES, "").replace(OWN_NAMES, "")),
+      ),
+    );
+    const called = (method, name) => {
+      if (name === "constructor" || known.has(name) || said.has(name)) return method;
+      left++;
+      return "";
+    };
     parts = parts.map((part) =>
-      part.replace(METHOD, (method, name) => {
-        if (name === "constructor" || known.has(name) || said.has(name)) return method;
-        left++;
-        return "";
-      }),
+      part.replace(METHOD, called).replace(OWN_METHOD, (method, _, name) => called(method, name)),
     );
   }
   return parts;
@@ -170,10 +257,8 @@ let bare;
 /** Both files of three.js as the build gets them. */
 export function bareFiles(read, hall) {
   const [core, renderer] = THREE_FILES.map((file) => read(`node_modules${file}`));
-  return withoutUncalled(
-    [withoutUnusedCore(core), withoutUnusedParts(withoutBuiltInShaders(renderer))],
-    hall,
-  );
+  const bare = withoutUnreached(withoutUnusedParts(withoutBuiltInShaders(renderer)));
+  return withoutUncalled([withoutUnusedCore(core), withoutUnreadDefines(bare, hall)], hall);
 }
 
 /** All that is written for the site, as one text. */
