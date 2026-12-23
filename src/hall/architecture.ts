@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SystemDef } from "../content/types";
 import { AIR_GLSL, type Air } from "./air";
+import { BALANCE } from "./balance";
 import { type Knob, restOf, turn } from "./forms/knob";
 import { FORM_GLSL } from "./forms/motion";
 import { MAX_PARTS, MOTIONS } from "./forms/types";
@@ -46,7 +47,7 @@ attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
-uniform vec2 uSear, uPause[${MAX_NODES}];
+uniform vec2 uSear, uGuest, uPause[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
@@ -455,6 +456,9 @@ void main() {
     vec3 hot = normalize(uTorchAt - p);
     col += TORCH * cone(-hot) * (skin * .5 + .5) * (max(dot(n, hot), 0.) * 1.5 + rim);
   }
+  // One instance has the followed request. The others step back.
+  if (uGuest.y > .004 && k == int(uGuest.x / 9.))
+    col *= mix(1., .3, uGuest.y * step(.5, abs(float(k) * 9. + instanceOf(aSeed.y, floor(s.w + 1e-3)) - uGuest.x)));
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
   col *= 1. - .88 * dark;
@@ -496,31 +500,56 @@ ${AIR_GLSL}
 ${IRIS}
 ${HEART_GLSL}
 ${ALONG_GLSL}
+${STACK}
+${BALANCE}
+uniform vec4 uN[${MAX_NODES}];
+uniform float uTall[${MAX_NODES}];
+uniform vec2 uWho[${MAX_LINKS}]; // the numbers of the nodes at both ends, below 0 for none
 uniform vec3 uEnds[${MAX_LINKS}];
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
 uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, or 2 to 3 for answers that grow old, z lit
 uniform float uT, uMix, uPx, uForm, uAway;
 varying vec4 vC;
+// How far above the middle of this node a call with this lot goes in or out.
+float above(float node, float lot) {
+  int i = int(node + .5);
+  return berth(lot, uN[i].w) * uTall[i] * (1. - uN[i].y);
+}
 void main() {
   int k = int(aLink + .5);
   vec3 a = uA[k], b = uB[k];
   bool rail = position.x < .42;
   float stale = step(1.5, uF[k].y), old = clamp(uF[k].y - 2., 0., 1.);
-  float t = rail ? position.y : fract(position.y + uT * mix(.42, .24, min(uF[k].y, 1.)) * (.8 + .4 * position.z));
+  float rounds = rail ? position.y : position.y + uT * mix(.42, .24, min(uF[k].y, 1.)) * (.8 + .4 * position.z), t = fract(rounds);
   vec3 p = mix(a, b, t);
   float arc = sin(t * 3.1416);
   p.y += arc * mix(.22, .5, stale);
   p.z += arc * mix(.5, .9, stale);
+  // Before a stack the stream splits up, and every call goes into one instance. Its answer to the
+  // next service comes out of there as well.
+  float lands = 0., split = 0.;
+  if (uWho[k].x >= 0.) {
+    float lot = fract(floor(rounds) * .618034 + position.x * 37.7);
+    int into = int(uWho[k].y + .5);
+    float away = enters(1. - t), comes = enters(t);
+    p.y += away * above(uWho[k].x, lot) + comes * above(uWho[k].y, lot);
+    split = away * (1. - 1. / uN[int(uWho[k].x + .5)].w) + comes * (1. - 1. / uN[into].w);
+    // It lights up where it touches the glass.
+    float near = length(p.xz - b.xz) / max(uTall[into] * .62, .01);
+    lands = rail ? 0. : smoothstep(.24, 0., abs(near - 1.)) * step(.5, t) * clamp(uN[into].w - 1., 0., 1.);
+  }
   // The connection swells where the pulse is.
   float beat = uBeat.y > 0. ? along(uEnds[k], a, b, t) : 0.;
-  p += vec3(position.z - .5, fract(position.z * 7.3) - .5, fract(position.z * 13.7) - .5) * ((rail ? .012 : .075) + .16 * beat);
+  p += vec3(position.z - .5, fract(position.z * 7.3) - .5, fract(position.z * 13.7) - .5) * ((rail ? .012 : .075 * (1. - .75 * split)) + .16 * beat);
   p.xy += airAt(p) * .8;
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  float own = (rail ? .014 : .034) + .02 * min(beat, 1.), disc = spread(-mv.z) * .7, thin = own / (own + disc);
+  float own = (rail ? .014 : .034) + .02 * min(beat, 1.) + .05 * lands, disc = spread(-mv.z) * .7, thin = own / (own + disc);
   gl_PointSize = max(1.2, (own + disc) * uPx / -mv.z);
   float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
+  // Fewer calls in each branch, but the same light.
+  vis *= 1. + .9 * split + 1.5 * lands;
   vis += 2.2 * beat;
   // The same light on a larger disc.
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b)) * mix(thin, thin * thin, .6);
@@ -579,6 +608,7 @@ export class Architecture {
   private readonly knobs: [Knob?, Knob?] = [];
   private readonly starts = list(MAX_LINKS, () => new THREE.Vector3());
   private readonly ends = list(MAX_LINKS, () => new THREE.Vector3());
+  private readonly who = list(MAX_LINKS, () => new THREE.Vector2(-1, -1));
   /** The system that stands here: the place of each node, and the way from there to its standby. */
   private def: SystemDef | undefined;
   private homes: THREE.Vector3[] = [];
@@ -628,6 +658,7 @@ export class Architecture {
         ...withAir,
         uA: { value: this.starts },
         uB: { value: this.ends },
+        uWho: { value: this.who },
       },
     );
     this.dust = createDust(uniforms, air, quality.dust);
@@ -789,6 +820,8 @@ export class Architecture {
       const link = def.links[i];
       this.starts[i]!.copy(link ? centre.get(link.from)! : this.ends[i]!.set(0, 0, 0));
       if (link) this.ends[i]!.copy(centre.get(link.to)!);
+      const find = (id: string | undefined) => def.nodes.findIndex((n) => n.id === id);
+      this.who[i]!.set(find(link?.from), find(link?.to));
       this.flow[i]!.set(0, link?.async ? 1 : 0, this.flow[i]!.z);
     }
   }

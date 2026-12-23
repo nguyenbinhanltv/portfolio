@@ -125,6 +125,8 @@ export function createUniforms() {
     uTall: { value: list(MAX_NODES, () => 0) },
     /** 1 for nodes in the light, 0 for those the page is not talking about. */
     uLit: { value: list(MAX_NODES, () => 1) },
+    /** The instance that has the followed request, as 9 times its node plus its number, and how bright. */
+    uGuest: { value: new THREE.Vector2(-9, 0) },
     /** 1 for a shape that somebody looks into, so its glass is open. */
     uOpen: { value: list(MAX_NODES, () => 0) },
     /** The lamps around the wall: brightness and heat. */
