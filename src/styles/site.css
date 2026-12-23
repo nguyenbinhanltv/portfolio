@@ -824,7 +824,7 @@ html:has(#finder[open]) {
 #tell > span {
   color: var(--soft);
 }
-#tell #watch {
+#tell :is(#watch, #dare) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -834,16 +834,20 @@ html:has(#finder[open]) {
   background: none;
   white-space: nowrap;
 }
-#tell #watch:hover {
+#tell :is(#watch, #dare):hover {
   color: var(--hot);
 }
-#watch svg {
+.play-icon {
   width: 14px;
   fill: currentColor;
 }
+#dare svg {
+  width: 14px;
+  stroke: currentColor;
+}
 /* The tour is about the first system. Beside the others, and once there is something to say, it goes. */
-body:not(.opening) #watch,
-#tell:has(p:not(:empty)) #watch,
+body:not(.opening) :is(#watch, #dare),
+#tell:has(p:not(:empty)) :is(#watch, #dare),
 .opening #tell > span {
   display: none !important;
 }
@@ -1390,13 +1394,21 @@ main {
 .rows {
   margin-top: 40px;
 }
-.rows > li > a,
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-top: 1px solid var(--line);
+}
+.rows > li > :first-child {
+  flex: 1;
+}
+.rows > li > a:first-child,
 .rows summary {
   display: flex;
   align-items: baseline;
   gap: 24px;
   padding: 18px 0;
-  border-top: 1px solid var(--line);
   font-size: 18px;
   font-weight: 500;
   line-height: 1.3;
@@ -1428,19 +1440,19 @@ main {
 .rows details > p:last-child {
   padding-bottom: 14px;
 }
+.play {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: none;
+}
 /* The row in hand is the one whose picture stands in the hall. */
 .list li:not(.on) span {
   color: var(--soft);
 }
 .list .on small {
   color: var(--soft);
-}
-.list .more {
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.list .on .more {
-  opacity: 1;
 }
 /* The headings of the full list are quiet: the names below them are what people look for. */
 .group {
@@ -1553,26 +1565,27 @@ main::before {
  * to get there. app/list.ts finds the line from where the first row is.
  */
 .solid.list[data-view] {
+  --top: 30svh;
   align-items: flex-start;
-  padding-top: 30svh;
+  padding-top: var(--top);
   padding-bottom: 50svh;
 }
-/* A link to a heading brings its first row to the line. */
+/* A link to a heading brings it to where the first one stood, and its first row to the line. */
 .list .group {
-  scroll-margin-top: calc(30svh + 67px);
+  scroll-margin-top: calc(var(--top) + 7px);
 }
 @media (max-height: 479px) {
   .solid.list[data-view] {
-    padding-top: 76px;
+    --top: 76px;
   }
   .list .group {
-    scroll-margin-top: 103px;
+    scroll-margin-top: 62px;
   }
 }
 @media (max-aspect-ratio: 17/20) {
   /* The picture stands above, as shots.ts fits it, and rows fade before they cross it. */
   .solid.list[data-view] {
-    padding-top: calc(100svh - 250px);
+    --top: calc(100svh - 250px);
     padding-bottom: 125px;
   }
   .list :is(h1, h2, li, .wrap > p) {
@@ -1583,7 +1596,7 @@ main::before {
   }
   .list .group {
     margin-top: 14px;
-    scroll-margin-top: calc(100svh - 218px);
+    scroll-margin-top: calc(var(--top) - 14px);
   }
 }
 #contact {
@@ -1685,7 +1698,7 @@ main::after {
   .work[data-view] {
     justify-content: flex-start;
     min-height: 0;
-    padding-top: calc(100svh - 255px);
+    padding-top: calc(100svh - 280px);
   }
   .live.inside > div {
     width: 100%;
@@ -1736,6 +1749,25 @@ main::after {
   }
   .choosing #tell {
     visibility: visible;
+  }
+  @media (max-width: 480px) {
+    /* Three ways in fill the row. After an outage its replay takes the place of the tour. */
+    #tell:not(:has(p:not(:empty))) {
+      gap: 12px;
+    }
+    #tell:not(:has(p:not(:empty))) button:first-child {
+      width: auto;
+      padding: 0 16px;
+    }
+    #print,
+    #tell:has(~ .extras #replay:not([hidden])) #watch {
+      display: none !important;
+    }
+  }
+  @media (max-width: 359px) {
+    #dare svg {
+      display: none;
+    }
   }
   /* Words need the whole row. */
   #tell:has(p:not(:empty)) + .extras {
@@ -1952,7 +1984,7 @@ main::after {
   .rows {
     margin-top: 16px;
   }
-  .rows > li > a,
+  .rows > li > a:first-child,
   .rows summary {
     gap: 12px;
     padding: 9px 0;

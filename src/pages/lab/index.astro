@@ -2,11 +2,9 @@
 import { getCollection } from "astro:content";
 import { formOf, grouped } from "../../content/project";
 import { listPage } from "../../content/schema";
+import ListHead from "../../layouts/ListHead.astro";
 import Page from "../../layouts/Page.astro";
 import Rows from "../../layouts/Rows.astro";
-
-/** Beyond this the headings are too far apart to find by scrolling, so the page starts with links. */
-const MANY = 12;
 
 const groups = grouped(await getCollection("lab"));
 const all = groups.flatMap(([, projects]) => projects);
@@ -37,14 +35,10 @@ const form = all[0] && formOf(all[0].data);
     data-project={all[0]?.id}
   >
     <div class="wrap">
-      <h1>Lab</h1>
-      {all.length > MANY && (
-        <p class="actions">
-          {groups.map(([heading]) => (
-            <a href={`#${heading.toLowerCase()}`}>{heading}</a>
-          ))}
-        </p>
-      )}
+      <ListHead
+        title="Lab"
+        ways={groups.map(([name]) => ({ name, href: `#${name.toLowerCase()}` }))}
+      />
       {groups.map(([heading, projects]) => (
         <>
           <h2 class="group" id={heading.toLowerCase()}>
@@ -56,3 +50,11 @@ const form = all[0] && formOf(all[0].data);
     </div>
   </section>
 </Page>
+<style is:global>
+  /* All that there is on one screen of a laptop, for whoever looks for something to play. */
+  @media (min-width: 861px) and (min-height: 480px) {
+    .solid.list[data-view="lab"][id] {
+      --top: 22svh;
+    }
+  }
+</style>

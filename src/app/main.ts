@@ -44,8 +44,7 @@ import { holding } from "./holding";
 import { openAhead } from "./ahead";
 import { Finder } from "./finder";
 import type { KnobBar } from "./knob";
-import type { Tour } from "./tour";
-import { ProjectList } from "./list";
+import type { ProjectList } from "./list";
 import { litBy } from "./lit";
 import { markOf } from "./mark";
 import { Pour } from "./pour";
@@ -88,7 +87,8 @@ let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
 let lists: ProjectList[] = [];
 let knob: KnobBar | undefined;
-let tour: Tour | undefined;
+/** What takes the place of the title for a while: the tour, or the challenge. */
+let act: { step(seconds: number): void; end(): void; hit?(id: string): void } | undefined;
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
 let focus: string[] = [];
@@ -268,6 +268,7 @@ function reconnect(id: string): void {
 function press(id: string | undefined, y?: number): void {
   // What was cannot be changed.
   if (replay) return endReplay();
+  if (id && act?.hit) return act.hit(id);
   if (!id) hall?.leave();
   else if (hall && isStart(id)) {
     hall.ride(id);
@@ -382,33 +383,53 @@ function fall(seconds: number): void {
   else if (saved.length > 0) due = { slug, ids: [], saved, seconds: SEEN_FALLING };
 }
 
-/** The tour through an outage, for whoever would rather watch than press. Its code comes with the click. */
-async function guide(): Promise<void> {
-  const { Tour } = await import("./tour");
-  if (tour || !world || !current || !("opening" in current.dataset)) return;
+/**
+ * The tour through an outage, for whoever would rather watch than press, and the challenge, for whoever
+ * would rather press. Their code comes with the click.
+ */
+async function begin(
+  code: Promise<typeof import("./tour") | typeof import("./challenge")>,
+  goal = 0,
+) {
+  const acts = await code;
+  if (act || !world || !current || !("opening" in current.dataset)) return;
+  // Without shapes there is nothing to hit.
+  if (stills && "Challenge" in acts) return;
   const before = { ...controls };
+  const title = current.firstElementChild!;
+  const over = () => {
+    act = undefined;
+    play(STANDARD);
+    setControls(before);
+    // Nobody has to wait for the story to end.
+    for (const { id } of world!.def.nodes) if (canMend(world!.nodes[id]!)) drop(id);
+    shine([]);
+    // What happened meanwhile has been told.
+    teller.meet(world!);
+  };
   hall?.leave();
   play(STANDARD);
-  tour = new Tour(
-    world,
-    dock,
-    current.firstElementChild!,
-    { controls, setLoad, drop, light: shine },
-    (still) => hall && (hall.halted = still),
-    () => {
-      tour = undefined;
-      setControls(before);
-      // Nobody has to wait for the story to end.
-      for (const { id } of world!.def.nodes) if (canMend(world!.nodes[id]!)) drop(id);
-      shine([]);
-    },
-  );
+  if ("Tour" in acts) {
+    const halt = (still: boolean) => hall && (hall.halted = still);
+    const hands = { controls, setLoad, drop, light: shine };
+    act = new acts.Tour(world, dock, title, hands, halt, over);
+  } else {
+    const reset = () => {
+      play({ ...STANDARD, ...acts.RULES });
+      tape = new Tape(world!);
+    };
+    const fists = { strike, cut: reconnect, reset };
+    act = new acts.Challenge(world, dock, title, fists, touch ? "Tap" : "Click", goal, over);
+  }
 }
-byId("watch").addEventListener("click", () => void guide());
+byId("watch").addEventListener("click", () => void begin(import("./tour")));
+byId("dare").addEventListener("click", () => void begin(import("./challenge")));
 
 /** Plays the scene of the address, if it has one. */
 function playAddress(seconds: number): void {
-  if (location.hash === "#tour") return void guide();
+  if (location.hash === "#tour") return void begin(import("./tour"));
+  const [dare, goal] = /^#challenge(?:=(\d{1,4}))?$/.exec(location.hash) ?? [];
+  if (dare) return void begin(import("./challenge"), Number(goal ?? 0));
   const scene = readScene(location.hash);
   if (!scene) return;
   if (scene.section) {
@@ -761,7 +782,7 @@ function live(seconds: number): void {
   if (hall?.mending) hasten(world, hall.mending, seconds);
   if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
-  if (!hall || hall.standing) tour?.step(seconds);
+  if (!hall || hall.standing) act?.step(seconds);
   teller.step(controls, seconds);
   twin?.step(controls, seconds);
   if (twin?.over) mirror(undefined);
@@ -899,7 +920,7 @@ function follow(): void {
   if (!section || section === current) return;
   current = section;
   lookAhead();
-  if (!("opening" in section.dataset)) tour?.end();
+  if (!("opening" in section.dataset)) act?.end();
 
   const slug = section.dataset.system;
   // A list is read like the last sections: no names and no controls next to it.
@@ -1002,6 +1023,16 @@ const clips = new IntersectionObserver(
   { threshold: 0.3 },
 );
 
+/** Lists stand further down on the front page, so their code comes with the first touch. */
+async function readLists(): Promise<void> {
+  const long = sections.filter((s) => s.querySelector(".rows"));
+  if (!long.length || lists.length) return;
+  const { ProjectList } = await import("./list");
+  if (!long[0]!.isConnected || lists.length) return;
+  lists = long.map((s) => new ProjectList(s, stage, reducedMotion, present));
+  for (const list of lists) list.scroll();
+}
+
 function mount(): void {
   covered.disconnect();
   clips.disconnect();
@@ -1015,9 +1046,8 @@ function mount(): void {
   headings = all("h1, h2");
   sentences = all(".brief");
   current = undefined;
-  lists = sections
-    .filter((s) => s.querySelector(".rows"))
-    .map((s) => new ProjectList(s, stage, reducedMotion, present));
+  lists = [];
+  if (stirred || sections.some((s) => s.matches(".list"))) void readLists();
   const bar = document.getElementById("knob");
   hall?.turn(undefined);
   knob = undefined;
@@ -1123,6 +1153,7 @@ for (const sign of ["pointermove", "pointerdown", "keydown", "wheel", "scroll"])
       stirred = true;
       teller.prepare();
       lookAhead();
+      void readLists();
     },
     { once: true, passive: true },
   );
@@ -1220,8 +1251,9 @@ async function openHall(): Promise<void> {
   } catch (error) {
     // No WebGL: the text, the controls and the numbers still work.
     console.warn("The 3D hall could not start.", error);
-    labels.hidden = true;
+    labels.hidden = byId("dare").hidden = true;
     stills = true;
+    if (act?.hit) act.end();
     teller.learned();
     if (current.dataset.place === "shaft") still("about");
     else still("opening" in current.dataset ? "home" : world.def.slug);

@@ -31,6 +31,8 @@ export class ProjectList {
   private readonly lines: HTMLElement[];
   /** A pointer or the keyboard holds a row, so scrolling does not take it away. */
   private held = false;
+  /** After a link to a heading, rows pass below a pointer that rests. That is not pointing at one. */
+  private jumped = false;
   private timer = 0;
 
   constructor(
@@ -45,9 +47,15 @@ export class ProjectList {
     const rowOf = (e: Event) => (e.target as Element).closest<HTMLElement>(ROW);
     section.addEventListener("pointerover", (e) => {
       const row = rowOf(e);
-      if (!row) return;
+      if (!row || this.jumped) return;
       this.held = e.pointerType !== "touch";
       this.choose(row);
+    });
+    section.addEventListener("pointermove", () => (this.jumped = false));
+    section.addEventListener("click", (e) => {
+      if (!(e.target as Element).closest('[href^="#"]')) return;
+      this.jumped = true;
+      this.held = false;
     });
     section.addEventListener("pointerleave", () => (this.held = false));
     section.addEventListener("focusin", (e) => {

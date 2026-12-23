@@ -8,6 +8,7 @@ import type { FormInfo } from "../../hall/forms/types";
 import Go from "../../layouts/Go.astro";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
+import PlayIcon from "../../layouts/PlayIcon.astro";
 import Stops from "../../layouts/Stops.astro";
 import { nameOf } from "../../app/scene";
 
@@ -75,14 +76,17 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
-      <Facts facts={facts} />
       {links.length > 0 && (
         <p class="actions">
-          {links.map(({ label, href }) => (
-            <a href={href}>{label}</a>
+          {links.map(({ label, href }, i) => (
+            <a class:list={{ cta: i === 0 }} href={href}>
+              {label === "Play" && <PlayIcon />}
+              {label}
+            </a>
           ))}
         </p>
       )}
+      <Facts facts={facts} />
     </div>
   </section>
 
@@ -193,3 +197,9 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     </section>
   )}
 </Page>
+<style>
+  .actions .cta {
+    gap: 8px;
+    text-decoration: none;
+  }
+</style>

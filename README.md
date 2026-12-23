@@ -134,6 +134,18 @@ played back: it drives the same simulation, reads its numbers from there, and `t
 every sentence against it, also for somebody who presses "Next" all the time. It can be paused, and it
 ends with Escape, a scroll, or a hand on the system. [`/#tour`](https://alandev.io.vn/#tour) starts it.
 
+## The challenge
+
+"3-hit challenge" beside the tour asks the opposite question: can you make claims fail? The load is the
+same for everybody, there are three hits and thirty seconds from the first one, and the page counts the
+claims that fail. One hit does very little, wherever it lands. Two on the same part, or on a service
+whose queue is gone, do a lot.
+
+`src/app/round.ts` holds the rules and is plain code on top of the simulation: `round.test.ts` plays it
+with real hits and checks what the words promise. `src/app/challenge.ts` puts it on the page, and is
+loaded with the click. A result can be sent as a link: [`/#challenge=412`](https://alandev.io.vn/#challenge=412)
+starts with "Somebody made 412 claims fail".
+
 ## Send someone a scene
 
 What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). In the rain, drops gather on the lens as well and run down it (`src/hall/drops.ts`). It can be written by hand too:
@@ -182,6 +194,8 @@ How much it shows depends on how much you write:
 | and `steps`                            | A page of its own, told step by step                        |
 | and `pictures`, `clip`, `proof`        | What it looks like when it runs, and results they can check |
 | and `featured: 1` to `3` (needs steps) | A place on the home page                                    |
+
+The list shows the first sentence of the summary, so let that one say what the project is. A link with the label `Play` becomes a button in the list and on the page.
 
 The dust gathers into the default shape of its `kind`. Name another one with `form`, and light its `parts` in a step. The names are in `src/hall/forms`. Pictures live beside `index.md`. Clips are 6 to 12 seconds, silent, under 2 MB, and live outside this repository.
 
