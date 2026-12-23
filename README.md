@@ -119,6 +119,14 @@ Whoever has never looked inside a system sees shapes fall and numbers change. Th
 
 The line on the water ("Without the queue 60%") looks for a free place between the names, the words and the controls (`src/app/room.ts`).
 
+## What if it fails?
+
+Every project page has a table of its parts: what catches the loss of each, and what share of the work is lost. A press on a row shows it in the hall.
+
+- `src/content/losses.ts` runs the simulation for each row while the site is built, at the load that every visitor finds, and reads the result from the same `Story` that speaks in the hall. So the table and the words agree.
+- `src/app/parts.ts` is the code behind the rows, the drill, and the button of each step. It asks the page with an event called `break`, and `src/app/main.ts` does it.
+- On upright phones the camera steps back for the table. A section asks for that with `data-view="warranty+table"`.
+
 ## Search, and the first message
 
 A result of the search leads to the part of the page that says it, and the words that were typed are lit there. `says` in `src/content/places.ts` holds each line with the name of its part. A sentence about what a tool was used for goes before the list that only names it (`src/app/find.ts`).
@@ -174,7 +182,7 @@ Services go by the names on their labels, in lower case with hyphens. `?hour=18`
 
 ## Add a system
 
-Add an entry to `src/content/systems.ts`. On the home page it shows `tag`, the one technical word over the title, and `brief`, one line with the role, the size of the team and the scale. `work` is what goes through the system, in the plural ("claims"), and `breaks` is what the button breaks. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
+Add an entry to `src/content/systems.ts`. On the home page it shows `tag`, the one technical word over the title, and `brief`, one line with the role, the size of the team and the scale. `work` is what goes through the system, in the plural ("claims"), and `breaks` is what the button breaks. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. It also names what its button breaks, `breaks`, and what that button says, `action`. The table "What if it fails?" is measured, not written: `src/content/losses.ts` takes down every part once while the site is built. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
 
 `decisions` is empty for every project on purpose. The section appears on a project page once real decisions are written there.
 

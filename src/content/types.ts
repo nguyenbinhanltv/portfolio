@@ -42,6 +42,13 @@ export interface Step {
   nodes: string[];
 }
 
+/** A step on the page of a system has a button that breaks what it speaks of. */
+export interface SystemStep extends Step {
+  breaks: Break;
+  /** What the button says, in three words at most. */
+  action: string;
+}
+
 export interface Decision {
   chose: string;
   over: string;
@@ -76,7 +83,7 @@ export interface SystemPage extends SystemDef {
   summary: string;
   facts: [term: string, detail: string][];
   /** How the system works, in reading order. Facts only, taken from the public CV. */
-  steps: Step[];
+  steps: SystemStep[];
   /** Shown on the project page once filled in. Leave empty rather than guess. */
   decisions: Decision[];
   scenario: Scenario;

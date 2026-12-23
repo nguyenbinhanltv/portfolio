@@ -66,6 +66,23 @@ describe("shots", () => {
     ]);
   });
 
+  it("steps back for a table on phones, and stands where it was on laptops", () => {
+    const table = { from: "warranty+table", to: "warranty+table", blend: 0, textBeside: true };
+    const plain = { ...table, from: "warranty", to: "warranty" };
+    const laptop = { width: 1280, height: 720, layout: "wide" } as const;
+    expect(poseFor(table, laptop)).toEqual(poseFor(plain, laptop));
+    for (const [width, height, words] of [
+      [390, 844, 398],
+      [375, 667, 333],
+    ] as const) {
+      const pose = poseFor(table, { width, height, layout: "tall" });
+      const scale = height / (2 * pose.back * Math.tan((pose.fov * Math.PI) / 360));
+      const middle = (0.5 - pose.lift) * height + 0.45 * scale;
+      expect(middle + 3.65 * scale).toBeLessThanOrEqual(height - words + 1);
+      expect(pose.back).toBeGreaterThan(poseFor(plain, { width, height, layout: "tall" }).back);
+    }
+  });
+
   it("keeps the system above the words on every phone", () => {
     for (const [width, height, hidden] of [
       [390, 844, 0],

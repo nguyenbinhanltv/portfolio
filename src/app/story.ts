@@ -14,7 +14,7 @@ export interface Line {
   /** What to try next. */
   next?: string | undefined;
 }
-interface News extends Line {
+export interface News extends Line {
   /** The same key means that it is still the same news. */
   key: string;
   /** Whether something is down, coming back, or everything is over and there is only a result. */
@@ -45,7 +45,7 @@ const MORE = 1.5;
 const MANY = 50;
 
 /** Whether there are several of them, as far as grammar goes. */
-const several = (label: string) => /s$/.test(label) && !/Redis$/.test(label);
+export const several = (label: string) => /s$/.test(label) && !/Redis$/.test(label);
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 /** Rounded, because nobody needs the last digit of a sentence. */
 const time = (s: number) =>
@@ -125,7 +125,7 @@ export class Story {
   }
 
   /** What there is to say now, or nothing while all is well. */
-  step(controls: Controls, dt: number): Line | undefined {
+  step(controls: Controls, dt: number): News | undefined {
     const acted = this.notice(controls, dt);
     const news = this.news();
     const { shown } = this;
@@ -142,6 +142,12 @@ export class Story {
       this.outage = this.pressure = this.wiring = this.shown = this.staged = undefined;
     }
     return this.shown;
+  }
+
+  /** The share of the work that has failed since the outage began, in percent. */
+  get lost(): number {
+    const { came, failed } = this.outage ?? { came: 0, failed: 0 };
+    return came > 0 ? (100 * failed) / came : 0;
   }
 
   /** Looks for what has changed. Returns whether somebody did something. */
@@ -253,7 +259,7 @@ export class Story {
     return undefined;
   }
 
-  private ofOutage({ id, came, failed, waited, one, saved, back }: Outage): News {
+  private ofOutage({ id, waited, one, saved, back }: Outage): News {
     const { def, nodes, sync, success, waiting } = this.world;
     const s = nodes[id]!;
     const { label, kind } = def.nodes.find((n) => n.id === id)!;
@@ -329,7 +335,7 @@ export class Story {
         : late
           ? `${label} ${are} back.`
           : "Back to normal.";
-    const share = (100 * failed) / came;
+    const share = this.lost;
     const verdict =
       share < 0.1
         ? `No ${all.replace(/s$/, "")} failed.`
