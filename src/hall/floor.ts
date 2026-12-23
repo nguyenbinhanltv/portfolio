@@ -4,11 +4,13 @@ import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
 import { seededRandom } from "./random";
 import type { Uniforms } from "./uniforms";
 import { BASIN, Water, WATER_GLSL } from "./water";
+import { WHIRL_GLSL } from "./whirl";
 
 const fragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
 ${WATER_GLSL}
+${WHIRL_GLSL}
 uniform sampler2D tReflection;
 uniform vec2 uRes;
 void main() {
@@ -31,6 +33,7 @@ void main() {
   vec2 n = relief * .030 * (1. - wet);
   n += (vec2(ns(p * 2. + uT * .25), ns(p * 2. - uT * .2)) - .5) * mix(.0025, .006, water);
   vec2 slope = water > 0. ? slopeAt(p) : vec2(0.);
+  if (uWhirl > 0. && water > 0.) slope += whirlSlope(p);
   // From above, the same slope moves the mirror image further.
   n += slope * mix(.14, .42, clamp(v.y, 0., 1.));
 

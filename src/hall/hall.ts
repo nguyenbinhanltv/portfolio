@@ -53,6 +53,7 @@ import { Iris } from "./iris";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { mendedOf, seenOf, storeysOf } from "./outline";
+import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Rain, rainAt, SET_IN } from "./rain";
@@ -66,6 +67,7 @@ import {
   gathered,
   leanTo,
   lookBack,
+  overlook,
   type Pose,
   poseFor,
   poseOnPaper,
@@ -198,6 +200,7 @@ export class Hall {
   private readonly scar: Scar;
   private readonly sear: Sear;
   private readonly knot: Knot;
+  private readonly whirl: Whirl;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
   private readonly blaze: Blaze;
@@ -341,6 +344,7 @@ export class Hall {
     this.sear = new Sear(this.uniforms, reducedMotion);
     this.iris = new Iris(this.uniforms);
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
+    this.whirl = new Whirl(this.uniforms);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
@@ -483,6 +487,7 @@ export class Hall {
     this.trace(undefined);
     this.leave();
     this.knot.clear();
+    this.whirl.clear();
     this.sear.clear();
     if (morph) {
       this.gates.clear();
@@ -863,13 +868,16 @@ export class Hall {
     this.readWorld(dt);
     this.knot.step(dt, this.world);
     this.sear.step(dt, this.world, this.story !== undefined);
+    // It keeps turning for as long as nobody comes up, so it is not for visitors who want it calm.
+    if (!this.options.reducedMotion && this.whirl.step(dt, this.world, this.story))
+      this.floor.water.drop(0, 0, uniforms.uT.value, 1.6);
     this.gather(dt);
     this.gates.step(dt, this.world, this.layout, (x, z) =>
       this.floor.water.drop(x, z, uniforms.uT.value, 0.4),
     );
     this.blaze.step(
       dt,
-      [this.gates.fire, this.knot.fire, this.sear.fire, this.scar.fire],
+      [this.gates.fire, this.knot.fire, this.sear.fire, this.scar.fire, this.whirl.fire],
       this.world,
       this.layout,
     );
@@ -898,7 +906,9 @@ export class Hall {
     const { def, nodes } = this.world;
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
-    this.torch.step(real, dark, this.pointing ? this.pointer : undefined, camera);
+    // The embers are light enough. A torch that wanders by itself would only wash out the words.
+    const needed = this.pointing ? 1 : 1 - 0.8 * this.whirl.level;
+    this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
     this.blueprint.step(real, this.pointer, camera, this.storm.since);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
@@ -1235,7 +1245,7 @@ export class Hall {
       const { to } = this.world.def.links.find((l) => l.from === this.squeezing)!;
       return this.closeTo(to, SPACE_SQUEEZE);
     }
-    const pose = poseFor(this.view, this);
+    const pose = overlook(poseFor(this.view, this), this.whirl.level, this.layout);
     if (this.recalled && !this.options.reducedMotion) {
       const { seconds, side } = this.returning;
       return lookBack(pose, this.place(this.recalled), side, seconds, this.layout);

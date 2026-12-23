@@ -24,3 +24,18 @@ export function readSteps(
   }
   return out;
 }
+
+/** Reads bytes that art/pack.py stored column by column, back into rows. */
+export function readColumns(
+  data: ArrayBuffer,
+  [at, count]: readonly [at: number, count: number],
+  size: number,
+  type: Int8ArrayConstructor | Uint8ArrayConstructor,
+): Int8Array | Uint8Array {
+  const columns = new type(data, at, count);
+  const out = new type(count);
+  const rows = count / size;
+  for (let k = 0; k < size; k++)
+    for (let i = 0; i < rows; i++) out[i * size + k] = columns[k * rows + i]!;
+  return out;
+}

@@ -57,6 +57,8 @@ export function createUniforms() {
     uRise: { value: list(MAX_NODES, () => 1) },
     /** The outline that keeps the place of a fallen shape: how much is seen, the share mended, storeys. */
     uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
+    /** 1: what lies on the water turns as one slow spiral. See whirl.ts. */
+    uWhirl: { value: 0 },
     /** The share of a fallen shape that a hand has put back into its outline. */
     uMend: { value: list(MAX_NODES, () => 0) },
     /**

@@ -28,6 +28,7 @@ import { berthOf, FLIGHT, NEARER } from "./standby";
 import { SHOCK_GLSL } from "./shock";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 import { WATER_GLSL } from "./water";
+import { WHIRL_GLSL } from "./whirl";
 
 const matterVertex = /* glsl */ `
 ${HALL}
@@ -54,6 +55,7 @@ varying vec4 vC;
 ${FORM_GLSL}
 ${TOWER_GLSL}
 ${WATER_GLSL}
+${WHIRL_GLSL}
 ${SHOCK_GLSL}
 // The same arc that the traffic takes.
 vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
@@ -237,8 +239,18 @@ void main() {
   float down = clamp(s.y * 1.5 - aSeed.x * .5, 0., 1.);
   down *= down;
   vec3 ground = vec3(c.x + rd.x * 2.4 * (.4 + aSeed.w), .02 + aSeed.y * .05, c.z + rd.z * 2.4 * (.4 + aSeed.w));
-  float wet = 0., shed = 1., stirred = 0.;
+  float wet = 0., shed = 1., stirred = 0., adrift = 0., inward = 0., core = 0.;
   if (down > 0.) {
+    if (uWhirl > 0.) {
+      vec3 place = whirl(aSeed, core);
+      adrift = clamp(uWhirl * 1.6 - fract(aSeed.w * 23.) * .6, 0., 1.);
+      adrift = adrift * adrift * (3. - 2. * adrift);
+      inward = place.z;
+      ground.xz = mix(ground.xz, place.xy, adrift);
+      // It starts at the end of an arm and goes out in the middle.
+      shed = mix(1., smoothstep(0., .05, inward) * smoothstep(1., .97, inward), adrift);
+      adrift *= down;
+    }
     // It floats. When another shape falls, the ring throws it up once more.
     vec4 toss = thrown(ground.xz, k, fract(aSeed.z * 43.));
     ground += toss.xyz;
@@ -278,7 +290,7 @@ void main() {
       float fall = min(run, 1.);
       home.y = mix(max(c.y - tall * .5 - under, .02), .02, fall * fall);
       // Spent drops come back unseen, in their place on the shape.
-      shed = 1. - smoothstep(.85, 1., run) + smoothstep(1.2, 1.7, run);
+      shed *= 1. - smoothstep(.85, 1., run) + smoothstep(1.2, 1.7, run);
       if (run > 1.2) home = c + l - vec3(0., under, 0.);
     }
     p = mix(p, mix(ground, home, together), (1. - stands) * (1. - away));
@@ -377,6 +389,12 @@ void main() {
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
   // What is on its way back glows.
   col += vec3(.60, .80, 1.) * sin(mend * 3.1416) * (.6 + 2.4 * aSeed.w * aSeed.w);
+  // Along the arms they glow, the hotter the nearer they are to the middle.
+  if (adrift > 0.) {
+    vec3 heat = mix(vec3(1., .10, .02), vec3(1., .50, .16), clamp(inward * 1.5 - .35 + core * .25, 0., 1.));
+    float glow = .10 + 1.5 * core * core * core * fract(aSeed.x * 17.) + 1.1 * smoothstep(.72, 1., inward);
+    col = mix(col, heat * glow * (.8 + .4 * twinkle), adrift * .9);
+  }
   // Embers glow up as the ring stirs them.
   col += vec3(1., .36, .08) * stirred * (.2 + 5. * aSeed.y * aSeed.y * aSeed.y);
   // The waterline catches the light.

@@ -233,6 +233,18 @@ export function leanTo(pose: Pose, middle: { x: number; y: number }): Pose {
   };
 }
 
+/** Rises to look down on the basin, where everything lies. `level` is 0 to 1. */
+export function overlook(pose: Pose, level: number, layout: Layout): Pose {
+  if (level <= 0) return pose;
+  // Shots from above are there already.
+  const climb = Math.max(0, 5.4 - pose.height) * (layout === "side" ? 0.45 : 0.7);
+  return {
+    ...pose,
+    height: pose.height + climb * level,
+    look: mix(pose.look, Math.min(pose.look, 2.5), level * (layout === "wide" ? 1 : 0.4)),
+  };
+}
+
 /** Seconds in which the camera walks from the far side toward the middle, while an outage plays again. */
 const WALK = 13;
 
