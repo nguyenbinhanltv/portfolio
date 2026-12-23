@@ -60,6 +60,7 @@ import { Heart } from "./heart";
 import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
+import { Projectors } from "./projectors";
 import { Rain, rainAt, SET_IN } from "./rain";
 import { createRoom, SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
@@ -204,6 +205,7 @@ export class Hall {
   private readonly governor: Governor;
   private readonly lamps: Lamps;
   private readonly shock: Shock;
+  private readonly projectors: Projectors;
   private readonly rain: Rain;
   private readonly storm: Storm;
   private readonly scar: Scar;
@@ -355,6 +357,7 @@ export class Hall {
       this.floor.water.surface,
     );
     this.shock = new Shock(this.uniforms);
+    this.projectors = new Projectors(this.uniforms);
     this.rain = new Rain(this.uniforms, this.quality.rain);
     this.storm = new Storm(this.uniforms);
     const wisps = coarsePointer ? 9 : 18;
@@ -382,6 +385,7 @@ export class Hall {
       createRoom(this.uniforms, options.assets),
       this.floor.mesh,
       this.architecture.group,
+      this.projectors.mesh,
       this.rain.mesh,
       this.storm.mesh,
       this.charge.mesh,
@@ -463,8 +467,14 @@ export class Hall {
     // The browser is busy with these. In between, one thing at a time, so the page never stands still.
     await breathe();
     renderer.setRenderTarget(post.main);
-    const rest: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
+    // What nobody sees yet, like lightning or a knot of calls, comes later: some visits never need it.
+    const [seen, unseen] = [true, false].map((v) => parts.filter((o) => o.visible === v)) as [
+      THREE.Object3D[],
+      THREE.Object3D[],
+    ];
+    const rest: Promise<unknown>[] = seen.map((o) => renderer.compileAsync(o, camera, scene));
     rest.push(floor.water.compile(renderer));
+    const spare = unseen.map((o) => renderer.compileAsync(o, camera, scene));
     await breathe();
     if (this.architecture.empty) this.architecture.show(this.world.def, this.layout, false);
     await Promise.all(sketch);
@@ -487,23 +497,37 @@ export class Hall {
     // The last shapes may still be on their way, so they come last here as well.
     const { late, whole } = this.options.assets;
     const isLate = (o: THREE.Object3D) => Number(late.has((o as THREE.Mesh).geometry));
-    parts.sort((a, b) => isLate(a) - isLate(b));
-    for (const part of parts) {
+    seen.sort((a, b) => isLate(a) - isLate(b));
+    for (const part of seen) {
       if (isLate(part)) await whole;
-      const { visible } = part;
-      part.visible = true;
-      renderer.setRenderTarget(post.main);
-      renderer.render(part, everything);
-      part.visible = visible;
-      await breathe();
-      part.visible = true;
-      floor.prime(renderer, part, everything);
-      part.visible = visible;
-      await breathe();
+      await this.prime(part, everything);
     }
     camera.layers.enableAll();
     this.warm = true;
     this.open();
+
+    // The hall stands. This goes on between its pictures.
+    await Promise.all(spare);
+    for (const part of unseen) await this.prime(part, everything);
+  }
+
+  /** Draws a thing for the first time, where nobody looks: once for the hall, and once for the mirror. */
+  private async prime(part: THREE.Object3D, everything: THREE.PerspectiveCamera): Promise<void> {
+    const { renderer, post, floor } = this;
+    const once = (draw: () => void) => {
+      const { visible } = part;
+      part.visible = true;
+      draw();
+      part.visible = visible;
+      // The picture in the mirror is gone. Some computers would only draw the next one in a while.
+      this.mirrored = false;
+      return breathe();
+    };
+    await once(() => {
+      renderer.setRenderTarget(post.main);
+      renderer.render(part, everything);
+    });
+    await once(() => floor.prime(renderer, part, everything));
   }
 
   /** Swaps in another world. A different system morphs, a reset of the same one does not. */
@@ -1016,6 +1040,7 @@ export class Hall {
     // The embers are light enough. A torch that wanders by itself would only wash out the words.
     const needed = this.pointing ? 1 : 1 - 0.8 * this.whirl.level;
     this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
+    this.projectors.step(dt, def.nodes.length, this.layout);
     this.blueprint.step(real, this.pointer, camera, this.storm.since);
     if (!this.options.reducedMotion) {
       const { uRain } = uniforms;
