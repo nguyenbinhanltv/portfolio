@@ -129,6 +129,11 @@ export function createUniforms() {
     uDeep: { value: 0 },
     /** 1 where leaves hang close to the lens. Phones have no picture to spare for that. */
     uNear: { value: 0 },
+    /** How many files on the shelves stand for a waiting job. */
+    uFiled: { value: 0 },
+    /** Between two buildings: how dark the picture is, where the camera flies to, and how fast. */
+    uVeil: { value: 0 },
+    uRush: { value: new THREE.Vector3(0.5, 0.5, 0) },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },
     /** A hand in the light: how much it counts for each shape, and the line of sight. See shade.ts. */

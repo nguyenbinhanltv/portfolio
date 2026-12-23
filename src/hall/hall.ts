@@ -5,6 +5,7 @@ import {
   canSqueeze,
   fallbackOf,
   hasStandby,
+  JOBS_PER_UNIT,
   RETRY,
   type NodeState,
   type World,
@@ -26,11 +27,11 @@ import {
   troubled,
 } from "./arrival";
 import { Architecture } from "./architecture";
-import type { HallAssets } from "./assets";
+import type { HallAssets, Shared } from "./assets";
 import { Blaze } from "./blaze";
 import { Charge } from "./charge";
 import { Crowd } from "./crowd";
-import { doorInView, lightDoors } from "./doors";
+import { doorInView, DOORS, lightAt, lightDoors } from "./doors";
 import { Floor } from "./floor";
 import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
@@ -62,6 +63,8 @@ import { Heart } from "./heart";
 import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
+import { Passage } from "./passage";
+import { doorTo, type PlaceName } from "./buildings";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN, soak } from "./rain";
@@ -84,6 +87,7 @@ import {
   Rig,
   atTheWater,
   standStill,
+  travel,
   type View,
 } from "./shots";
 import { Spark } from "./spark";
@@ -92,6 +96,7 @@ import { Scar } from "./scar";
 import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
+import { mouthFor, Stand, Trip } from "./trip";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
 import { Surroundings } from "./surroundings";
@@ -110,7 +115,7 @@ export interface HallOptions {
   coarsePointer: boolean;
   reducedMotion: boolean;
   /** The building where the visit begins, and what it is made of. */
-  place: string;
+  place: PlaceName;
   assets: HallAssets;
   world: World;
   /** Other systems the reader can scroll to on this page. */
@@ -196,6 +201,13 @@ function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
 }
 
+const HALL_ONLY = ["hall", "hall"] as const;
+/** Seconds after a page change in which the camera still sets out for another building. */
+const PATIENCE = 0.6;
+/** Seconds until the picture is dark, when the building changes without a way. */
+const DIMS = 0.3;
+/** Metres a second at which the picture is drawn out the most. */
+const RUSH = 45;
 /** Seconds of the opening that show nothing but lines. */
 const LINES_ONLY = 0.8;
 /** Metres. Nothing comes this close to the camera, and depth is stored in few steps. See post.ts. */
@@ -302,9 +314,24 @@ export class Hall {
   hidden = 0;
 
   private readonly rig: Rig;
+  /** The way between two buildings, while the camera is on it. */
+  private trip: Trip | undefined;
+  private readonly passage: Passage;
+  /** Those that could be entered without a pause. */
+  private readonly prepared = new Set<PlaceName>();
+  /** Where the page wants the visitor to be, and for how many seconds already. */
+  private wish: { place: PlaceName; seconds: number };
+  /** A change of the building in the dark, for when there is no time or no wish for a way. */
+  private blink: { to: PlaceName; seconds: number } | undefined;
+  /** Where the camera left from, if the page has changed. */
+  private leftFrom: Stand | undefined;
+  private readonly stands = { start: new Stand(), end: new Stand(), now: new Stand() };
   /** What the visitor adds to the shot by dragging. */
   readonly orbit: Orbit;
   private readonly target = new THREE.Vector3();
+  /** Where the camera was one picture ago, and how that was moved on the screen. */
+  private readonly before = new THREE.Vector3();
+  private readonly cut = { shift: 0, lift: 0 };
   private readonly mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   private readonly pointer = new THREE.Vector2();
   /** Whether somebody points somewhere. */
@@ -387,6 +414,9 @@ export class Hall {
     this.surroundings = new Surroundings(this.uniforms, this.floor);
     this.surroundings.add(options.place, options.assets);
     this.surroundings.enter(options.place);
+    this.prepared.add(options.place);
+    this.wish = { place: options.place, seconds: 0 };
+    this.passage = new Passage(this.uniforms, options.assets.textures.tConcrete);
     this.architecture = new Architecture(
       this.uniforms,
       this.air,
@@ -424,6 +454,7 @@ export class Hall {
     );
     this.scene.add(
       this.surroundings.group,
+      this.passage.group,
       this.floor.mesh,
       this.architecture.group,
       this.projectors.mesh,
@@ -454,6 +485,9 @@ export class Hall {
     for (const sign of ["pointermove", "pointerdown", "keydown", "scroll", "focus"])
       addEventListener(sign, () => this.attention.notice(performance.now()), { passive: true });
     addEventListener("pointerup", (e) => e.pointerType === "touch" && this.rest());
+    // Whoever does something while the camera is on its way to another page wants to be there.
+    for (const sign of ["pointerdown", "keydown", "wheel"])
+      addEventListener(sign, () => this.leftFrom && this.trip?.hurry(), { passive: true });
     addEventListener("pointercancel", () => this.rest());
     document.documentElement.addEventListener("pointerleave", () => this.rest());
     // three.js rebuilds its GPU state by itself. Until then the canvas shows its CSS gradient.
@@ -488,9 +522,18 @@ export class Hall {
     this.open();
   }
 
-  /** Takes in another building, so that `moveTo` can show it without a pause. */
-  async prepare(place: string, assets: HallAssets): Promise<void> {
-    if (this.surroundings.has(place)) return assets.dispose();
+  /** What every building has in common. */
+  get shared(): Shared {
+    return this.options.assets.shared;
+  }
+
+  has(place: PlaceName): boolean {
+    return this.surroundings.has(place);
+  }
+
+  /** Takes in another building, so that the camera can go there without a pause. */
+  async prepare(place: PlaceName, assets: HallAssets): Promise<void> {
+    if (this.has(place)) return assets.dispose();
     const room = this.surroundings.add(place, assets);
     await assets.whole;
     await assets.dress((texture) => {
@@ -499,14 +542,25 @@ export class Hall {
     });
     const everything = this.camera.clone();
     everything.layers.enableAll();
-    // Its shaders exist, but the GPU has not seen its shapes yet.
-    for (const part of room.children) await this.prime(part, everything);
+    // Most of its shaders exist, but the GPU has not seen its shapes yet.
+    this.renderer.setRenderTarget(this.post.main);
+    const parts = [...room.children, ...this.passage.group.children];
+    await Promise.all(parts.map((o) => this.renderer.compileAsync(o, everything, this.scene)));
+    for (const part of parts) await this.prime(part, everything);
+    this.prepared.add(place);
   }
 
-  /** Puts another building around the system. Says whether it was ready. */
-  moveTo(place: string): boolean {
+  /** Puts another building around the system. */
+  private moveTo(place: PlaceName): void {
+    if (this.here === place) return;
     this.mirrored = false;
-    return this.surroundings.enter(place);
+    this.surroundings.enter(place);
+    for (const known of this.prepared)
+      if (!this.surroundings.has(known)) this.prepared.delete(known);
+  }
+
+  private get here(): PlaceName {
+    return this.surroundings.place as PlaceName;
   }
 
   /** Without motion there is no opening: first the lines, then the hall. */
@@ -756,8 +810,8 @@ export class Hall {
     uOther.value.y = 0;
     this.fit(width, height, ratio);
     this.hidden = 0;
-    // Everything on a drawing is sharp. The next frame sets the lens again.
-    uniforms.uIris.value.y = 0;
+    // Everything on a drawing is sharp and lit. The next frame sets the lens again.
+    uniforms.uIris.value.y = uniforms.uVeil.value = uniforms.uRush.value.z = 0;
     post.drops.uniforms.uWet.value = 0;
     // Everything lies inside, and the centre lines cross in the middle of the system.
     uPlan.value.set(0, 3.2, 0, 60);
@@ -841,7 +895,7 @@ export class Hall {
   /** The node at this place on screen, once the shapes stand. */
   nodeAt(x: number, y: number): string | undefined {
     const { uForm, uMix, uAway } = this.uniforms;
-    if (uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1) return undefined;
+    if (this.trip || uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1) return undefined;
     // A little room for an unsteady hand.
     const targets = this.outlines().map((t) => ({
       ...t,
@@ -854,7 +908,7 @@ export class Hall {
   /** The queue whose callers wait at this place on screen in one big knot. */
   knotAt(x: number, y: number): string | undefined {
     const i = this.knot.reachable;
-    if (i === undefined || this.uniforms.uAway.value > 0.1) return undefined;
+    if (i === undefined || this.trip || this.uniforms.uAway.value > 0.1) return undefined;
     const { place } = this.knot;
     const p = this.scratch.set(place.x, place.y, place.z);
     const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
@@ -1100,10 +1154,14 @@ export class Hall {
       all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
-    lightDoors(uniforms.uDoors.value, doorInView(this.view), this.options.reducedMotion ? 9 : dt);
-    uniforms.uNear.value = Number(this.layout === "wide" && this.quality.softFocus);
+    const door = this.trip ? lightAt(this.trip.door) : doorInView(this.view);
+    lightDoors(uniforms.uDoors.value, door, this.options.reducedMotion ? 9 : dt);
+    const filed = this.world.waiting * JOBS_PER_UNIT;
+    uniforms.uFiled.value += (filed - uniforms.uFiled.value) * toward(dt, 3.5);
+    uniforms.uNear.value = Number(this.layout === "wide" && this.quality.softFocus && !this.trip);
     // The camera is not part of what happened.
     this.moveCamera(real);
+    this.goPlaces(real);
     this.focusLens(real);
     this.wetLens(real);
     // Not before the hall stands. On its way there it is dark for other reasons.
@@ -1571,8 +1629,15 @@ export class Hall {
       mouse.sy += (mouse.y - mouse.sy) * toward(dt, 3);
     }
 
-    const { pose } = rig;
-    const before = this.scratch.copy(camera.position);
+    const before = this.before.copy(camera.position);
+    this.look(rig.pose);
+    this.travel = before.distanceTo(camera.position) / dt;
+  }
+
+  /** Looks from this pose, with what the visitor adds to it. */
+  private look(pose: Pose): void {
+    const { rig, mouse, orbit } = this;
+    const around = this.layout === "wide";
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const { pan, look, shift, lift } = pose;
@@ -1591,7 +1656,127 @@ export class Hall {
       at.height,
       -mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02),
     );
-    this.travel = before.distanceTo(camera.position) / dt;
+    Object.assign(this.cut, { shift, lift });
+  }
+
+  /** Goes where the page is. From one building to another the camera takes the way through a door. */
+  private goPlaces(dt: number): void {
+    const { view, wish, prepared, uniforms } = this;
+    const [from, to] = view.places ?? HALL_ONLY;
+    const place = view.blend < 0.5 ? from : to;
+    if (place === wish.place) wish.seconds += dt;
+    else this.wish = { place, seconds: 0 };
+    if (this.intro < 4.6 || this.blink || this.options.reducedMotion) {
+      this.blinkTo(place, dt, from !== to);
+      return;
+    }
+
+    /** Whether the reader is on the way between these two, and how far. */
+    const scrolls = from !== to;
+    const walked = travel(view.blend);
+    if (!this.trip) {
+      if (scrolls && prepared.has(from) && prepared.has(to)) {
+        const at = this.here === to ? 1 : 0;
+        if (at !== walked) this.trip = new Trip(from, to, doorTo(from, to), at);
+        this.leftFrom = undefined;
+      } else if (!scrolls && place !== this.here && prepared.has(place)) {
+        // It was not there when the page changed. By now somebody reads, and nothing should move.
+        if (this.wish.seconds > PATIENCE) return this.blinkTo(place, dt, false);
+        this.leave();
+        this.trip = new Trip(this.here, place, doorTo(this.here, place));
+        this.leftFrom = this.captured(new Stand());
+        this.orbit.forget();
+        this.rig.jump(this.goal());
+      }
+    }
+    const { trip } = this;
+    if (!trip) return;
+
+    const same = scrolls && trip.from === from && trip.to === to;
+    trip.step(dt, same ? walked : trip.to === place ? 1 : 0);
+    if (trip.at === 0 || trip.at === 1) {
+      const done = same ? walked === trip.at : true;
+      if (done) {
+        this.moveTo(trip.place);
+        this.trip = this.leftFrom = undefined;
+        this.passage.hide();
+        uniforms.uVeil.value = uniforms.uRush.value.z = 0;
+        this.rig.jump(this.goal());
+        this.look(this.rig.pose);
+        return;
+      }
+    }
+
+    const { start, end, now } = this.stands;
+    if (this.leftFrom) start.copy(this.leftFrom);
+    else {
+      this.look(poseFor({ ...view, to: view.from, blend: 0 }, this));
+      this.captured(start);
+    }
+    this.look(this.leftFrom ? this.rig.pose : poseFor({ ...view, from: view.to, blend: 1 }, this));
+    this.captured(end);
+    trip.lay(start, end);
+    trip.stand(start, end, now);
+    this.moveTo(trip.place);
+    if (trip.place === trip.from) this.passage.leave(trip.door);
+    else this.passage.arrive(mouthFor(end), DOORS[lightAt(trip.door)]!.tint);
+    uniforms.uVeil.value = trip.veil;
+    this.stepInto(now);
+    this.rush(dt);
+  }
+
+  /** The camera as it stands now. */
+  private captured(stand: Stand): Stand {
+    const { position, quaternion, fov } = this.camera;
+    stand.position.copy(position);
+    stand.turn.copy(quaternion);
+    return Object.assign(stand, { fov, ...this.cut });
+  }
+
+  private stepInto({ position, turn, fov, shift, lift }: Stand): void {
+    const { camera } = this;
+    camera.position.copy(position);
+    camera.quaternion.copy(turn);
+    camera.fov = fov;
+    this.offset(shift, lift);
+    this.surroundings.seenFrom(position);
+    // The lens is on what lies ahead.
+    this.target.set(0, 0, -11).applyQuaternion(turn).add(position);
+  }
+
+  /** At this speed the picture is drawn out toward the point that the camera flies to. */
+  private rush(dt: number): void {
+    const { camera, before } = this;
+    const { uRush } = this.uniforms;
+    const way = this.scratch.copy(camera.position).sub(before);
+    const speed = way.length() / dt;
+    this.travel = speed;
+    if (speed < 1) return void (uRush.value.z = 0);
+    way.normalize();
+    const ahead = way.dot(camera.getWorldDirection(this.moment));
+    const point = way
+      .multiplyScalar(Math.sign(ahead) * 30)
+      .add(camera.position)
+      .project(camera);
+    const strength = Math.min(1, speed / RUSH) * smooth(Math.abs(ahead), 0.6, 0.95);
+    uRush.value.set(point.x * 0.5 + 0.5, point.y * 0.5 + 0.5, strength * 0.05);
+  }
+
+  /** Changes the building while the picture is dark for a moment. */
+  private blinkTo(place: PlaceName, dt: number, dark: boolean): void {
+    const { uVeil } = this.uniforms;
+    if (!this.blink) {
+      if (place === this.here || !this.prepared.has(place)) return;
+      // During the opening there is not much to see yet, and the page makes its own cuts dark.
+      if (dark || this.intro < 2) return this.moveTo(place);
+      this.blink = { to: place, seconds: 0 };
+    }
+    const { blink } = this;
+    blink.seconds += dt;
+    const t = blink.seconds;
+    uVeil.value = t < DIMS ? smooth(t, 0, DIMS) : 1 - smooth(t, DIMS, DIMS * 2.6);
+    if (t >= DIMS) this.moveTo(blink.to);
+    if (t >= DIMS * 2.6) this.blink = undefined;
   }
 
   /** Puts the camera there. The angle is in radians around the system. */
@@ -1607,16 +1792,15 @@ export class Hall {
     camera.fov = pose.fov;
     camera.lookAt(target);
     camera.rotateZ(lean);
-    camera.setViewOffset(
-      this.width,
-      this.height,
-      -pose.shift * this.width,
-      pose.lift * this.height,
-      this.width,
-      this.height,
-    );
-    camera.updateMatrixWorld();
+    this.offset(pose.shift, pose.lift);
     this.surroundings.seenFrom(camera.position);
+  }
+
+  /** Moves the picture on the screen, by shares of its size. */
+  private offset(shift: number, lift: number): void {
+    const { camera, width, height } = this;
+    camera.setViewOffset(width, height, -shift * width, lift * height, width, height);
+    camera.updateMatrixWorld();
   }
 
   /** The lights that fall on the words of the page now. */
@@ -1658,7 +1842,8 @@ export class Hall {
     });
     // Names wait until the dots have landed, on arrival and when one system turns into another.
     const { uForm, uMix } = this.uniforms;
-    this.options.onLabels(this.labels, uForm.value > 0.85 && uMix.value > 0.85);
+    const there = !this.trip || this.trip.at === 0 || this.trip.legs[1] > 0.94;
+    this.options.onLabels(this.labels, there && uForm.value > 0.85 && uMix.value > 0.85);
   }
 
   private resize(): void {

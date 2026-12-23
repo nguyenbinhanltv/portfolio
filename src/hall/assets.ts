@@ -1,20 +1,27 @@
 import * as THREE from "three";
 import { awaited } from "./awaited";
 import type { HallFile } from "./files";
+import { Filing, readFiling, type FilingSpans } from "./filing";
 import { readColumns, readSteps } from "./steps";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values] in the file of its part. */
-type Span = [at: number, count: number];
+export type Span = [at: number, count: number];
 type PartName = "room" | "front" | "rig" | "floor" | "racks" | "metal" | "plants" | "props";
-interface Manifest {
+export interface Manifest {
   /** Brightest value of each light group. Images hold the cube root of value / scale. */
   light: Record<"cool" | "warm" | "holo", number>;
-  parts: Record<PartName, Record<string, Span>>;
+  parts: Partial<Record<PartName, Record<string, Span>>>;
+  /** What stands on the shelves of an archive. */
+  files?: FilingSpans;
 }
 
 export interface HallAssets {
   lightScale: THREE.Vector3;
-  parts: Record<PartName, THREE.BufferGeometry>;
+  parts: Record<Exclude<PartName, "plants">, THREE.BufferGeometry> & {
+    plants?: THREE.BufferGeometry;
+  };
+  /** What stands on the shelves, if there are any. Empty until `whole`. */
+  filing?: Filing;
   /** Those that stay empty until `whole`. */
   late: ReadonlySet<THREE.BufferGeometry>;
   /** Resolves once all shapes are there, or it is clear that the last ones will not come. */
@@ -144,28 +151,30 @@ function blank(): THREE.Texture {
 /**
  * Resolves as soon as the shapes of the building are there. The hall begins as lines, which need neither
  * plants nor pictures. So those are asked for last, once the building and the `code` have arrived.
- * `urlOf` says where each file is. The page asks for the shapes at the same address ahead of time.
+ * `urlOf` says where each file is, or that the place has none. The page asks for the shapes at the same address ahead of time.
  * Whoever has a building already passes on what is `shared`.
  */
 export async function loadHall(
-  urlOf: (file: HallFile) => string,
+  urlOf: (file: HallFile) => string | undefined,
   code: Promise<unknown>,
   shared?: Shared,
 ): Promise<HallAssets> {
   const shapes = Promise.all([
-    get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
-    get(urlOf("data")).then((b) => b.arrayBuffer()),
+    get(urlOf("manifest")!).then(async (b) => JSON.parse(await b.text()) as Manifest),
+    get(urlOf("data")!).then((b) => b.arrayBuffer()),
   ]);
   const first = Promise.all([shapes, code]);
-  const last = first.then(() => get(urlOf("rest"))).then((b) => b.arrayBuffer());
+  const last = first.then(() => get(urlOf("rest")!)).then((b) => b.arrayBuffer());
   const files = new Map<THREE.Texture, Blob>();
   const common = shared?.files ?? new Map<THREE.Texture, Blob>();
   const textures = {} as HallAssets["textures"];
   const image = async (name: PictureName, tiles = false, grey = true, keep = files) => {
     const slot = (textures[name] = { value: blank() });
+    const url = urlOf(name);
+    if (!url) return undefined;
     try {
       await first;
-      const file = await get(urlOf(name));
+      const file = await get(url);
       const texture = await readTexture(file, tiles, grey);
       keep.set(texture, file);
       return { slot, texture };
@@ -186,10 +195,12 @@ export async function loadHall(
   const parts = {} as HallAssets["parts"];
   const read = (file: ArrayBuffer, rest: boolean) => {
     for (const [name, spans] of Object.entries(manifest.parts))
-      if (REST.includes(name as PartName) === rest) readPart(parts[name as PartName], file, spans);
+      if (REST.includes(name as PartName) === rest) readPart(parts[name as PartName]!, file, spans);
+    if (rest && manifest.files) filing!.fill(readFiling(file, manifest.files));
   };
   for (const [name, spans] of Object.entries(manifest.parts))
     parts[name as PartName] = awaited("position", ...(spans.normal ? ["normal"] : []));
+  const filing = manifest.files && new Filing();
   read(data, false);
   const { cool, warm, holo } = manifest.light;
   // Whoever builds the hall from this has a lot to do. The page may answer first.
@@ -197,7 +208,10 @@ export async function loadHall(
   return {
     lightScale: new THREE.Vector3(cool, warm, holo),
     parts,
-    late: new Set(REST.map((name) => parts[name])),
+    ...(filing && { filing }),
+    late: new Set(
+      [...REST.map((name) => parts[name]), filing?.geometry].filter((g) => g !== undefined),
+    ),
     whole: last.then(
       (file) => read(file, true),
       (error) => console.warn("Plants and railings did not arrive.", error),
@@ -218,6 +232,7 @@ export async function loadHall(
     shared: { tConcrete: textures.tConcrete, files: common },
     dispose: () => {
       for (const geometry of Object.values(parts)) geometry.dispose();
+      filing?.geometry.dispose();
       for (const [name, { value }] of Object.entries(textures))
         if (name !== "tConcrete") value.dispose();
     },

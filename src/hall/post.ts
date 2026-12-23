@@ -137,7 +137,8 @@ ${DROPS}
 varying vec2 vU;
 uniform sampler2D tScene, tBloom, tGathered, tSoft;
 uniform vec2 uAirSize, uHalfSize;
-uniform float uT, uAspect;
+uniform float uT, uAspect, uVeil;
+uniform vec3 uRush; // the point that the camera flies to, and how far the picture is drawn out
 vec3 film(vec3 x) {
   x *= .92;
   return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.);
@@ -148,7 +149,12 @@ void main() {
   vec2 split = q * e * e * .0018;
   vec4 here = texture2D(tScene, vU);
   vec3 c = vec3(texture2D(tScene, vU + split).r, here.g, texture2D(tScene, vU - split).b);
-  if (uSoft > 0.) {
+  if (uRush.z > 0.) {
+    c = vec3(0.);
+    float at = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    for (int i = 0; i < 8; i++) c += texture2D(tScene, vU + (uRush.xy - vU) * uRush.z * (float(i) + at) / 8.).rgb;
+    c /= 8.;
+  } else if (uSoft > 0.) {
     vec4 soft = texture2D(tSoft, vU);
     c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(here.a, vU) * soft.a);
   }
@@ -160,7 +166,7 @@ void main() {
   c += texture2D(tBloom, vU).rgb * .15;
   c += texture2D(tGathered, (vU * uAirSize + .5) / uHalfSize).rgb;
   c *= 1. - smoothstep(.35, 1.05, e) * .72;
-  c = film(c * 1.12);
+  c = film(c * 1.12 * (1. - uVeil));
   c = mix(c, c * c * (3. - 2. * c), .35);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233)) + floor(uT * 24.) * 3.7) * 43758.5453) - .5;
@@ -307,6 +313,8 @@ export class Post {
       tGathered: { value: this.halved.texture },
       uHalfSize: { value: new THREE.Vector2(1, 1) },
       uT: uniforms.uT,
+      uVeil: uniforms.uVeil,
+      uRush: uniforms.uRush,
       uAspect: { value: 1 },
     };
     this.wetLens = material(lens, lensFragment, lensVertex);

@@ -97,6 +97,13 @@ export class Orbit {
     this.held = false;
   }
 
+  /** The camera has gone somewhere else, and starts there as if nobody had touched it. */
+  forget(): void {
+    this.asked = { turn: 0, height: 0 };
+    this.turn = this.height = this.speed = this.before = 0;
+    this.from = undefined;
+  }
+
   /** One step to the side, for the keyboard. */
   nudge(degrees: number): void {
     this.from = undefined;

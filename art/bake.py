@@ -1,10 +1,11 @@
-"""Bakes every light group. blender -b <out>/hall.blend -P art/bake.py -- <out> [size] [samples]
+"""Bakes every light group of a place. blender -b <out>/<place>.blend -P art/bake.py -- <out> [size] [samples]
 
 Writes light-<group>.exr (denoised atlas) and <out>/baked.npz with light for thin and leafy things.
 """
-import ast, os, sys, time
+import ast, json, os, sys, time
 import bpy
 import numpy as np
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lights, plants
@@ -17,15 +18,25 @@ objects = {n: bpy.data.objects[n] for n in ("room", "front", "rig", "floor", "ra
 
 lights.build()
 lights.use_gpu(SAMPLES)
-green, cards = plants.build(ast.literal_eval(scene["beds"]), os.path.join(OUT, "leaves.png"))
-for name, points in (("plants", cards.v), ("metal", [v.co.copy() for v in objects["metal"].data.vertices]), ("props", [v.co.copy() for v in objects["props"].data.vertices])):
-    objects["probe-" + name] = plants.probes("probe-" + name, points)
+result = {}
+# Thin and small things get light per point.
+points = {name: [v.co.copy() for v in objects[name].data.vertices] for name in ("metal", "props")}
+if "beds" in scene:
+    green, cards = plants.build(ast.literal_eval(scene["beds"]), os.path.join(OUT, "leaves.png"))
+    points["plants"] = cards.v
+    result = {"plants_tone": np.array(cards.tone, np.float32), "plants_sway": np.array(cards.sway, np.float32)}
+if os.path.exists(os.path.join(OUT, "files.json")):
+    with open(os.path.join(OUT, "files.json")) as f:
+        # Low and high on the front of each file: x, y, z, width, height, depth, direction, colour.
+        points["files"] = [Vector((x, y, z + h * k)) - lights.polar(0.04, deg) for x, y, z, w, h, d, deg, _ in json.load(f) for k in (0.18, 0.86)]
+for name, places in points.items():
+    objects["probe-" + name] = plants.probes("probe-" + name, places)
 
 atlas = bpy.data.images.new("atlas", SIZE, SIZE, float_buffer=True, alpha=False)
 atlas.colorspace_settings.name = "Non-Color"
 SURFACES = ["room", "front", "rig", "floor", "racks"]
 # One white material on every baked surface keeps the bake to pure light.
-for name in SURFACES + ["probe-plants", "probe-metal", "probe-props"]:
+for name in SURFACES + ["probe-" + name for name in points]:
     ob = objects[name]
     if not ob.data.materials:
         ob.data.materials.append(bpy.data.materials["concrete"])
@@ -80,7 +91,6 @@ def denoise(group):
     bpy.data.scenes.remove(s)
 
 
-result = {"plants_tone": np.array(cards.tone, np.float32), "plants_sway": np.array(cards.sway, np.float32)}
 for group in ("cool", "warm", "holo"):
     t0 = time.time()
     lights.only((group,))
@@ -91,7 +101,7 @@ for group in ("cool", "warm", "holo"):
     denoise(group)
     bake.target = "VERTEX_COLORS"
     scene.cycles.samples = 64
-    for name in ("plants", "metal", "props"):
+    for name in points:
         select(["probe-" + name])
         bpy.ops.object.bake(type="DIFFUSE", pass_filter=LIGHT)
         data = objects["probe-" + name].data.color_attributes["light"].data
@@ -100,6 +110,6 @@ for group in ("cool", "warm", "holo"):
         result[f"{name}_{group}"] = px.reshape(-1, 24, 4)[..., 0].mean(1)
     print("BAKED", group, round(time.time() - t0, 1), "s", {k: float(np.median(v)) for k, v in result.items() if k.endswith(group)}, flush=True)
 np.savez(os.path.join(OUT, "baked.npz"), **result)
-for name in ("probe-plants", "probe-metal", "probe-props"):
-    bpy.data.objects.remove(objects[name], do_unlink=True)
+for name in points:
+    bpy.data.objects.remove(objects["probe-" + name], do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "baked.blend"))

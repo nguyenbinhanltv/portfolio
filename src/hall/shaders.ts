@@ -247,8 +247,8 @@ vec3 airLight(vec3 eye, vec3 r, float l) {
   return c + (uCool * .012 + uGlow * uHolo * .010) * mist * (1. + 1.6 * uRain);
 }`;
 
-/** For meshes with a lightmap. `more` declares and `also` does what only one of them needs. */
-export const surfaceVertex = (more = "", also = "") => /* glsl */ `
+/** For meshes with a lightmap. `more` declares, `also` and `last` do what only one of them needs. */
+export const surfaceVertex = (more = "", also = "", last = "") => /* glsl */ `
 ${more}
 attribute vec2 aLight;
 varying vec3 vP, vN;
@@ -259,6 +259,7 @@ void main() {
   vL = aLight;
   ${also}
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+  ${last}
 }`;
 
 export const SURFACE = /* glsl */ `

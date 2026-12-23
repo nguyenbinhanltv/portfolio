@@ -83,6 +83,9 @@ export interface Controls {
   limit?: boolean;
 }
 
+/** One unit of simulated work stands for ten jobs on screen. */
+export const JOBS_PER_UNIT = 10;
+
 export const STEP = 1 / 60;
 export const OUTAGE_SECONDS = 9;
 /** A standby has a copy of everything, and only has to take over. */

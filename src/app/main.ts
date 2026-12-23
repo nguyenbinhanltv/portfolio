@@ -1,11 +1,12 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { findSystem, systems } from "../content/systems";
 import type { NodeKind, SystemDef } from "../content/types";
-import { hallUrl, isSmall } from "../hall/files";
+import { type HallFile, isSmall, placeUrl } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
 import type { Shining } from "../hall/shine";
 import { neighbours } from "../hall/pick";
+import { type PlaceName, placeOf } from "../hall/buildings";
 import { dip, OPENING, type View } from "../hall/shots";
 import { hourOf } from "../hall/sky";
 import {
@@ -20,6 +21,7 @@ import {
   hasStandby,
   hasten,
   isOverloaded,
+  JOBS_PER_UNIT,
   nextConnection,
   shutDown,
   squeeze,
@@ -43,8 +45,6 @@ import { isNewer } from "./release";
 import { nameOf, readScene, STANDARD, writeScene, type Scene } from "./scene";
 import { turning } from "./turning";
 
-/** One unit of simulated work stands for ten jobs on screen. */
-const JOBS_PER_UNIT = 10;
 const READOUT_SECONDS = 0.12;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -659,7 +659,9 @@ function readout(onPaper = false): void {
   // Until the hall stands the logo is as everybody knows it, with the crossbar on the floor.
   if (hall?.standing || stills) put(mark, "className", markOf(world));
   const ready = !!hall?.standing;
-  if (printButton.hidden === ready) printButton.hidden = !ready;
+  if (printButton.hidden !== ready) return;
+  printButton.hidden = !ready;
+  lookAhead();
 }
 
 function tick(seconds: number): void {
@@ -711,6 +713,10 @@ let arrived = false;
 /** The shot a section asks for. Sections without one cover the hall. */
 const stopOf = (section: HTMLElement) =>
   "opening" in section.dataset ? OPENING : (section.dataset.view ?? section.dataset.system);
+
+/** The building in which a section plays. */
+const placeFor = (section: HTMLElement | undefined) =>
+  (section?.dataset.place ?? "hall") as PlaceName;
 
 /** What the hall shows for a section: the shot, and the shapes it lights. */
 const pictureOf = ({ dataset }: HTMLElement, stop: string) =>
@@ -765,6 +771,7 @@ function viewNow(): View {
     // Without motion the camera cuts from shot to shot.
     blend: reducedMotion ? Math.round(blend) : blend,
     textBeside: stops[last]!.matches(".work, .step, .next"),
+    places: [placeFor(stops[last]), placeFor(stops[next])],
   };
 }
 
@@ -896,24 +903,61 @@ function mount(): void {
   arrived = true;
   gatherFirst();
   for (const s of sections) if (stopOf(s)) covered.observe(s);
+  lookAhead();
+}
+
+const small = isSmall(touch, Math.min(screen.width, screen.height));
+/** Those that the visitor could go to, and that are here or on their way. */
+const brought = new Set<PlaceName>();
+
+/** Other buildings that this page leads to. All of them lead back to the hall. */
+function placesAhead(): PlaceName[] {
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("main a[href]")];
+  const slugs = links.map((a) => /\/work\/([\w-]+)\/$/.exec(a.pathname)?.[1] ?? "");
+  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...slugs.map(placeOf)])];
+}
+
+/** Fetches them once this one stands, so that a visitor who goes there does not wait at the door. */
+function lookAhead(): void {
+  if (
+    !hall?.standing ||
+    (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+  )
+    return;
+  for (const place of placesAhead()) void bring(place);
+}
+
+async function bring(place: PlaceName): Promise<void> {
+  if (!hall || brought.has(place) || hall.has(place)) return;
+  brought.add(place);
+  try {
+    const { loadHall } = await import("../hall/assets");
+    const urlOf = (file: HallFile) => placeUrl(import.meta.env.BASE_URL, place, file, small);
+    await hall.prepare(place, await loadHall(urlOf, Promise.resolve(), hall.shared));
+  } catch (error) {
+    // The page plays in the building that is there.
+    console.warn(`The ${place} did not arrive.`, error);
+  } finally {
+    brought.delete(place);
+  }
 }
 
 async function openHall(): Promise<void> {
   if (!world || !current) return;
   try {
     const code = import("../hall/hall");
-    const small = isSmall(touch, Math.min(screen.width, screen.height));
+    const place = placeFor(sections[0]);
     const [{ Hall }, assets] = await Promise.all([
       code,
       import("../hall/assets").then((m) =>
-        m.loadHall((file) => hallUrl(import.meta.env.BASE_URL, file, small), code),
+        m.loadHall((file) => placeUrl(import.meta.env.BASE_URL, place, file, small), code),
       ),
     ]);
     hall = new Hall({
       canvas,
       coarsePointer: touch,
       reducedMotion,
-      place: "hall",
+      place,
       assets,
       world,
       ahead: systems.filter((d) => document.querySelector(`main [data-system="${d.slug}"]`)),

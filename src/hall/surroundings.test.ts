@@ -95,3 +95,11 @@ it("leaves out the wall of the entrance while the camera stands behind it", () =
     expect(front.visible).toBe(there);
   }
 });
+
+it("leaves out what a building does not have", () => {
+  const { surroundings } = world();
+  const bare = building(1);
+  delete bare.parts.plants;
+  const room = surroundings.add("archive", bare);
+  expect(room.children.length).toBe(surroundings.add("hall", building(1)).children.length - 1);
+});
