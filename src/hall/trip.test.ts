@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { FAR_END, mouthFor, Stand, Trip } from "./trip";
+import { landing, TOP, WALL } from "./shaft";
+import { Dive, FAR_END, mouthFor, Stand, Trip, wayFrom } from "./trip";
 
 function standAt(x: number, y: number, z: number): Stand {
   const stand = new Stand();
@@ -116,5 +117,55 @@ describe("the pace", () => {
     for (let i = 0; i < 60; i++) trip.step(1 / 60, 0.8);
     for (let i = 0; i < 400; i++) trip.step(1 / 60, 0);
     expect(trip.at).toBe(0);
+  });
+});
+
+describe("the way through the water", () => {
+  const above = standAt(-3, 1.9, 12.2);
+  /** Over the edge of a landing, anywhere around. */
+  const below = (storey: number, turn: number) =>
+    standAt(Math.sin(turn) * 3.4, landing(storey) + 2.5, Math.cos(turn) * 3.4);
+  const ways = [
+    { name: "down to the first storey", from: "hall", to: "shaft", start: above, end: below(0, 0) },
+    { name: "up from the fourth", from: "shaft", to: "hall", start: below(3, 2.8), end: above },
+    {
+      name: "up from the bottom",
+      from: "shaft",
+      to: "archive",
+      start: standAt(-1, 1.3, -2.7),
+      end: above,
+    },
+  ] as const;
+
+  it.each(ways)("begins, ends, and never jumps in the light: $name", ({ from, to, start, end }) => {
+    let last: { place: string; position: THREE.Vector3 } | undefined;
+    for (let i = 0; i <= 400; i++) {
+      const dive = new Dive(from, to, i / 400);
+      dive.lay(start, end);
+      const now = new Stand();
+      dive.stand(start, end, now);
+      const place = dive.place;
+      if (i === 0) expect(now.position.distanceTo(start.position)).toBeLessThan(0.01);
+      if (i === 400) {
+        expect(now.position.distanceTo(end.position)).toBeLessThan(0.01);
+        expect(now.turn.angleTo(end.turn)).toBeLessThan(0.01);
+        expect(dive.veil).toBe(0);
+      }
+      if (last && last.place !== place) expect(dive.veil).toBeGreaterThan(0.95);
+      else if (last) expect(now.position.distanceTo(last.position)).toBeLessThan(0.5);
+      if (place === "shaft") {
+        // Between the landings, over the water, and under the glass.
+        expect(Math.hypot(now.position.x, now.position.z)).toBeLessThan(WALL - 1.35);
+        expect(now.position.y).toBeGreaterThan(0.8);
+        expect(now.position.y).toBeLessThan(TOP);
+      } else expect(now.position.y).toBeGreaterThan(0);
+      last = { place, position: now.position };
+    }
+  });
+
+  it("leads to and from the shaft, and doors lead everywhere else", () => {
+    expect(wayFrom("hall", "shaft")).toBeInstanceOf(Dive);
+    expect(wayFrom("shaft", "archive")).toBeInstanceOf(Dive);
+    expect(wayFrom("hall", "archive")).toBeInstanceOf(Trip);
   });
 });

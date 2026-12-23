@@ -1,6 +1,7 @@
 """The three light groups of every place. Each is baked alone, so the site can dim or tint it live.
 
-cool: moon and night sky through the oculus.  warm: lamps.  holo: the glow of the system itself.
+cool: moon and night sky through the oculus.  warm: lamps.  holo: the glow of the system itself, or in
+the shaft, where no system stands, the light in the alcoves.
 """
 import math
 
@@ -83,7 +84,27 @@ def archive():
         area("warm", at, at - Vector((0, 0, 1)), (0.30, 0.10), 16)
 
 
-PLACES = {"hall": hall, "archive": archive}
+def shaft():
+    """Tubes under every landing, a light in every alcove, and the glass at the top. See shaft.py."""
+    top, storey, turn = 31.2, 5.2, 54
+    landings = [top - 4.2 - storey * k for k in range(6)]
+    for k, z in enumerate([top - 0.33, *landings]):
+        deg = -turn * max(k - 1, 0)
+        for i in range(8):
+            a, power = deg + 22.5 + 45 * i, (1.0, 0.35, 0.8, 0.2, 0.65, 1.1, 0.3, 0.75)[(i * 3 + k) % 8]
+            area("warm", polar(4.52, a, z - 0.32), polar(4.75, a, z - 4), (0.9, 0.06), 34 * power)
+    for k, z in enumerate(landings):
+        deg = -turn * k
+        # The last one is lit by its door, the one before by a lamp on the bench as well.
+        if k < 5:
+            area("holo", polar(6.3, deg, z + 2.6), polar(6.5, deg, z), (2.4, 0.10), (62, 74, 46, 52, 54)[k])
+        else:
+            area("holo", polar(7.6, deg, z + 1.1), polar(0, deg, z + 0.6), (1.1, 2.1), 70)
+    disc = area("cool", (0, 0, top + 0.3), (0, 0, 0), (9.4, 9.4), 420)
+    disc.data.shape = "ELLIPSE"
+
+
+PLACES = {"hall": hall, "archive": archive, "shaft": shaft}
 
 
 def build():
@@ -91,6 +112,9 @@ def build():
     world = bpy.data.worlds.new("night")
     world.use_nodes = True
     scene.world = world
+    PLACES[scene["place"]]()
+    if scene["place"] == "shaft":                  # no roof with a hole, and no system
+        return
 
     moon = bpy.data.lights.new("cool", "SUN")
     moon.energy, moon.angle = 11.0, math.radians(1.1)
@@ -99,8 +123,6 @@ def build():
     aim(ob, Vector((0, 1.5, 13)) + Vector((-9.3, 8.6, -8.2)))
     scene.collection.objects.link(ob)
     ob["group"] = "cool"
-
-    PLACES[scene["place"]]()
 
     glow = bpy.data.materials.new("holo")
     glow.use_nodes = True

@@ -80,10 +80,10 @@ class Builder:
         for a, b in zip(at, at[1:]):
             self.face([polar(r0, a, z1), polar(r1, a, z1), polar(r1, b, z1), polar(r0, b, z1)][::-1])
             self.face([polar(r0, a, z0), polar(r1, a, z0), polar(r1, b, z0), polar(r0, b, z0)])
-            self.face([polar(r0, a, z0), polar(r0, b, z0), polar(r0, b, z1), polar(r0, a, z1)][::-1])
-            self.face([polar(r1, a, z0), polar(r1, b, z0), polar(r1, b, z1), polar(r1, a, z1)])
+            self.face([polar(r0, a, z0), polar(r0, b, z0), polar(r0, b, z1), polar(r0, a, z1)])
+            self.face([polar(r1, a, z0), polar(r1, b, z0), polar(r1, b, z1), polar(r1, a, z1)][::-1])
         if a1 - a0 < 359:
-            for a, flip in ((a0, False), (a1, True)):
+            for a, flip in ((a0, True), (a1, False)):
                 q = [polar(r0, a, z0), polar(r1, a, z0), polar(r1, a, z1), polar(r0, a, z1)]
                 self.face(q[::-1] if flip else q)
 
@@ -311,7 +311,14 @@ def islands(bm, uv):
         yield group
 
 
-def unwrap(baked):
+def seen(centre, normal):
+    """How many texels a face of a hall deserves, around 0 to 2."""
+    ahead = share(centre, normal, CAMERA) if centre.y > -11 else 0
+    around = max(share(centre, normal, eye, True) for eye in AROUND)
+    return max(ahead, around * 0.65)
+
+
+def unwrap(baked, weigh):
     for ob in baked:
         ob.data.uv_layers.active = ob.data.uv_layers.new(name="light")
     bpy.ops.object.select_all(action="DESELECT")
@@ -327,12 +334,7 @@ def unwrap(baked):
         bm = bmesh.from_edit_mesh(ob.data)
         uv = bm.loops.layers.uv["light"]
         for group in islands(bm, uv):
-            weight = 0
-            for f in group:
-                at = f.calc_center_median()
-                ahead = share(at, f.normal, CAMERA) if at.y > -11 else 0
-                around = max(share(at, f.normal, eye, True) for eye in AROUND)
-                weight = max(weight, ahead, around * 0.65, 0.1)
+            weight = max(0.1, *(weigh(f.calc_center_median(), f.normal) for f in group))
             centre = sum((l[uv].uv for f in group for l in f.loops), Vector((0, 0))) / sum(len(f.loops) for f in group)
             for f in group:
                 for l in f.loops:
@@ -343,13 +345,13 @@ def unwrap(baked):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def save(objects, props, name, **facts):
-    """`facts` are for the scripts that come next."""
+def save(objects, props, name, weigh=seen, **facts):
+    """`weigh` says how closely a face is looked at. `facts` are for the scripts that come next."""
     paint = objects["props"].data.attributes.new("paint", "FLOAT_COLOR", "POINT")
     paint.data.foreach_set("color", [v for c in props.colours for v in c])
     for key, value in facts.items():
         scene[key] = str(value)
-    unwrap([objects[n] for n in ("room", "front", "rig", "floor", "racks")])
+    unwrap([objects[n] for n in ("room", "front", "rig", "floor", "racks") if n in objects], weigh)
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objects.values()}
     print("TRIS", tris, sum(tris.values()))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, name + ".blend"))

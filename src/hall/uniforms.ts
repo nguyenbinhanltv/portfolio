@@ -25,6 +25,9 @@ export function createUniforms() {
     uHolo: { value: 0 },
     uGlow: { value: new THREE.Vector3(0.75, 0.88, 1) },
     uLightScale: { value: new THREE.Vector3(1, 1, 1) },
+    /** 1 while the visitor is in the shaft under the basin, and the height of the eyes there. */
+    uWell: { value: 0 },
+    uAt: { value: 2 },
     /** How dark the sky over the oculus is: 1 shows all stars, 0 none. */
     uNight: { value: 1 },
     uBeamSteps: { value: 10 },

@@ -1,12 +1,42 @@
 /** Metres from one landing of the shaft to the next, and how many there are: one for every year of work. */
-const STOREY = 5.2;
-const STOREYS = 6;
+export const STOREY = 5.2;
+export const STOREYS = 6;
 /** The first of them were spent building, the last four leading. Those have warm light, and lie on top. */
 const LEADING = 4;
 /** Metres from the middle to the wall. The basin is a little wider. */
-const WALL = 5.05;
+export const WALL = 5.05;
 /** How far a landing sticks out from it. */
 const LANDING = 1.3;
+/** Metres from the water at the bottom to the glass under the basin. */
+export const TOP = STOREY * STOREYS;
+/** Degrees from the alcove of one storey to the next, on the way down. The same as TURN in art/shaft.py. */
+export const TWIST = 54;
+
+/** Height of a landing over the water. Storey 0 is the one on top. */
+export const landing = (storey: number) => TOP - 4.2 - STOREY * storey;
+
+const f = (metres: number) => metres.toFixed(2);
+
+/**
+ * Light in the shaft itself, once somebody is down there. No system throws any, so the third picture of
+ * the bake holds the light of the alcoves instead. Goes into HALL.
+ */
+export const WELL_GLSL = /* glsl */ `
+// 1 in the shaft, 0 everywhere else. Then the height of the visitor's eyes.
+uniform float uWell, uAt;
+const float TOP = ${f(TOP)};
+// Power comes back from the bottom, tube by tube. Without it a glimmer is left.
+float wellPower(float y) { return mix(.07, 1., smoothstep(0., 1.6, uMains - clamp(y / TOP, 0., 1.) * 12.4)); }
+// The alcove where the visitor arrives wakes up.
+float awake(float y) { return mix(.20, 1., smoothstep(4.4, 1.4, abs(y + .3 - uAt))); }
+vec3 wellLight(vec3 a, vec3 p) {
+  float leading = smoothstep(${f(landing(LEADING - 1) - 0.6)}, ${f(landing(LEADING - 1) - 0.1)}, p.y);
+  vec3 cold = vec3(.52, .70, 1.) * uWarm.g, lamp = mix(cold * .8, uWarm, leading);
+  // The light at the work of two storeys is cold as well.
+  float bench = step(${f(landing(4) - 0.2)}, p.y) * step(p.y, ${f(landing(2) - 0.3)});
+  vec3 alcove = mix(uWarm * vec3(1., 1.05, 1.15), cold * 1.5, bench);
+  return (uCool + uBeam * .5) * a.x * .7 + (lamp * a.y * .42 + alcove * a.z * awake(p.y)) * wellPower(p.y);
+}`;
 
 /**
  * What lies under the water of the basin: a shaft with a landing and a ring of lamps on every storey.
@@ -50,4 +80,18 @@ vec3 shaftBelow(vec2 p, vec3 ray) {
   // Water takes the red first.
   vec3 left = exp(-(deep / max(-ray.y, .2)) * vec3(.085, .052, .040));
   return lampOf(k) * (light + strip * 2.6) * left * uDeep;
+}`;
+
+/** Light in the air of the shaft, along a ray of this length. Needs HALL and the torch. */
+export const WELL_AIR = /* glsl */ `
+vec3 wellAir(vec3 eye, vec3 r, float l) {
+  // What comes through the glass thins out on the way down.
+  float from = exp((eye.y - TOP) / 7.), to = exp((eye.y + r.y * l - TOP) / 7.);
+  float sum = abs(r.y) < .02 ? from * l : (to - from) * 7. / r.y;
+  vec3 c = (uCool * .7 + uBeam * .3) * sum * .010;
+  // Damp air in front of the lamps.
+  c += uWarm * wellPower(eye.y) * (1. - exp(-l * .05)) * .0035;
+  vec3 p = eye + r * l;
+  float mist = exp(-max(p.y, 0.) * .8) * fbm(p.xz * .5 + vec2(uT * .05, uT * .03));
+  return c + torchlight(eye, r, l) + uCool * .03 * mist;
 }`;

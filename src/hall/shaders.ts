@@ -1,5 +1,6 @@
 import { DOORS_GLSL } from "./doors";
 import { LAMPS } from "./lamps";
+import { WELL_AIR, WELL_GLSL } from "./shaft";
 import { NODE_TURN } from "./shapes";
 
 /** GLSL shared by everything that stands in the hall. */
@@ -30,7 +31,6 @@ float fbm(vec2 p) {
   return ns(p) * .5 + ns(p * 2.03) * .25 + ns(p * 4.1) * .125 + ns(p * 8.3) * .0625;
 }
 
-const vec3 CENTRE = vec3(0., 2., 0.);
 const vec3 OCULUS = vec3(0., 12.9, -1.5);
 const float OCULUS_R = 5.6;
 const vec3 MOONWARD = vec3(9.3, 8.2, 8.6);
@@ -42,8 +42,12 @@ vec3 amounts(vec3 stored) {
   stored = clamp(stored, 0., 1.);
   return stored * stored * stored * uLightScale;
 }
+${WELL_GLSL}
+// Metres from where the opening begins: the middle of the system, or the storey of the visitor.
+float reached(vec3 p) { return length(p - vec3(0., mix(2., uAt, uWell), 0.)); }
 // 1 where the mains or the emergency supply reach, 0 in a power cut. It comes back from the left.
 float mains(vec3 p) {
+  if (uWell > .5) return wellPower(p.y);
   return smoothstep(0., 1., uMains - clamp(atan(p.x, -p.z) / .314159 + 6.5, 0., ${LAMPS - 1}.));
 }
 ${DOORS_GLSL}
@@ -62,7 +66,10 @@ vec3 lampLight(vec3 p) {
 }
 // The bake holds the beam and the light of the sky in one number. Only the beam gets this bright.
 vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }
-vec3 lightFrom(vec3 a, vec3 p) { return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z; }
+vec3 lightFrom(vec3 a, vec3 p) {
+  if (uWell > .5) return wellLight(a, p);
+  return skyLight(a.x) + lampLight(p) * a.y + uGlow * uHolo * a.z;
+}
 // What the torch sends toward a point: a bright middle, a cone around it, and a little beside that.
 const vec3 TORCH = vec3(1., .93, .80);
 float cone(vec3 way) {
@@ -123,6 +130,8 @@ vec3 torch(vec3 p, vec3 n) {
   if (uTorch.w < .004) return vec3(0.);
   vec3 to = uTorchAt - p;
   float d2 = dot(to, to), d = sqrt(d2), a = max(dot(n, to) / d, 0.) * cone(-to / d) * 4300. / (d2 + 290.);
+  // The walls of the shaft are close.
+  a *= 1. - .72 * uWell;
   return a < .003 ? vec3(0.) : TORCH * a * mix(.05, 1., past(facing(p), facing(to), d2));
 }
 // Metres inside the drawing that a visitor holds open. Below 0 the room is finished. The rim is made of
@@ -235,7 +244,9 @@ vec3 torchlight(vec3 eye, vec3 r, float l) {
   }
   return TORCH * sum * l / steps * .42;
 }
+${WELL_AIR}
 vec3 airLight(vec3 eye, vec3 r, float l) {
+  if (uWell > .5) return wellAir(eye, r, l);
   vec3 c = uBeam * beam(eye, r, l) * .018;
   vec3 m = vec3(clamp(eye.x + r.x * 12., -3., 3.), 3.3, 0.) - eye;
   float along = dot(m, r), away = max(length(m - r * along), .5);
@@ -277,6 +288,8 @@ float tilt(vec3 flat_, vec3 bumped, vec3 to) {
 }
 // The lamps stand in a ring, one at the foot of every fin, so the nearest one is easy to find.
 vec3 lampNear(vec3 p) {
+  // In the shaft they hang under the next landing.
+  if (uWell > .5) return vec3(normalize(p.xz + .001) * 4.4, ceil((p.y - .7) / 5.2) * 5.2 + .7).xzy;
   float a = atan(p.x, -p.z), s = .314159;
   a = (floor(a / s) + .5) * s;
   return vec3(12.1 * sin(a), .4, -12.1 * cos(a));
@@ -286,6 +299,11 @@ vec2 across(vec3 p, vec3 n, out vec3 u, out vec3 v) {
   if (abs(n.y) > .7) { u = vec3(1., 0., 0.); v = vec3(0., 0., 1.); return p.xz; }
   u = normalize(cross(vec3(0., 1., 0.), n));
   v = cross(n, u);
+  if (uWell > .5 && abs(length(p.xz) - 5.) < .12) {
+    // The wall of the shaft is round, and 32 m around eight tiles fit. Where one angle jumps, the other does not.
+    float a = atan(p.x, -p.z), b = atan(-p.x, p.z);
+    return vec2((fwidth(a) < fwidth(b) + .001 ? a : b) * -5.093, p.y);
+  }
   return vec2(dot(p, u), p.y / max(v.y, .3));
 }
 const float CAUSTICS = .9;
@@ -295,6 +313,12 @@ vec3 caustics(vec3 p, vec3 n) {
   // The cheapest quality rung that drops the beam shadows drops this as well.
   if (uBeamSteps < 1.) return vec3(0.);
   vec3 to = vec3(p.x, 0., p.z);
+  // Under the glass the light comes from above, through the same water.
+  if (uWell > .5 && p.y > 15.) {
+    vec2 at = vec2(atan(p.x, -p.z) * 6., p.y * .55) + (vec2(ns(p.xy * .7 + uT * .11), ns(p.zy * .7 - uT * .13)) - .5) * 1.4;
+    float b = abs(ns(at + uT * vec2(.16, .22)) - ns(at * 1.07 + 7.3 - uT * vec2(.19, .12)));
+    return uCool * pow(1. - b, 14.) * smoothstep(TOP - 13., TOP, p.y) * .55;
+  }
   // Leaves from the near half of the basin, 5.3 m wide.
   to = to * min(3.5 / max(length(to), .01), 1.) - p;
   float far = length(to);
@@ -309,7 +333,7 @@ vec3 caustics(vec3 p, vec3 n) {
   float a = abs(ns(q + uT * vec2(.16, .22)) - ns(q * 1.07 + 7.3 - uT * vec2(.19, .12)));
   float net = pow(1. - a, 14.) + .5 * pow(1. - a, 4.);
   // Waves gather the light into brighter lines.
-  return (uGlow * uHolo + uCool * .25) * net * reach * (1. + uStir * 1.5);
+  return (uGlow * uHolo + uCool * mix(.25, .10, uWell)) * net * reach * (1. + uStir * 1.5);
 }
 // Lightning in the hall is a lamp above the rig for a moment. The ring of the rig stands between it and
 // the wall, and throws a band of shadow all the way around.
@@ -321,9 +345,9 @@ vec3 struck(vec3 p, vec3 n) {
   return vec3(.72, .85, 1.) * uFlash * a;
 }
 vec3 relit(vec3 stored, vec3 n, vec3 bumped) {
-  stored.x *= tilt(n, bumped, OCULUS - vP);
+  stored.x *= tilt(n, bumped, mix(OCULUS, vec3(0., TOP + 4., 0.), uWell) - vP);
   stored.y *= tilt(n, bumped, lampNear(vP) - vP);
-  stored.z *= tilt(n, bumped, vec3(clamp(vP.x, -3., 3.), 3., 0.) - vP);
+  if (uWell < .5) stored.z *= tilt(n, bumped, vec3(clamp(vP.x, -3., 3.), 3., 0.) - vP);
   return lightFrom(stored, vP) + struck(vP, bumped);
 }`;
 

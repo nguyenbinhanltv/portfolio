@@ -79,9 +79,9 @@ export class Surroundings {
   private forget({ assets, room }: Building): void {
     this.group.remove(room);
     room.traverse((o) => {
-      if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return;
-      o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
+      const { geometry, material } = o as Partial<THREE.Mesh>;
+      geometry?.dispose();
+      (material as THREE.Material | undefined)?.dispose();
     });
     assets.dispose();
   }

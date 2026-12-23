@@ -796,6 +796,7 @@ function follow(): void {
   });
   if (!section || section === current) return;
   current = section;
+  lookAhead();
 
   const slug = section.dataset.system;
   // A list is read like the last sections: no names and no controls next to it.
@@ -812,8 +813,9 @@ function follow(): void {
   gather(section);
   if (slug) {
     stand(slug);
-    still("opening" in section.dataset ? "home" : slug);
   }
+  if (section.dataset.place === "shaft") still("about");
+  else if (slug) still("opening" in section.dataset ? "home" : slug);
   readout();
 }
 
@@ -910,11 +912,17 @@ const small = isSmall(touch, Math.min(screen.width, screen.height));
 /** Those that the visitor could go to, and that are here or on their way. */
 const brought = new Set<PlaceName>();
 
-/** Other buildings that this page leads to. All of them lead back to the hall. */
+/** The building behind a link of this site. */
+const behind = ({ pathname }: HTMLAnchorElement): PlaceName =>
+  pathname.endsWith("/about/") ? "shaft" : placeOf(/\/work\/([\w-]+)\/$/.exec(pathname)?.[1] ?? "");
+
+/** Other buildings that this section and the next one lead to. All of them lead back to the hall. */
 function placesAhead(): PlaceName[] {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>("main a[href]")];
-  const slugs = links.map((a) => /\/work\/([\w-]+)\/$/.exec(a.pathname)?.[1] ?? "");
-  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...slugs.map(placeOf)])];
+  const at = Math.max(0, current ? sections.indexOf(current) : 0);
+  const links = sections
+    .slice(at, at + 2)
+    .flatMap((s) => [...s.querySelectorAll<HTMLAnchorElement>("a[href]")]);
+  return [...new Set<PlaceName>(["hall", ...sections.map(placeFor), ...links.map(behind)])];
 }
 
 /** Fetches them once this one stands, so that a visitor who goes there does not wait at the door. */
@@ -926,6 +934,12 @@ function lookAhead(): void {
     return;
   for (const place of placesAhead()) void bring(place);
 }
+
+// The menu is on every page, so what it leads to is only fetched once somebody reaches for it.
+document.addEventListener("pointerover", ({ target }) => {
+  const link = (target as Element).closest?.<HTMLAnchorElement>("nav a[href]");
+  if (link && hall?.standing && link.origin === location.origin) void bring(behind(link));
+});
 
 async function bring(place: PlaceName): Promise<void> {
   if (!hall || brought.has(place) || hall.has(place)) return;
@@ -996,7 +1010,8 @@ async function openHall(): Promise<void> {
     console.warn("The 3D hall could not start.", error);
     labels.hidden = true;
     stills = true;
-    still("opening" in current.dataset ? "home" : world.def.slug);
+    if (current.dataset.place === "shaft") still("about");
+    else still("opening" in current.dataset ? "home" : world.def.slug);
     gather(current);
     let last = performance.now();
     setInterval(() => {

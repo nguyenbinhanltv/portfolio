@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
+import { createDrips } from "./drips";
 import { edgesOf } from "./edges";
 import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
+import { TOP, WALL } from "./shaft";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
 /** The wall with the entrance. The camera often stands right before it, or even behind it. */
@@ -24,7 +26,7 @@ uniform vec3 uOther;
 void main() {
   // To compare two systems the water rises over the rim of the basin, so nothing stands between them.
   if (vP.y < uOther.y * .24 && length(vP.xz) < 7.) discard;
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
@@ -35,7 +37,9 @@ void main() {
   vec2 bump = concrete.rb;
   vec3 bumped = normalize(n + (u * bump.x + v * bump.y) * 1.9);
   // Damp climbs from the floor and hangs below the ceiling.
-  float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3;
+  float damp = smoothstep(1.6, 0., vP.y + wide * 3.) * .35 + smoothstep(8.5, 12., vP.y + wide * 5.) * .3 * (1. - uWell);
+  // Water runs down the wall of the shaft, and leaves its marks.
+  if (uWell > .5 && abs(n.y) < .5) damp = .42 * smoothstep(.45, .85, ns(vec2(atan(vP.x, vP.z) * 9., vP.y * .13)) * .6 + ns(vec2(atan(vP.x, vP.z) * 31., vP.y * .21)) * .4) + smoothstep(1.4, .1, vP.y) * .35;
   vec3 albedo = vec3(.36, .35, .335) * clamp(1. + tone * 2.1 + wide * 1.3, .15, 1.8) * (1. - damp);
   vec3 c = albedo * (relit(bakedAt(vL), n, bumped) + caustics(vP, bumped) * CAUSTICS + blaze(vP, bumped) + torch(vP, bumped));
   c += band(d) * vec3(.30, .50, 1.);
@@ -47,7 +51,7 @@ const rigFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
@@ -82,7 +86,7 @@ ${SURFACE}
 uniform float uCount;
 varying vec2 vF;
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = paper(vP, normalize(vN), inside); return; }
@@ -135,7 +139,7 @@ const metalFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 varying vec3 vP, vA;
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = vec4(.11, .22, .48, 1.2); return; }
@@ -183,7 +187,7 @@ varying vec2 vS;
 varying float vTone, vThere, vShade;
 void main() {
   // Nothing grows on paper.
-  if (length(vP - CENTRE) > uWave || drawing(vP) > 0.) discard;
+  if (reached(vP) > uWave || drawing(vP) > 0.) discard;
   // Tone on the left half of the sheet, cut-out on the right.
   vec2 uv = vec2(vS.x * .5, vS.y);
   float cut = texture2D(tLeaves, uv + vec2(.5, 0.), -.7).r;
@@ -218,7 +222,7 @@ ${HALL_FRAGMENT}
 varying vec3 vP, vA;
 varying vec4 vC;
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = vec4(.11, .22, .48, 1.2); return; }
@@ -226,7 +230,8 @@ void main() {
   vec3 c = vC.rgb * (lightFrom(amounts(vA), vP) * (.62 + .5 * max(n.y, 0.)) + blaze(vP, n) + torch(vP, n));
   if (vC.a > 0.) {
     // What belongs to a door has its light, and is as bright as what burns behind it.
-    vec3 shine = length(vP.xz) > 13.3 && vP.z < 0. ? behindDoor(vP) * 1.5 : vec3(mains(vP));
+    vec3 shine = uWell > .5 ? vec3(wellPower(vP.y) * (length(vP.xz) > 5.1 ? awake(vP.y) : 1.))
+      : length(vP.xz) > 13.3 && vP.z < 0. ? behindDoor(vP) * 1.5 : vec3(mains(vP));
     c = vC.rgb * vC.a * shine * 1.7;
   }
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
@@ -271,7 +276,7 @@ vec3 cloth(float kind) {
   return vec3(.40, .34, .25);
 }
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   vec3 n = normalize(vN);
   float kind = floor(vC.z), h = fract(vC.z) / .9;
@@ -323,7 +328,7 @@ const wireFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 varying vec3 vP;
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   float a = step(d, uLines) * smoothstep(uWave - 2., uWave + .5, d) * step(uWave, 49.);
   a += smoothstep(uPulse - 3., uPulse, d) * step(d, uPulse) * smoothstep(34., 4., uPulse) * .5;
   float tip = smoothstep(uLines - 1.5, uLines, d);
@@ -339,6 +344,18 @@ ${HALL_FRAGMENT}
 uniform float uNight;
 varying vec3 vP;
 void main() {
+  if (uWell > .5) {
+    // Under the glass of the basin: what light there is above, broken by the water on it.
+    if (reached(vP) > uWave) discard;
+    vec2 q = vP.xz * .85 + (vec2(ns(vP.xz * .6 + uT * .2), ns(vP.xz * .6 - uT * .23)) - .5) * 1.6;
+    float a = abs(ns(q + uT * vec2(.21, .30)) - ns(q * 1.07 + 7.3 - uT * vec2(.25, .16)));
+    vec3 light = uCool * .10 + (uCool * .26 + uBeam * .12) * pow(1. - a, 12.) + uCool * .55 * exp(-dot(vP.xz, vP.xz) * .16);
+    // The lamp ring hangs over it.
+    light += uWarm * .07 * smoothstep(.5, .1, abs(length(vP.xz + (a - .5) * .5) - 3.6));
+    // Bright from far below, and dim for whoever swims up to it: there are words before it.
+    gl_FragColor = vec4(light * mix(.22, 1., smoothstep(2., 20., vP.y - cameraPosition.y)), 1.);
+    return;
+  }
   if (uWave < 14. || drawing(vP) > 0.) discard;
   vec3 ray = normalize(vP - cameraPosition);
   // Clouds drift 90 m up, in two layers that slide over each other.
@@ -366,9 +383,13 @@ function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setAttribute("position", position);
 }
 
+/** What belongs to the system, and is not there in a place without one. */
+export const SYSTEM = 2;
+
 /** Leaves that wall out for as long as it would stand between the camera and the system. */
 export function openFront(room: THREE.Group, { x, z }: THREE.Vector3): void {
-  room.getObjectByName(FRONT)!.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0;
+  const front = room.getObjectByName(FRONT);
+  if (front) front.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0;
 }
 
 export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group {
@@ -383,18 +404,25 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
       fragmentShader,
       ...more,
     });
-  const sky = new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2).translate(0, 14.4, -1.5);
+  // Only the shaft has no entrance: it lies under the others.
+  const under = !parts.front;
+  const sky = under
+    ? new THREE.CircleGeometry(WALL, 40).rotateX(Math.PI / 2).translate(0, TOP, 0)
+    : new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2).translate(0, 14.4, -1.5);
 
   const concrete = solid(SURFACE_VERTEX, concreteFragment);
-  const front = new THREE.Mesh(parts.front, concrete);
-  front.name = FRONT;
+  const walls = [new THREE.Mesh(parts.room, concrete)];
+  if (parts.front) {
+    const front = new THREE.Mesh(parts.front, concrete);
+    front.name = FRONT;
+    walls.push(front);
+  }
 
   const room = new THREE.Group();
   room.add(
     new THREE.Mesh(parts.racks, solid(rackVertex, rackFragment)),
-    new THREE.Mesh(parts.room, concrete),
-    front,
-    new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment)),
+    ...walls,
+    ...(parts.rig ? [new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment))] : []),
     new THREE.Mesh(parts.metal, solid(litVertex, metalFragment)),
     new THREE.Mesh(parts.props, solid(propVertex, propFragment)),
     ...(parts.plants
@@ -404,8 +432,9 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
       ? [new THREE.Mesh(assets.filing.geometry, solid(fileVertex, fileFragment))]
       : []),
     new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
+    ...(under ? [createDrips(uniforms)] : []),
     new THREE.LineSegments(
-      edges([parts.room, parts.rig, parts.racks]),
+      edges([parts.room, ...(parts.rig ? [parts.rig] : []), parts.racks]),
       new THREE.ShaderMaterial({
         ...ADDITIVE,
         uniforms,

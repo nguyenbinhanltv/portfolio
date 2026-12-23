@@ -17,7 +17,7 @@ uniform sampler2D tReflection;
 uniform vec2 uRes;
 uniform vec3 uOther;
 void main() {
-  float d = length(vP - CENTRE);
+  float d = reached(vP);
   if (d > uWave) discard;
   float inside = drawing(vP);
   if (inside > 0.) { gl_FragColor = paper(vP, vec3(0., 1., 0.), inside); return; }
@@ -204,6 +204,7 @@ export class Floor {
     mirror.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, MIRROR);
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    mirror.layers.mask = camera.layers.mask;
 
     const px = uniforms.uPx.value;
     uniforms.uPx.value = px * this.scale * this.finer;
