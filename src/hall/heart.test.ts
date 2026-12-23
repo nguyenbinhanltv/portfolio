@@ -14,8 +14,8 @@ const layouts: Layout[] = ["wide", "tall", "side"];
 function newHeart(slug: string) {
   const uniforms = {
     uBeat: { value: new THREE.Vector3() },
-    uReach: { value: list(8, () => 0) },
-    uEnds: { value: list(10, () => new THREE.Vector2()) },
+    uReach: { value: list(8, () => new THREE.Vector4()) },
+    uEnds: { value: list(10, () => new THREE.Vector3()) },
     uC: { value: findSystem(slug).nodes.map((n) => placeNode(n, "wide")) },
   };
   return { heart: new Heart(uniforms), uniforms };

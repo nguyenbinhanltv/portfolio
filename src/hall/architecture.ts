@@ -62,7 +62,7 @@ ${WHIRL_GLSL}
 ${SHOCK_GLSL}
 ${HEART_GLSL}
 ${WAKES_GLSL}
-uniform float uReach[${MAX_NODES}];
+uniform vec4 uReach[${MAX_NODES}];
 // The same arc that the traffic takes.
 vec3 arc(vec3 a, vec3 b, float t) { return mix(a, b, t) + vec3(0., .22, .5) * sin(t * 3.1416); }
 void main() {
@@ -122,7 +122,7 @@ void main() {
   }
   // A queue that is left out: its rings are pulled into one hard line between the services on both
   // sides. One ring stays around it as a collar, in the place where the queue was.
-  float cable = 0., contact = 0., behind = 0., jump = 0., ring = -1.;
+  float cable = 0., contact = 0., behind = 0., jump = 0., ring = -1., past = 0.;
   vec3 side = vec3(0.);
   vec4 breaker = uBreak[k];
   if (uCable[k] > 0.) {
@@ -136,6 +136,7 @@ void main() {
     vec2 gap = (.045 * breaker.x + .30 * breaker.y) / max(vec2(distance(uBefore[k], c), distance(c, uAfter[k])), .5);
     float t = contact > 0. ? 1. - behind : fract(u * 1.9999);
     vec3 line = behind < .5 ? arc(uBefore[k], c, t * (1. - gap.x)) : arc(c, uAfter[k], mix(gap.y, 1., t));
+    past = contact > 0. ? 0. : behind < .5 ? (t - 1.) * distance(uBefore[k], c) : t * distance(c, uAfter[k]);
     line += side * mix(.022, uTall[k] * mix(.27, .22 * mix(1., sqrt(aSeed.x), .8), breaker.x), contact);
     if (uPause[k].x > 0. && aSeed.w > .19 && aSeed.w < .38) {
       // Callers that back off: four rings toward the service, each twice as far away as the one before,
@@ -173,10 +174,14 @@ void main() {
   }
   float tall0 = uTall[k];
   // The pulse after an outage: it swells from the middle, twice.
+  // At a bare cable it gets stuck in the collar, which swells and glows until it is through, or not.
   float beat = 0.;
+  vec2 jam = vec2(0.);
   if (uBeat.y > 0. && !wreck) {
-    beat = wakes(uReach[k], length(l));
+    beat = cable > .5 ? passing(uReach[k], past) : wakes(uReach[k], length(l));
+    jam = cable * stuck(uReach[k]) * vec2(contact > 0. ? 1. : exp(-past * past * 5.), 1.);
     l *= 1. + .11 * beat * (1. - cable);
+    l += side * jam.x * mix(.05, .16 * (.6 + .8 * aSeed.x), contact);
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
@@ -432,6 +437,7 @@ void main() {
   // Embers glow up as the ring stirs them.
   col += vec3(1., .36, .08) * stirred * (.2 + 5. * aSeed.y * aSeed.y * aSeed.y);
   col += mix(vec3(.42, .68, 1.), vec3(1.), min(beat, 1.) * aSeed.w) * beat * (.18 + 1.7 * aSeed.w * aSeed.w) * (1. - away);
+  col = mix(col, mix(vec3(1., .52, .13), vec3(1., .16, .03), jam.y) * (.5 + 2.6 * aSeed.x * aSeed.x), min(jam.x * 1.6, 1.));
   // The waterline catches the light.
   col += vec3(.62, .82, 1.) * wet * (.25 + .9 * aSeed.z);
   col *= 1. - .45 * away * (1. - stands);
@@ -490,7 +496,7 @@ ${AIR_GLSL}
 ${IRIS}
 ${HEART_GLSL}
 ${ALONG_GLSL}
-uniform vec2 uEnds[${MAX_LINKS}];
+uniform vec3 uEnds[${MAX_LINKS}];
 attribute float aLink;
 uniform vec3 uA[${MAX_LINKS}], uB[${MAX_LINKS}];
 uniform vec3 uF[${MAX_LINKS}]; // x flow, y async, or 2 to 3 for answers that grow old, z lit
