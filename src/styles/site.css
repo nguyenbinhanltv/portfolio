@@ -824,6 +824,29 @@ html:has(#finder[open]) {
 #tell > span {
   color: var(--soft);
 }
+#tell #watch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+}
+#tell #watch:hover {
+  color: var(--hot);
+}
+#watch svg {
+  width: 14px;
+  fill: currentColor;
+}
+/* The tour is about the first system. Beside the others, and once there is something to say, it goes. */
+body:not(.opening) #watch,
+#tell:has(p:not(:empty)) #watch,
+.opening #tell > span {
+  display: none !important;
+}
 #tell :is(p, span) {
   text-wrap: pretty;
   text-shadow:
@@ -1810,6 +1833,10 @@ main::after {
 }
 /* The narrowest phones: all controls in one row, or the heading would run into them. */
 @media (max-width: 340px) {
+  /* The tour takes the place of Blueprint, there is no room for both. */
+  .opening #print {
+    display: none;
+  }
   .dock {
     gap: 0 10px;
   }
