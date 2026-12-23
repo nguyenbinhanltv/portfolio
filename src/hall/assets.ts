@@ -25,6 +25,16 @@ export interface HallAssets {
   dress: (upload: (texture: THREE.Texture) => Promise<unknown>) => Promise<void>;
   /** Unpacks the images again, for a GPU that has lost them. */
   revive: () => Promise<void>;
+  /** What the next building can take over. */
+  shared: Shared;
+  /** Frees the memory of the GPU, once nobody comes back to this building. */
+  dispose: () => void;
+}
+
+/** The same in every building, so it is loaded once and never freed. */
+export interface Shared {
+  tConcrete: { value: THREE.Texture };
+  files: Map<THREE.Texture, Blob>;
 }
 
 type PictureName = "tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves";
@@ -134,10 +144,12 @@ function blank(): THREE.Texture {
  * Resolves as soon as the shapes of the building are there. The hall begins as lines, which need neither
  * plants nor pictures. So those are asked for last, once the building and the `code` have arrived.
  * `urlOf` says where each file is. The page asks for the shapes at the same address ahead of time.
+ * Whoever has a building already passes on what is `shared`.
  */
 export async function loadHall(
   urlOf: (file: HallFile) => string,
   code: Promise<unknown>,
+  shared?: Shared,
 ): Promise<HallAssets> {
   const shapes = Promise.all([
     get(urlOf("manifest")).then(async (b) => JSON.parse(await b.text()) as Manifest),
@@ -146,14 +158,15 @@ export async function loadHall(
   const first = Promise.all([shapes, code]);
   const last = first.then(() => get(urlOf("rest"))).then((b) => b.arrayBuffer());
   const files = new Map<THREE.Texture, Blob>();
+  const common = shared?.files ?? new Map<THREE.Texture, Blob>();
   const textures = {} as HallAssets["textures"];
-  const image = async (name: PictureName, tiles = false, grey = true) => {
+  const image = async (name: PictureName, tiles = false, grey = true, keep = files) => {
     const slot = (textures[name] = { value: blank() });
     try {
       await first;
       const file = await get(urlOf(name));
       const texture = await readTexture(file, tiles, grey);
-      files.set(texture, file);
+      keep.set(texture, file);
       return { slot, texture };
     } catch (error) {
       console.warn(`${name} did not arrive.`, error);
@@ -164,9 +177,10 @@ export async function loadHall(
     image("tCool"),
     image("tWarm"),
     image("tHolo"),
-    image("tConcrete", true, false),
+    ...(shared ? [] : [image("tConcrete", true, false, common)]),
     image("tLeaves"),
   ];
+  if (shared) textures.tConcrete = shared.tConcrete;
   const [manifest, data] = await shapes;
   const parts = {} as HallAssets["parts"];
   const read = (file: ArrayBuffer, rest: boolean) => {
@@ -198,7 +212,13 @@ export async function loadHall(
       }
     },
     revive: async () => {
-      await Promise.all([...files].map(([texture, file]) => unpack(texture, file)));
+      await Promise.all([...files, ...common].map(([texture, file]) => unpack(texture, file)));
+    },
+    shared: { tConcrete: textures.tConcrete, files: common },
+    dispose: () => {
+      for (const geometry of Object.values(parts)) geometry.dispose();
+      for (const [name, { value }] of Object.entries(textures))
+        if (name !== "tConcrete") value.dispose();
     },
   };
 }

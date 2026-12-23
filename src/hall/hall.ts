@@ -64,7 +64,7 @@ import { along, Ride, rideAlong } from "./ride";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN, soak } from "./rain";
-import { createRoom, SKETCH } from "./room";
+import { SKETCH } from "./room";
 import { count, stackHeight } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
@@ -93,6 +93,7 @@ import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
+import { Surroundings } from "./surroundings";
 import { createUniforms, list } from "./uniforms";
 
 export interface Label {
@@ -107,6 +108,8 @@ export interface HallOptions {
   canvas: HTMLCanvasElement;
   coarsePointer: boolean;
   reducedMotion: boolean;
+  /** The building where the visit begins, and what it is made of. */
+  place: string;
   assets: HallAssets;
   world: World;
   /** Other systems the reader can scroll to on this page. */
@@ -222,6 +225,7 @@ export class Hall {
   private readonly uniforms = createUniforms();
   private readonly air = new Air();
   private readonly floor: Floor;
+  private readonly surroundings: Surroundings;
   private readonly architecture: Architecture;
   private readonly post: Post;
   private readonly governor: Governor;
@@ -378,8 +382,10 @@ export class Hall {
     });
 
     this.lamps = new Lamps(this.uniforms.uLamps.value, reducedMotion);
-    this.uniforms.uLightScale.value.copy(options.assets.lightScale);
     this.floor = new Floor(this.uniforms, options.assets);
+    this.surroundings = new Surroundings(this.uniforms, this.floor);
+    this.surroundings.add(options.place, options.assets);
+    this.surroundings.enter(options.place);
     this.architecture = new Architecture(
       this.uniforms,
       this.air,
@@ -416,7 +422,7 @@ export class Hall {
       this.renderer.extensions.has("EXT_color_buffer_float"),
     );
     this.scene.add(
-      createRoom(this.uniforms, options.assets),
+      this.surroundings.group,
       this.floor.mesh,
       this.architecture.group,
       this.projectors.mesh,
@@ -457,7 +463,7 @@ export class Hall {
       options.onLabels(this.labels, false);
     });
     canvas.addEventListener("webglcontextrestored", async () => {
-      await options.assets.revive();
+      await this.surroundings.revive();
       this.lost = false;
       this.resize();
       if (this.wanted) this.resume();
@@ -479,6 +485,27 @@ export class Hall {
     });
     this.dressed = true;
     this.open();
+  }
+
+  /** Takes in another building, so that `moveTo` can show it without a pause. */
+  async prepare(place: string, assets: HallAssets): Promise<void> {
+    if (this.surroundings.has(place)) return assets.dispose();
+    const room = this.surroundings.add(place, assets);
+    await assets.whole;
+    await assets.dress((texture) => {
+      this.renderer.initTexture(texture);
+      return breathe();
+    });
+    const everything = this.camera.clone();
+    everything.layers.enableAll();
+    // Its shaders exist, but the GPU has not seen its shapes yet.
+    for (const part of room.children) await this.prime(part, everything);
+  }
+
+  /** Puts another building around the system. Says whether it was ready. */
+  moveTo(place: string): boolean {
+    this.mirrored = false;
+    return this.surroundings.enter(place);
   }
 
   /** Without motion there is no opening: first the lines, then the hall. */

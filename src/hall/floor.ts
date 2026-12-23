@@ -124,27 +124,35 @@ export class Floor {
   private scale = 1;
   private finer = 1;
 
+  private readonly material: THREE.ShaderMaterial;
+
   constructor(
     private readonly uniforms: Uniforms,
     assets: HallAssets,
   ) {
     this.mirror.matrixAutoUpdate = false;
     this.mirror.matrixWorldAutoUpdate = false;
-    this.mesh = new THREE.Mesh(
-      assets.parts.floor,
-      new THREE.ShaderMaterial({
-        uniforms: {
-          ...uniforms,
-          ...assets.textures,
-          tReflection: { value: this.target.texture },
-          uRes: { value: this.resolution },
-          tWater: this.water.surface,
-        },
-        side: THREE.DoubleSide,
-        vertexShader: surfaceVertex(),
-        fragmentShader: fragment,
-      }),
-    );
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        ...uniforms,
+        ...assets.textures,
+        tReflection: { value: this.target.texture },
+        uRes: { value: this.resolution },
+        tWater: this.water.surface,
+      },
+      side: THREE.DoubleSide,
+      vertexShader: surfaceVertex(),
+      fragmentShader: fragment,
+    });
+    this.mesh = new THREE.Mesh(assets.parts.floor, this.material);
+  }
+
+  /** Lies in another building from now on: its shape there, and the light that falls on it. */
+  wear({ parts, textures }: HallAssets): void {
+    if (this.mesh.geometry === parts.floor) return;
+    this.mesh.geometry = parts.floor;
+    Object.assign(this.material.uniforms, textures);
+    this.material.uniformsNeedUpdate = true;
   }
 
   resize(width: number, height: number, scale: number): void {
