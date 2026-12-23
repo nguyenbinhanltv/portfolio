@@ -1,12 +1,14 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import { changedFiles, changedSystem } from "../../scripts/changed.mjs";
+import { published } from "../content/note";
 import { grouped } from "../content/project";
 import { systems } from "../content/systems";
 
 /** Every page a search engine should know. */
 export const GET: APIRoute = async ({ site }) => {
   const projects = grouped(await getCollection("lab")).flatMap(([, group]) => group);
+  const notes = published(await getCollection("notes"));
   const folder = (id: string) => `src/content/lab/${id}`;
   const pages: [path: string, changed: string | undefined][] = [
     ["", changedFiles("src/pages/index.astro", "src/content/profile.ts")],
@@ -20,6 +22,13 @@ export const GET: APIRoute = async ({ site }) => {
     ...projects
       .filter(({ data }) => data.steps.length > 0)
       .map(({ id }): [string, string | undefined] => [`lab/${id}/`, changedFiles(folder(id))]),
+    ...(notes.length > 0
+      ? [["notes/", changedFiles("src/content/notes")] as [string, string | undefined]]
+      : []),
+    ...notes.map(({ id }): [string, string | undefined] => [
+      `notes/${id}/`,
+      changedFiles(`src/content/notes/${id}.md`),
+    ]),
   ];
   const home = new URL(import.meta.env.BASE_URL, site ?? "http://localhost:4321");
   const urls = pages.map(

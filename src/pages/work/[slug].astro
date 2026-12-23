@@ -1,4 +1,6 @@
 ---
+import { getCollection } from "astro:content";
+import { published } from "../../content/note";
 import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
 import type { SystemDef } from "../../content/types";
@@ -17,6 +19,8 @@ interface Props {
   next: SystemDef;
 }
 const { system, next } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const notes = published(await getCollection("notes")).filter((n) => n.data.system === system.slug);
 ---
 
 <Page
@@ -59,6 +63,23 @@ const { system, next } = Astro.props;
             </div>
           ))}
         </div>
+      </div>
+    </section>
+  )}
+
+  {notes.length > 0 && (
+    <section class="live step" data-system={system.slug}>
+      <div>
+        <h2>Try it, then read why</h2>
+        <ul class="proof">
+          {notes.map(({ id, data }) => (
+            <li>
+              <a href={`${base}notes/${id}/`} data-astro-prefetch="viewport">
+                {data.title}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   )}

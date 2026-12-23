@@ -131,6 +131,12 @@ pnpm build && pnpm lab:check
 
 Add a file to `src/hall/forms` that fills two arrays with places and directions, using the solids and wires in `pieces.ts`, and list it in `registry.ts`. The tests check its size, its parts, and that it fits every phone. A form may bring one `knob`, which then stands on the project page. Take its picture with `pnpm pictures <form>`; the tests ask for it.
 
+## Write a note
+
+A note answers one question, with an experiment that runs beside the text. Each is a Markdown file in `src/content/notes`, and `src/content/note.ts` explains the fields at its top. It stays a draft until it says `published: true`. The menu shows Notes once there is one.
+
+Link to an experiment as in `[Stop the workers](/#load=6&down=workers)`, see "Send someone a scene". On a large screen it plays next to the text. On a phone it opens the hall.
+
 ## Not done yet
 
 - AAA Studio has no pictures or clip of the real editor yet.
