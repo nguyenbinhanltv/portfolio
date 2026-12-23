@@ -465,6 +465,23 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
 
 const percent = (share: number) => `${(share * 100).toFixed(share > 0.9995 ? 0 : 1)}%`;
 
+/** Where the titles stand on screen, with room around them for the line on the water. */
+let titles: { left: number; right: number; top: number; bottom: number }[] = [];
+function measureTitles(): void {
+  const { offsetWidth: wide, offsetHeight: tall } = otherButton;
+  titles = [...document.querySelectorAll("main :is(h1, h2)")].map((title) => {
+    const words = document.createRange();
+    words.selectNodeContents(title);
+    const { left, right, top, bottom } = words.getBoundingClientRect();
+    return {
+      left: left - wide / 2,
+      right: right + wide / 2,
+      top: top - tall / 2,
+      bottom: bottom + tall / 2,
+    };
+  });
+}
+
 /** On paper stands what is, not what a tap would do. */
 function readout(onPaper = false): void {
   if (!world) return;
@@ -476,6 +493,7 @@ function readout(onPaper = false): void {
   document.body.classList.toggle("comparing", comparing);
   // Not before the two differ, and only where the water is.
   otherButton.hidden = !hall || !twin || (!comparing && twin.world.success > success - 0.02);
+  if (!otherButton.hidden) measureTitles();
   if (twin) {
     put(shares[0]!, "textContent", percent(success));
     put(shares[1]!, "textContent", percent(twin.world.success));
@@ -883,6 +901,11 @@ async function openHall(): Promise<void> {
         const { x, y } = hall.shore;
         const across = hall.comparing ? "0" : `calc(${x}px - 50%)`;
         otherButton.style.transform = `translate(${across}, calc(${y}px - 50%))`;
+        // Where the camera is close, the water can be right behind the title.
+        const behind = titles.some(
+          (t) => x > t.left && x < t.right && y > t.top && y < t.bottom && !hall!.comparing,
+        );
+        otherButton.style.visibility = behind ? "hidden" : "visible";
       },
     });
     hall.focusOn(focus);

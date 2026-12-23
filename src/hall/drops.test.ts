@@ -38,6 +38,8 @@ it("gathers drops, more of them in heavier rain, and never too many", () => {
 it("only lets them run downward, and keeps their size within bounds", () => {
   const { drops, go } = glass(1, 1);
   let ran = 0;
+  // Asked once at the end: a hundred thousand calls of expect take seconds on a busy computer.
+  const wrong: string[] = [];
   for (let i = 0; i < 60 * 60; i++) {
     const before = drops.uniforms.uDrops.value.map(({ x, y }) => [x, y] as const);
     const count = drops.uniforms.uWet.value;
@@ -45,13 +47,12 @@ it("only lets them run downward, and keeps their size within bounds", () => {
     if (drops.uniforms.uWet.value !== count) continue;
     drops.uniforms.uDrops.value.slice(0, count).forEach(({ x, y, z, w }, k) => {
       const [x0, y0] = before[k]!;
-      if (Math.abs(x - x0) < 0.02) expect(y).toBeLessThanOrEqual(y0);
       if (y < y0) ran++;
-      expect(z).toBeGreaterThan(0);
-      expect(z).toBeLessThan(0.06);
-      expect(w).toBeLessThan(1.3);
+      const down = Math.abs(x - x0) >= 0.02 || y <= y0;
+      if (!(down && z > 0 && z < 0.06 && w < 1.3)) wrong.push([i, k, x0, y0, x, y, z, w].join(" "));
     });
   }
+  expect(wrong).toEqual([]);
   expect(ran).toBeGreaterThan(100);
 });
 
