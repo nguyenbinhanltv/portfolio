@@ -76,7 +76,7 @@ The walls can change while the system stays: basin, lamp ring and system stand s
 
 ## Change the sound
 
-The hall is silent until somebody presses the loudspeaker in the menu, and only then its code is loaded. `src/sound/rooms.ts` says how each place sounds: its echo, its lowest note, and how much water, wind, hum or fire there is. `src/sound/mix.ts` turns what happens in the hall into levels, and `src/sound/sound.ts` plays them. Every service holds one note of a chord, so an outage can be heard. The numbers in `LEVEL` were set by rendering each scene with an `OfflineAudioContext` and measuring it: about -31 dBFS for the calm hall, -23 for a downpour, and no peak over -4.
+The hall is silent until somebody presses the loudspeaker in the menu, and only then its code is loaded. `src/sound/rooms.ts` says how each place sounds: its echo, its lowest note, and how much water, wind, hum or fire there is. `src/sound/mix.ts` turns what happens in the hall into levels, and `src/sound/sound.ts` plays them. Every service holds one note of a chord, sinks with it when it falls, and rings when it is back. The numbers in `LEVEL` were set by rendering each scene with an `OfflineAudioContext` and measuring it: about -33 dBFS for the calm hall, -23 for a downpour, and no peak over -3. Measure once more behind a high-pass at 420 Hz, which is about what a phone plays: every note has to stay above the water there, too.
 
 ## Send someone a scene
 

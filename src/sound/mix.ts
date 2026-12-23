@@ -55,10 +55,10 @@ export function mixOf(heard: Heard, out: Mix): Mix {
 
 /** How loud the note of one service is. It goes out with the lamp of that service, and with the mains. */
 export function noteOf(heard: Heard, i: number): number {
-  if (heard.system === undefined) return i < 2 ? 0.55 * clamp(heard.power) : 0;
+  if (heard.system === undefined) return i < 2 ? 0.9 * clamp(heard.power) : 0;
   if (i >= heard.services) return 0;
-  // Higher notes seem louder, and the lowest ones carry the chord.
-  const level = 1 / (1 + i * 0.32);
+  // The lowest ones carry the chord, but each has to be missed when it is gone.
+  const level = 1 / (1 + i * 0.1);
   return level * heard.up[i]! * clamp(heard.power) * (0.75 + 0.25 * clamp(heard.strain[i]!));
 }
 

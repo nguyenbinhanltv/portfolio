@@ -68,7 +68,17 @@ describe("the note of a service", () => {
     expect(beatOf(1.3)).toBeGreaterThan(5);
   });
 
-  it("has a tone of its own", () => {
+  it("has a tone of its own, in a chord of nothing but fifths and octaves", () => {
     expect(new Set(CHORD).size).toBe(CHORD.length);
+    for (const tone of CHORD) {
+      let rest = tone * 8;
+      for (const step of [2, 3]) while (rest % step === 0) rest /= step;
+      expect(rest).toBe(1);
+    }
+  });
+
+  it("is missed when it is gone, whichever it is", () => {
+    const h = heard({ services: 8 });
+    for (let i = 0; i < 8; i++) expect(noteOf(h, i)).toBeGreaterThan(noteOf(h, 0) / 2);
   });
 });

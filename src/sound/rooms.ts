@@ -67,5 +67,8 @@ export const ROOMS: Record<PlaceName, Room> = {
   surface: { ...HALL, echo: 0.2, bright: 0.3, wet: 0.05, water: 0, hum: 0, wind: 1, drops: 0 },
 };
 
-/** The services stand in one chord, however many there are: a missing one is heard, and never a wrong one. */
-export const CHORD = [1, 3 / 2, 2, 5 / 2, 3, 9 / 4, 4, 9 / 2] as const;
+/**
+ * The services stand in one chord, however many there are: a missing one is heard, and never a wrong one.
+ * Nothing but fifths and octaves, so it is neither glad nor sad, and fits under rain and under an outage.
+ */
+export const CHORD = [1, 3 / 2, 2, 9 / 4, 3, 4, 9 / 2, 6] as const;
