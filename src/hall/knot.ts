@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { World } from "../sim/engine";
+import { FIRST_PAUSE, type NodeState, type World } from "../sim/engine";
 import { points } from "./architecture";
 import { newFire } from "./blaze";
 import { seededRandom } from "./random";
@@ -16,14 +16,43 @@ const THREADS = 16;
 const PALE = new THREE.Vector3(0.62, 0.8, 1);
 const HOT = new THREE.Vector3(1, 0.5, 0.17);
 
+const CALM = { close: 0, thrown: 0 };
+
 /** How big the knot is, 0 to 1, for this much work that will be tried again. */
 export const sizeOf = (again: number) => 1 - Math.exp(-again / FULL);
+
+type Pause = Pick<NodeState, "pause" | "next">;
+
+/**
+ * Which of the rings on the cable stands for the present pause, from 0, and behind the point how much of
+ * it is over. Below 0 while nobody waits.
+ */
+export const ringOf = ({ pause, next }: Pause) =>
+  pause > 0 ? Math.log2(pause / FIRST_PAUSE) + Math.min(0.999, 1 - next / pause) : -1;
+
+/** Seconds in which callers who back off gather for their next try. */
+const GATHER = 0.4;
+
+/**
+ * How callers who back off breathe: they gather for a try, are turned away all at once, and drift
+ * apart until the next one. 1 is close together at the door.
+ */
+export function breathOf({ pause, next }: Pause): { close: number; thrown: number } {
+  if (pause <= 0) return { close: 0, thrown: 0 };
+  const since = pause - next;
+  const gather = Math.max(0, 1 - next / GATHER) ** 2;
+  return {
+    close: Math.max(gather, Math.exp(-since * 9)),
+    // At most 1, half a second after the try.
+    thrown: since * 2 * Math.exp(1 - since * 2),
+  };
+}
 
 const vertex = /* glsl */ `
 attribute vec4 aSeed;
 uniform float uT, uPx;
 uniform vec4 uKnot; // place and radius
-uniform vec3 uState; // x size 0 to 1, y come undone, z light
+uniform vec4 uState; // x size 0 to 1, y come undone, z light, w patience
 varying vec4 vC;
 float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 void main() {
@@ -46,7 +75,7 @@ void main() {
   // A few are much brighter: the calls themselves, on a way that shines faintly.
   float call = step(.97, aSeed.z);
   gl_PointSize = max(1.2, mix(.021, .062, call) * uPx / -mv.z);
-  vec3 tint = mix(vec3(.66, .82, 1.), vec3(1., .46, .13), clamp(uState.x * 1.25 - .3 + .5 * (h(i + 6.4) - .5), 0., 1.));
+  vec3 tint = mix(vec3(.66, .82, 1.), vec3(1., .46, .13), clamp(uState.x * 1.25 - .3 + .5 * (h(i + 6.4) - .5), 0., 1.) * (1. - .9 * uState.w));
   vC = vec4(mix(tint, vec3(1., .95, .88), call * .55), uState.z * grown * mix(.95, 2.4, call) * (1. - t));
 }`;
 
@@ -59,7 +88,7 @@ export class Knot {
   /** 0 to 1. */
   size = 0;
   readonly place = new THREE.Vector4();
-  private readonly state = new THREE.Vector3();
+  private readonly state = new THREE.Vector4();
   private readonly end = new THREE.Vector3();
   /** The light that it throws: pale while it is small, then hot. */
   readonly fire = newFire();
@@ -95,7 +124,7 @@ export class Knot {
 
   /** Another system hangs in the hall. */
   clear(): void {
-    this.size = this.inside = this.state.y = this.fire.power = 0;
+    this.size = this.inside = this.state.y = this.state.w = this.fire.power = 0;
     this.queue = -1;
     this.mesh.visible = false;
   }
@@ -123,23 +152,30 @@ export class Knot {
       state.y = 0;
       this.size += (sizeOf(s.again) - this.size) * ease(this.still ? 60 : 5);
     }
-    this.inside += (Number(reader.down <= 0) - this.inside) * ease(this.still ? 60 : 4.5);
+    // Those who back off stay outside, and go in a few at a time.
+    const patient = Number(s.backoff && !s.breaker);
+    state.w += (patient - state.w) * ease(this.still ? 60 : 4);
+    const through = reader.down > 0 ? 0 : 1 - 0.65 * state.w;
+    this.inside += (through - this.inside) * ease(this.still ? 60 : 4.5);
+    const { close, thrown } = this.still || reader.down <= 0 ? CALM : breathOf(s);
 
-    const t = DOOR + (1 - DOOR) * this.inside;
+    const t = DOOR + (1 - DOOR) * this.inside - state.w * (0.1 - 0.12 * close + 0.06 * thrown);
     const arc = Math.sin(t * Math.PI);
     end.copy(uniforms.uC.value[i]!).lerp(uniforms.uAfter.value[i]!, t);
     // Pressed through the door it is small and dense.
-    const radius = RADIUS * Math.sqrt(this.size) * (1 - 0.45 * this.inside);
+    const breath = 1 + state.w * (0.3 * thrown - 0.5 * close);
+    const radius = RADIUS * Math.sqrt(this.size) * (1 - 0.45 * this.inside) * breath;
     place.set(end.x, end.y + arc * 0.22, end.z + arc * 0.5, radius);
     state.x = this.size;
     state.z =
       Math.min(1, this.size * 8) *
+      (1 + state.w * (0.55 * close - 0.25)) *
       uniforms.uCable.value[i]! *
       Math.min(1, uniforms.uLit.value[i]!) *
       (1 - Math.min(1, uniforms.uAway.value * 4));
     this.mesh.visible = this.size > 0.02 && state.z > 0.01;
     this.fire.at.set(place.x, place.y, place.z);
-    this.fire.tint.copy(PALE).lerp(HOT, Math.min(1, this.size * 1.4));
+    this.fire.tint.copy(PALE).lerp(HOT, Math.min(1, this.size * 1.4) * (1 - 0.9 * state.w));
     this.fire.power = this.size * state.z * (1 - state.y);
   }
 }

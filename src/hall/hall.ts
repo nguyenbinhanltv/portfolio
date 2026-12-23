@@ -45,7 +45,7 @@ import {
   samplesFor,
   type Quality,
 } from "./quality";
-import { Knot } from "./knot";
+import { Knot, ringOf } from "./knot";
 import { Lamps } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { Iris } from "./iris";
@@ -974,7 +974,14 @@ export class Hall {
       const cable = uniforms.uCable.value;
       const way = this.options.reducedMotion ? 1 : dt / UNROLL;
       cable[i]! += THREE.MathUtils.clamp(Number(s.bypassed) - cable[i]!, -way, way);
-      if (n.kind === "queue") this.switchBreaker(uniforms.uBreak.value[i]!, s, dt);
+      if (n.kind === "queue") {
+        this.switchBreaker(uniforms.uBreak.value[i]!, s, dt);
+        const rings = uniforms.uPause.value[i]!;
+        const there = Number(s.backoff && !s.breaker);
+        rings.x += (there - rings.x) * (this.options.reducedMotion ? 1 : toward(dt, 6));
+        if (!there && rings.x < 0.01) rings.x = 0;
+        rings.y = ringOf(s);
+      }
       u.x += (busy - u.x) * quick;
       effort += busy / world.def.nodes.length;
       // Nobody clicked: the calls that had waited for it brought it down once more.

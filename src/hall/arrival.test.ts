@@ -88,7 +88,7 @@ describe("a second outage after the first one", () => {
   it.each(stories)("%s: is in the picture before it happens", (slug, queue, first, store, load) => {
     const world = createWorld(systems.find((d) => d.slug === slug)!);
     const controls = { load, autoscale: true, limit: false };
-    for (let i = 0; i < 3; i++) nextConnection(world, queue);
+    for (let i = 0; i < 4; i++) nextConnection(world, queue);
     for (let i = 0; i < 1200; i++) step(world, controls);
     toggleOutage(world, first);
 
@@ -125,7 +125,7 @@ describe("a second outage after the first one", () => {
 
   it("does not call the camera while the store can bear it", () => {
     const world = createWorld(systems.find((d) => d.slug === "warranty")!);
-    for (let i = 0; i < 3; i++) nextConnection(world, "bull");
+    for (let i = 0; i < 4; i++) nextConnection(world, "bull");
     toggleOutage(world, "work");
     for (let i = 0; i < 600; i++) {
       step(world, { load: 2, autoscale: true, limit: false });
