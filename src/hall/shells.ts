@@ -113,7 +113,7 @@ ${INSIDE}
 ${SHADE_GLSL}
 uniform float uPx, uSoaked;
 uniform vec3 uC[${MAX_NODES}];
-uniform vec2 uSear;
+uniform vec2 uSear, uGuest;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
 varying float vLevel, vShow, vOpen, vId, vKept, vCharge;
@@ -214,6 +214,12 @@ void main() {
   // A store keeps its level, the jobs of a service are spread over all of it.
   float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
   c += fill * (body + smoothstep(.018 + disc, 0., abs(vLevel - full)) * line * step(.01, full) * faint) * mix(.4, 1., front);
+
+  // The followed request is in one of the instances. That one lights up, and the others step back.
+  if (uGuest.y > .004 && floor(vId / 9.) == floor(uGuest.x / 9.)) {
+    float mine = step(abs(vId - uGuest.x), .5) * uGuest.y;
+    c = c * mix(1., .45, uGuest.y - mine) + (skin * edge * .9 + fill * mix(.10, .02, smoothstep(0., .22, inside))) * mine * mix(.4, 1., front);
+  }
 
   // It cannot bear what it has to do. The glass cracks piece by piece, and the heat shines through.
   if (uSear.y > .01 && abs(floor(vId / 9.) - uSear.x) < .5) {

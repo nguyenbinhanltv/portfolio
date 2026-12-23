@@ -102,11 +102,12 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         !location.hash &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
         !navigator.connection?.saveData;
+      // This runs again on every page. What an earlier one has asked for stands in the hall by now.
+      const asked = (window.hallAsked ??= new Set());
       window.hallFiles = Object.fromEntries(
-        [...files, ...(falls ? roof : [])].map((url) => [
-          url,
-          fetch(url, { priority: "low" }).catch(() => undefined),
-        ]),
+        [...files, ...(falls ? roof : [])]
+          .filter((url) => !asked.has(url))
+          .map((url) => [url, fetch(url, { priority: "low" }).catch(() => undefined)]),
       );
     </script>
     <a class="skip" href="#content">

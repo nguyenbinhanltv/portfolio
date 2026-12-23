@@ -1,5 +1,6 @@
 import type { SystemDef } from "../content/types";
 import { fallbackOf, HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
+import { enters, leaves } from "./balance";
 import type { Layout } from "./shapes";
 import type { Pose } from "./shots";
 
@@ -114,6 +115,11 @@ export class Ride {
     return this.back > 0 && this.back < this.answers;
   }
 
+  /** The service that has the request right now, if it is not between two. */
+  get stays(): string | undefined {
+    return this.way > 0 || this.closing ? undefined : this.route[this.leg];
+  }
+
   /** Whether the request has been to this service, or is in it. */
   passed(id: string): boolean {
     const i = this.route.indexOf(id);
@@ -188,18 +194,31 @@ export class Ride {
     return this.route.slice(0, leg + 1).reduce((sum, id) => sum + (this.spent.get(id) ?? 0), 0);
   }
 
-  /** Where the request is, along the same arcs that all the others take. */
-  at<P extends Point>(out: P, placeOf: (id: string) => Point): P {
+  /**
+   * Where the request is, along the same arcs that all the others take. `above`: how far over the middle
+   * of each service the instance is that takes it.
+   */
+  at<P extends Point>(out: P, placeOf: (id: string) => Point, above: (id: string) => number): P {
     const from = this.route[this.leg]!;
     const to = this.route[this.leg + 1] ?? from;
-    return along(out, placeOf(from), placeOf(to), smooth(Math.min(1, this.way)));
+    const t = smooth(Math.min(1, this.way));
+    along(out, placeOf(from), placeOf(to), t);
+    out.y += leaves(t) * above(from) + enters(t) * above(to);
+    return out;
   }
 
   /** Where the answer is, while it is on its way back over the same arcs. */
-  answerAt<P extends Point>(out: P, placeOf: (id: string) => Point): P | undefined {
+  answerAt<P extends Point>(
+    out: P,
+    placeOf: (id: string) => Point,
+    above: (id: string) => number,
+  ): P | undefined {
     if (!this.replying) return undefined;
     const [to, from] = this.link!;
-    return along(out, placeOf(to), placeOf(from), 1 - (this.back % 1));
+    const t = 1 - (this.back % 1);
+    along(out, placeOf(to), placeOf(from), t);
+    out.y += leaves(t) * above(to) + enters(t) * above(from);
+    return out;
   }
 }
 

@@ -55,6 +55,7 @@ import { Knot, ringOf } from "./knot";
 import { Lamps, LAMPS } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { Iris } from "./iris";
+import { berth, lotOf } from "./balance";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { Other, RISE } from "./other";
@@ -78,7 +79,7 @@ import { SKETCH, SYSTEM } from "./room";
 import { TOP } from "./shaft";
 import { createDrop, Fall } from "./fall";
 import { ROOF } from "./outside";
-import { count, stackHeight } from "./stack";
+import { count, instanceOf, stackHeight } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
 import { Shines, type Shining } from "./shine";
@@ -308,6 +309,8 @@ export class Hall {
   private near: ReadonlySet<string> = new Set();
   /** The request the camera follows, if any. */
   riding: Ride | undefined;
+  /** How many requests have been followed so far. */
+  private rides = 0;
   /** The service that the visitor looks into, if any. */
   inside: string | undefined;
   /** The screen that the visitor holds to send more and more requests, if any. */
@@ -849,6 +852,7 @@ export class Hall {
   ride(from: string): void {
     this.comparing = false;
     this.riding = new Ride(this.world, from);
+    this.rides++;
   }
 
   /** Goes close to a service and opens its glass, until `leave`. There is nothing in what is down. */
@@ -1543,16 +1547,40 @@ export class Hall {
   private readonly place = (id: string) =>
     this.uniforms.uC.value[this.world.def.nodes.findIndex((n) => n.id === id)]!;
 
+  /** Decides which instance of node `i` takes the followed request. The next ride gets another one. */
+  private readonly lot = (i: number) => lotOf(this.rides + i * 3);
+
+  /** How far over the middle of a service that instance is. */
+  private readonly above = (id: string) => {
+    const i = this.world.def.nodes.findIndex((n) => n.id === id);
+    const { y: down, w } = this.uniforms.uN.value[i]!;
+    return berth(this.lot(i), w) * this.uniforms.uTall.value[i]! * (1 - down);
+  };
+
+  /** Lights up the instance that has the request. */
+  private host(dt: number): void {
+    const guest = this.uniforms.uGuest.value;
+    const i = this.world.def.nodes.findIndex((n) => n.id === this.riding?.stays);
+    const many = i < 0 ? 1 : Math.floor(this.uniforms.uN.value[i]!.w + 1e-3);
+    const now = many > 1 ? i * 9 + instanceOf(this.lot(i), many) : undefined;
+    // The one before goes out first.
+    if (now !== undefined && guest.y < 0.05) guest.x = now;
+    const goal = Number(now !== undefined && now === guest.x);
+    guest.y += (goal - guest.y) * toward(dt, 9);
+    if (goal === 0 && guest.y < 0.004) guest.y = 0;
+  }
+
   private follow(dt: number): void {
     if (this.inside && this.empty(this.inside)) this.leave();
     this.riding?.step(dt, this.world);
     if (this.riding?.over) this.leave();
     // Without motion only the light moves on, from one service to the next.
     const riding = this.options.reducedMotion ? undefined : this.riding;
-    const now = riding?.at(this.packet, this.place);
+    const now = riding?.at(this.packet, this.place, this.above);
     // Done: its light goes out, and the whole way shines instead.
     const at = riding?.closing ? undefined : now;
-    const answer = riding?.answerAt(this.reply, this.place);
+    const answer = riding?.answerAt(this.reply, this.place, this.above);
+    this.host(dt);
     this.spark.step(dt, at);
     this.answer.step(dt, answer);
     // While the answer leaves, the camera turns toward it, but keeps the request in the picture.

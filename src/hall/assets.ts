@@ -98,10 +98,13 @@ declare global {
   interface Window {
     /** Downloads that the page itself has started, by address. See src/layouts/Page.astro. */
     hallFiles?: Record<string, Promise<Response | undefined>>;
+    /** What has been asked for during this visit, so that no later page does it once more. */
+    hallAsked?: Set<string>;
   }
 }
 
 async function get(url: string, retry = true): Promise<Blob> {
+  (window.hallAsked ??= new Set()).add(url);
   try {
     const early = window.hallFiles?.[url];
     delete window.hallFiles?.[url];
