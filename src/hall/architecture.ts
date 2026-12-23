@@ -555,7 +555,6 @@ interface Body {
 export class Architecture {
   readonly group = new THREE.Group();
   readonly dust: THREE.Points;
-  readonly flow = list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1));
   private readonly shells: Shells;
   private readonly outline: Outline;
   private readonly random = seededRandom(7);
@@ -617,7 +616,6 @@ export class Architecture {
         ...withAir,
         uA: { value: this.starts },
         uB: { value: this.ends },
-        uF: { value: this.flow },
       },
     );
     this.dust = createDust(uniforms, air, quality.dust);
@@ -679,6 +677,11 @@ export class Architecture {
       from[i * 4 + 1] = pack(y + middle * tall + (unpack(to[i * 4 + 1]!) - y) * height);
     }
     this.fill("aFrom", from, placesOf);
+  }
+
+  /** What runs along each connection, see `uF`. */
+  get flow(): THREE.Vector3[] {
+    return this.uniforms.uF.value;
   }
 
   /** Whether no system has been shown yet. */

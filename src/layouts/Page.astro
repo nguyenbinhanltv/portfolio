@@ -114,6 +114,14 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     <div id="stage" transition:persist>
       <canvas id="hall" aria-hidden="true"></canvas>
       <div id="labels" role="group" aria-label="Services you can take down"></div>
+      <button id="other" type="button" hidden aria-description="Compares both systems at the water">
+        <span>
+          With the queue <b></b>
+        </span>
+        <span>
+          Without the queue <b></b>
+        </span>
+      </button>
       <div id="dock" class="dock" role="group" aria-label="System controls" hidden>
         <input
           id="timeline"

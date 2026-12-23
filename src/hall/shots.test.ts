@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
 import {
+  atTheWater,
   dip,
   dissolved,
   gathered,
@@ -19,6 +20,21 @@ import {
 const desktop: Frame = { width: 1920, height: 1080, layout: "wide" };
 const phone: Frame = { width: 390, height: 844, layout: "tall" };
 const at = (name: string): View => ({ from: name, to: name, blend: 0, textBeside: false });
+
+describe("the shot at the water", () => {
+  it("has the whole system above the water, and as much room below it", () => {
+    for (const frame of [desktop, phone]) {
+      const { width, height, layout } = frame;
+      const pose = atTheWater(poseFor(at(OPENING), frame), layout, width / height);
+      // A level look puts the horizon in the middle.
+      expect(pose.look).toBe(pose.height);
+      // Inside the baked wall.
+      expect(pose.back).toBeLessThan(12.9);
+      const seen = pose.height + pose.back * Math.tan((pose.fov * Math.PI) / 360);
+      expect(seen).toBeGreaterThan(layout === "tall" ? 7.5 : 6);
+    }
+  });
+});
 
 describe("shots", () => {
   it("gives every system its own angle", () => {

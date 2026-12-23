@@ -7,7 +7,10 @@ import { ADDITIVE, type Uniforms } from "./uniforms";
 const concreteFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 ${SURFACE}
+uniform vec3 uOther;
 void main() {
+  // To compare two systems the water rises over the rim of the basin, so nothing stands between them.
+  if (vP.y < uOther.y * .24 && length(vP.xz) < 7.) discard;
   float d = length(vP - CENTRE);
   if (d > uWave) discard;
   float inside = drawing(vP);
