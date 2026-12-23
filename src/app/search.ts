@@ -12,6 +12,39 @@ const make = <K extends keyof HTMLElementTagNameMap>(name: K, ...inside: (Node |
 const written = (pieces: Piece[]) =>
   pieces.map(([text, asked]) => (asked ? make("mark", text) : text));
 
+const LIT = "asked";
+/** Below this share of the screen a phone has its bar. */
+const LOW = 0.86;
+/** Lights the words that somebody looked for where the page says them, without touching the page. */
+function light(words: string[], name: string): void {
+  const part = document.getElementById(name) ?? document.querySelector("main > section");
+  if (!part || !words.length || !("highlights" in CSS)) return;
+  const safe = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, "\\$&")).join("|");
+  const whole = new RegExp(`(?<![\\p{L}\\p{N}])(?:${safe})(?![\\p{L}\\p{N}])`, "giu");
+  const ranges: Range[] = [];
+  const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode())
+    for (const { 0: word, index } of node.textContent!.matchAll(whole)) {
+      const range = new Range();
+      range.setStart(node, index);
+      range.setEnd(node, index + word.length);
+      ranges.push(range);
+    }
+  CSS.highlights.set(LIT, new Highlight(...ranges));
+  if (part.id !== name || !ranges[0]) return;
+  // A long list can begin in sight and have the word further down. The page may still be on its way
+  // there, so this asks where the word is going to be.
+  const { top } = part.getBoundingClientRect();
+  const stays = Math.min(top + scrollY, parseFloat(getComputedStyle(part).scrollMarginTop));
+  if (stays + ranges[0].getBoundingClientRect().top - top > innerHeight * LOW)
+    ranges[0].startContainer.parentElement!.scrollIntoView({ block: "center" });
+}
+if ("highlights" in CSS) {
+  const style = new CSSStyleSheet();
+  style.replaceSync(`::highlight(${LIT}) { color: #ffd58a; }`);
+  document.adoptedStyleSheets.push(style);
+}
+
 /** The part of the menu that answers a search. Loaded with the first one, see finder.ts. */
 export class Search {
   private readonly hits: HTMLElement;
@@ -46,26 +79,34 @@ export class Search {
           ? ["Nothing has all of that. These come close."]
           : found.length
             ? [found.length === 1 ? "1 result" : `${found.length} results`]
-            : [`Nothing here about “${asked}”. `, this.ask()]),
+            : [`Nothing here about “${asked}”. `, this.ask(asked)]),
     );
     this.dialog.querySelector(".body")!.scrollTop = 0;
   }
 
-  private row({ place, title, tag, where, line }: Found): HTMLElement {
+  private row({ to, title, tag, where, line }: Found): HTMLElement {
     const link = make(
       "a",
       make("span", ...written(title)),
       make("small", ...written(tag)),
       make("p", ...(where.length ? [make("b", ...written(where)), " "] : []), ...written(line)),
     );
-    link.href = place.to.startsWith("#") ? place.to : `${this.dialog.dataset.base}${place.to}`;
+    link.href = to.startsWith("#") ? to : `${this.dialog.dataset.base}${to}`;
+    const words = [...where, ...line].flatMap(([text, asked]) => (asked ? [text] : []));
+    link.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const there = () => light(words, link.hash.slice(1));
+      if (link.pathname === location.pathname) setTimeout(there);
+      else document.addEventListener("astro:page-load", there, { once: true });
+    });
     return make("li", link);
   }
 
-  /** What the site does not say, the person might. */
-  private ask(): HTMLElement {
+  /** What the site does not say, the person might. The question is written already when they get there. */
+  private ask(asked: string): HTMLElement {
     const link = make("a", "Ask me");
-    link.href = this.dialog.dataset.ask!;
+    link.href = "#contact";
+    link.addEventListener("click", () => void import("./letter").then(({ ask }) => ask(asked)));
     return link;
   }
 }

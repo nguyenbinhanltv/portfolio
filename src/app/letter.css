@@ -1,0 +1,93 @@
+/* Loaded with the message. */
+#letter {
+  max-width: 460px;
+  margin-top: 22px;
+  animation: letter 0.4s;
+}
+@keyframes letter {
+  from {
+    opacity: 0;
+  }
+}
+#letter .tries button {
+  background: #07090bcc;
+}
+#letter textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 104px;
+  max-height: 40svh;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff3d;
+  border-radius: 0;
+  background: #07090bcc;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+  resize: none;
+  field-sizing: content;
+}
+#letter textarea:hover {
+  border-color: var(--soft);
+}
+#letter p {
+  min-height: 22px;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--dim);
+}
+#letter .done {
+  color: var(--hot);
+}
+#letter + .links {
+  gap: 8px 24px;
+  margin-top: 14px;
+  font-size: 18px;
+}
+#letter ~ footer {
+  margin-top: 36px;
+}
+@media (max-width: 860px), (max-height: 479px) {
+  #letter {
+    margin-top: 16px;
+  }
+  #letter + .links {
+    gap: 8px 20px;
+    font-size: 17px;
+  }
+  #letter ~ footer {
+    margin-top: 20px;
+  }
+}
+@media (max-height: 479px) {
+  #letter textarea {
+    min-height: 74px;
+    padding: 8px 12px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+}
+/* All three links in one line. */
+@media (max-width: 360px), (max-height: 479px) {
+  #letter + .links {
+    gap: 8px 14px;
+    font-size: 16px;
+  }
+  #letter + .links li:first-child a {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 360px) {
+  #letter .tries button {
+    padding: 0 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #letter {
+    animation: none;
+  }
+}

@@ -23,14 +23,16 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
 >
   <section class="live" id="top" data-system={systems[0]!.slug} data-opening>
     <div>
-      <p class="tag">{profile.role}</p>
       <h1>Systems that survive failure</h1>
+      <p class="brief">
+        {profile.brief[0]} <span class="wide">{profile.brief[1]}</span>
+      </p>
     </div>
   </section>
 
   {systems.map((s, i) => (
     <section class="live slide" id={i === 0 ? "work" : s.slug} data-system={s.slug}>
-      <Intro system={s} tag={s.tag} />
+      <Intro system={s} go={`${s.tag}: how it works`} />
     </section>
   ))}
 

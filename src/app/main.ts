@@ -324,34 +324,11 @@ async function print(): Promise<void> {
   if (!world || !hall?.standing || printButton.disabled) return;
   printButton.disabled = true;
   try {
-    const { drawSheet, showSheet } = await import("./sheet");
+    const { drawSheet, factsNow, showSheet } = await import("./sheet");
     readout(true);
     const { title } = world.def;
-    const page = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
-    const address = (page ?? location.origin + location.pathname) + sceneNow(world);
-    const drawn = drawSheet(
-      hall,
-      {
-        title,
-        address: address.replace(/^https?:\/\/|\/$/g, ""),
-        figures: [
-          { name: "Load", value: `${controls.load}×`, level: "" },
-          ...[...document.querySelectorAll(".metrics > div")].map((box) => ({
-            name: box.firstElementChild!.textContent!,
-            value: box.lastElementChild!.textContent!,
-            level: box.className,
-          })),
-        ],
-        names: [...labels.children].map((button) => ({
-          name: button.firstChild!.textContent!,
-          note: button.lastElementChild!.textContent!,
-          level: button.className,
-        })),
-        mark: markOf(world),
-      },
-      !touch,
-    );
-    await showSheet(sheet, drawn, nameOf(title), hall.develop());
+    const facts = factsNow(title, sceneNow(world), controls.load, labels, markOf(world));
+    await showSheet(sheet, drawSheet(hall, facts, !touch), nameOf(title), hall.develop());
   } catch (error) {
     // The GPU went away while it drew. The hall comes back by itself, and so does the button.
     console.warn("No blueprint this time.", error);
@@ -1036,7 +1013,7 @@ function mount(): void {
   const all = (names: string) =>
     sections.filter(stopOf).flatMap((s) => [...s.querySelectorAll<HTMLElement>(names)]);
   headings = all("h1, h2");
-  sentences = all(".tag, .brief");
+  sentences = all(".brief");
   current = undefined;
   lists = sections
     .filter((s) => s.querySelector(".rows"))
@@ -1472,8 +1449,17 @@ document.addEventListener("astro:after-swap", () => {
   // Only after a page change: on the first visit the words are there from the start.
   root.classList.add("arriving");
 });
+/** A first message to send comes along shortly before the last section does. */
+const nearEnd = new IntersectionObserver(
+  ([end]) =>
+    end!.isIntersecting &&
+    void import("./letter").then(({ Letter }) => Letter.at(end!.target as HTMLElement)),
+  { rootMargin: "100%" },
+);
 document.addEventListener("astro:page-load", () => {
   mount();
+  nearEnd.disconnect();
+  nearEnd.observe(byId("contact"));
   dock.hidden = false;
   if (!hall) void openHall();
 });

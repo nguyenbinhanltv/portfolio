@@ -2,8 +2,9 @@
  * Everything on this site that a visitor can go to, and what stands there. The menu and the search are
  * made from it. It is built from the content of the pages, so it never says more than they do.
  */
+import { nameOf } from "../app/scene";
 import { type Note, published } from "./note";
-import { experience, facts, profile } from "./profile";
+import { experience, facts, profile, storeys } from "./profile";
 import { type Entry, grouped } from "./project";
 import { systems } from "./systems";
 
@@ -13,9 +14,23 @@ export interface Place {
   title: string;
   /** The word beside it. */
   tag: string;
-  /** What the page says, each line with the words above it there. */
-  says: [where: string, text: string][];
+  /** What the page says, each line with the words above it there, and the name of that part of the page. */
+  says: [where: string, text: string, at?: string][];
 }
+/** The parts of a page that have the same name on all of them, see Facts.astro and Scenario.astro. */
+export const [FACTS, DRILL] = ["facts", "drill"];
+const inFacts = ([term, detail]: [string, string]): Place["says"][number] => [term, detail, FACTS];
+const inStep = ({ name, text }: { name: string; text: string }): Place["says"][number] => [
+  name,
+  text,
+  nameOf(name),
+];
+/** Which storey tells more about it. */
+const STOREY: Record<string, string> = {
+  MetaGRIT: nameOf(storeys.built),
+  OLEQIMA: nameOf(storeys.own),
+  Clouds: nameOf(storeys.runs),
+};
 /** What a place belongs to, with the address of the full list if there is one. */
 export interface Group {
   name: string;
@@ -33,9 +48,9 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
       tag,
       says: [
         ["", summary],
-        ...facts,
-        ...steps.map(({ name, text }): [string, string] => [name, text]),
-        [scenario.name, scenario.text],
+        ...facts.map(inFacts),
+        ...steps.map(inStep),
+        [scenario.name, scenario.text, DRILL],
       ],
     })),
   },
@@ -51,9 +66,11 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
         tag: data.tag,
         says: [
           ["", data.summary],
-          ["Role", data.role],
-          ["Built with", data.built.join(", ")],
-          ...data.steps.map(({ name, text }): [string, string] => [name, text]),
+          ...[["Role", data.role] as const, ["Built with", data.built.join(", ")] as const].map(
+            ([term, detail]): Place["says"][number] =>
+              data.steps.length > 0 ? inFacts([term, detail]) : [term, detail],
+          ),
+          ...data.steps.map(inStep),
         ],
       })),
   },
@@ -80,8 +97,12 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
         tag: profile.city,
         says: [
           ["", profile.summary],
-          ...facts,
-          ...experience.map(([name, , text]): [string, string] => [name, text]),
+          ...facts.map(inFacts),
+          ...experience.map(([name, , text]): Place["says"][number] => [
+            name,
+            text,
+            STOREY[name] ?? FACTS,
+          ]),
         ],
       },
       {

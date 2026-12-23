@@ -1,6 +1,5 @@
 ---
 import type { Group } from "../content/places";
-import { profile } from "../content/profile";
 import { TRIES } from "../app/tries";
 
 interface Props {
@@ -15,13 +14,7 @@ const address = (to: string) => (to.startsWith("#") ? to : `${base}${to}`);
   One panel for two jobs: the menu, which phones have no room for, and the search. The browser opens and
   closes it by itself, so the menu is there before any script is. The rest is in src/app/finder.ts.
 -->
-<dialog
-  id="finder"
-  aria-label="Menu and search"
-  data-base={base}
-  data-ask={profile.links[0]![1]}
-  transition:persist
->
+<dialog id="finder" aria-label="Menu and search" data-base={base} transition:persist>
   <div>
     <search>
       <svg aria-hidden="true" viewBox="0 0 24 24">

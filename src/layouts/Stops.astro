@@ -57,6 +57,11 @@ const { list, label = "This project", stops, next } = Astro.props;
 </script>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  /* The search leads here. On phones they come up right under the picture, elsewhere they are in sight. */
+  #facts,
+  #drill {
+    scroll-margin-top: 55svh;
+  }
   #stops {
     display: flex;
     align-items: center;

@@ -1,16 +1,17 @@
 ---
 import type { SystemPage } from "../content/types";
+import Go from "./Go.astro";
 
 interface Props {
   system: SystemPage;
-  tag: string;
+  /** What waits behind the link. */
+  go: string;
 }
-const { system, tag } = Astro.props;
+const { system, go } = Astro.props;
 ---
 
 <!-- One link, and all of these words lead there. -->
 <div>
-  <p class="tag">{tag}</p>
   <h2>
     <a href={`${import.meta.env.BASE_URL}work/${system.slug}/`} data-astro-prefetch="viewport">
       {system.title}
@@ -18,11 +19,6 @@ const { system, tag } = Astro.props;
   </h2>
   <p class="brief">
     {system.brief}
-    <span class="go" aria-hidden="true">
-      How it works
-      <svg viewBox="0 0 16 10">
-        <path d="M0 5h15M11 1l4 4-4 4"></path>
-      </svg>
-    </span>
+    <Go text={go} />
   </p>
 </div>

@@ -119,6 +119,12 @@ Whoever has never looked inside a system sees shapes fall and numbers change. Th
 
 The line on the water ("Without the queue 60%") looks for a free place between the names, the words and the controls (`src/app/room.ts`).
 
+## Search, and the first message
+
+A result of the search leads to the part of the page that says it, and the words that were typed are lit there. `says` in `src/content/places.ts` holds each line with the name of its part. A sentence about what a tool was used for goes before the list that only names it (`src/app/find.ts`).
+
+Contact has a first message to send, so nobody has to begin with an empty field: about the project that was just read, a role, a project, or what the search did not find. "Continue on LinkedIn" copies it and opens the profile, because LinkedIn takes no text from a link. It fits into the note of an invitation (`src/app/letter.ts`). Nothing that is written there is stored or sent anywhere.
+
 ## The tour
 
 "40-second tour" beside "Break it" shows an outage to whoever would rather watch than press: a calm
