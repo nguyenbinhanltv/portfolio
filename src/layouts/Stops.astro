@@ -1,22 +1,31 @@
 ---
 interface Props {
-  /** The list that this page belongs to. */
-  list: { name: string; href: string };
+  /** The list that this page belongs to, if there is one. */
+  list?: { name: string; href: string };
+  /** What the lines are a map of. */
+  label?: string;
   /** The parts of the page, in reading order: the id of each section, and its heading. */
   stops: [id: string, name: string][];
-  next?: { title: string; href: string } | undefined;
+  next?: {
+    title: string;
+    href: string;
+    /** Wide screens have a link to it right beside, so only phones need this one. It is not called "Next". */
+    inMenu?: boolean;
+  };
 }
-const { list, stops, next } = Astro.props;
+const { list, label = "This project", stops, next } = Astro.props;
 ---
 
 <!-- How long a project page is, where the reader stands, and the way out. Thumbs reach it on phones. -->
-<div id="stops" role="navigation" aria-label="This project">
-  <a class="back" href={list.href}>
-    <svg aria-hidden="true" viewBox="0 0 8 14">
-      <path d="M7 1 1 7l6 6"></path>
-    </svg>
-    {list.name}
-  </a>
+<div id="stops" role="navigation" aria-label={label}>
+  {list && (
+    <a class="back" href={list.href}>
+      <svg aria-hidden="true" viewBox="0 0 8 14">
+        <path d="M7 1 1 7l6 6" />
+      </svg>
+      {list.name}
+    </a>
+  )}
   <ol>
     {stops.map(([id, name], i) => (
       <li>
@@ -25,10 +34,18 @@ const { list, stops, next } = Astro.props;
     ))}
   </ol>
   {next && (
-    <a class="on" href={next.href} aria-label={`Next: ${next.title}`}>
-      <span>
-        Next<span class="title">: {next.title}</span>
-      </span>
+    <a
+      class:list={["on", { small: next.inMenu }]}
+      href={next.href}
+      aria-label={next.inMenu ? undefined : `Next: ${next.title}`}
+    >
+      {next.inMenu ? (
+        next.title
+      ) : (
+        <span>
+          Next<span class="title">: {next.title}</span>
+        </span>
+      )}
       <svg aria-hidden="true" viewBox="0 0 16 10">
         <path d="M0 5h15M11 1l4 4-4 4"></path>
       </svg>
@@ -126,7 +143,8 @@ const { list, stops, next } = Astro.props;
     #stops ol {
       width: 150px;
     }
-    .back {
+    .back,
+    #stops .small {
       display: none !important;
     }
   }
@@ -167,7 +185,7 @@ const { list, stops, next } = Astro.props;
     }
     /* The next project has a button there, and so have the words of the hall. */
     #stops.done,
-    body:has(#tell p:not(:empty)) #stops {
+    body:not(.reading):has(#tell p:not(:empty)) #stops {
       visibility: hidden;
       opacity: 0;
     }

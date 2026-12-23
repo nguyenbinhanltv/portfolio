@@ -93,6 +93,15 @@ each part of the page, a link to the next project, and on phones one back to the
 address of its own, made from its heading, for example `work/warranty/#heavy-work-leaves-the-request`.
 Change a heading and its address changes too.
 
+The About page has the same bar, with its own parts and a way to the work.
+
+## The work, by problem
+
+`work/problems/` lists what the platforms had to cope with, and what solved it. `src/content/problems.ts`
+names the project and the step for each. The row in hand lights the parts that solve it, and the hall says
+their names. A row leads to the step, or plays the drill of the project if it names no step. The search
+finds problems too. `src/content/problems.test.ts` fails if an answer says something that the step does not.
+
 ## Two projects side by side
 
 `work/compare/#dashcam+pinbus` compares any two systems. `src/content/compare.ts` takes everything from

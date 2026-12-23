@@ -85,10 +85,11 @@ export class ProjectList {
   private choose(row: HTMLElement): void {
     if (row.classList.contains("on")) return;
     for (const r of this.rows) r.classList.toggle("on", r === row);
-    const { form, system, project } = row.dataset;
     const { dataset } = this.section;
-    const same = form === dataset.form && system === dataset.system;
-    if (same && project === dataset.project) return;
+    const same = (["form", "system", "focus", "project"] as const).every(
+      (what) => row.dataset[what] === dataset[what],
+    );
+    if (same) return;
     Object.assign(dataset, row.dataset);
     clearTimeout(this.timer);
     if (this.reducedMotion)

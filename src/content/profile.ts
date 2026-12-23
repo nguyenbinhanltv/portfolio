@@ -29,6 +29,9 @@ export const profile = {
   ] as [label: string, href: string][],
 };
 
+/** The shaft below the hall has a storey for each of them. */
+export const years = "Six years building, four of them leading";
+
 export const credential = {
   name: "Fundamental Information Technology Engineer",
   by: "Information-technology Promotion Agency, Japan",
@@ -57,9 +60,12 @@ const sentence = (list: string[]) => list.join(", ").replace(/^./, (first) => fi
 
 /** At a glance, on the page about the person. */
 export const facts: [term: string, detail: string][] = [
+  // What somebody who hires asks first. On phones these four fit the first screen.
   ["Now", "Technical manager and tech lead at MetaGRIT, since March 2023"],
-  ["Also", "Co-founder and CTO of OLEQIMA"],
+  ["Experience", years],
+  ["Teams", "Up to 9 engineers, for 100,000+ users"],
   ["Based in", `${profile.city}, Vietnam`],
+  ["Also", "Co-founder and CTO of OLEQIMA"],
   ["Certificate", `${credential.name}, IPA Japan`],
   ["Strengths", sentence(profile.knows)],
 ];

@@ -1,0 +1,81 @@
+---
+interface Props {
+  /** Which of the ways to look at the work this page is. */
+  at: "project" | "problem" | "compare";
+}
+const { at } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const ways = [
+  ["project", "By project", "work/"],
+  ["problem", "By problem", "work/problems/"],
+  ["compare", "Compare", "work/compare/"],
+] as const;
+const said = { project: "", problem: " by problem", compare: ", two projects compared" };
+---
+
+<!-- The three pages about the work belong together. Each is one press away from the others. -->
+<div class="over">
+  <h1>Work{said[at] && <span class="unseen">{said[at]}</span>}</h1>
+  <ul>
+    {ways.map(([way, name, to]) => (
+      <li>
+        <a
+          href={`${base}${to}`}
+          aria-current={way === at ? "page" : undefined}
+          data-astro-prefetch="viewport"
+        >
+          {name}
+        </a>
+      </li>
+    ))}
+  </ul>
+</div>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .list .over {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 20px;
+  }
+  .list .over ul {
+    display: flex;
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .over a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--dim);
+    text-decoration: none;
+  }
+  .over a:hover {
+    color: var(--ink);
+  }
+  .over [aria-current] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (max-width: 480px) {
+    .list .over ul {
+      gap: 14px;
+    }
+    .over a {
+      font-size: 15px;
+    }
+  }
+</style>

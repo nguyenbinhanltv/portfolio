@@ -904,9 +904,10 @@ function follow(): void {
   document.body.classList.toggle("drilling", section.matches(".work"));
   document.body.classList.toggle("stepping", section.matches(".step"));
   document.body.classList.toggle("noting", section.matches(".note"));
-  focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
   document.body.classList.toggle("inside", section.matches(".inside"));
-  hall?.focusOn(focus);
+  // A list may show the names of the parts it speaks of, but they are not there to be pressed.
+  labels.inert = document.body.classList.contains("reading");
+  lightUp(section);
   hall?.light(partsOf(section));
   showKnob();
   gather(section);
@@ -918,9 +919,16 @@ function follow(): void {
   readout();
 }
 
+/** Lights the parts of the system that a section, or a row of a list, speaks of. */
+function lightUp({ dataset }: HTMLElement): void {
+  focus = dataset.focus?.split(" ").filter(Boolean) ?? [];
+  hall?.focusOn(focus);
+}
+
 /** What a list shows for the row in hand. */
 function present(list: HTMLElement): void {
   gather(list);
+  lightUp(list);
   const { system } = list.dataset;
   if (!system) return;
   stand(system);
