@@ -3,6 +3,8 @@ import { seededRandom } from "./random";
 import { list } from "./uniforms";
 
 export const MAX_DROPS = 14;
+/** Radii from the middle of a drop to where nothing of it, or of a bridge to the next one, is left. */
+const REACH = 1.9;
 
 /**
  * Rain on the glass of the camera. Every drop is a small lens: it shows the whole hall in itself, upside
@@ -42,6 +44,22 @@ vec4 dropsAt(vec2 uv, float aspect) {
   c += vec3(.30, .42, .68) * .55 * smoothstep(.45, .95, far) * smoothstep(.1, -.9, q.y);
   c += vec3(.6, .76, 1.) * .9 * smoothstep(.17, .05, length((q - vec2(-.36, .48)) * vec2(1., 1.5)));
   return vec4(c, smoothstep(.8, 1.2, all));
+}`;
+
+/**
+ * For the vertex shader of the lens. Without drops the quad covers the picture. With them there is one
+ * quad for each, just large enough for it and what it flows together with, because the picture around
+ * them does not have to know.
+ */
+export const AROUND_DROPS = /* glsl */ `
+uniform vec4 uDrops[${MAX_DROPS}];
+uniform int uWet;
+uniform float uAspect;
+vec2 aroundDrops(vec2 uv) {
+  if (uWet < 1) return uv;
+  vec4 d = uDrops[gl_InstanceID];
+  vec2 low = vec2(-${REACH}, -${REACH}), high = vec2(${REACH}, ${REACH} * (1. + d.w));
+  return (d.xy + mix(low, high, uv) * d.z) / vec2(uAspect, 1.);
 }`;
 
 /** Radius in picture heights at which a drop is too heavy to stay, and at which a running one stops. */

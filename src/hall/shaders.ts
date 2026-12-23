@@ -65,12 +65,17 @@ float cone(vec3 way) {
   return uTorch.w * (.56 * smoothstep(.9915, .9985, c) + .40 * smoothstep(.9745, .9815, c) + .04 * smoothstep(.76, .975, c));
 }`;
 
-/** Needs HALL. */
-const SHADE = /* glsl */ `
+/** Where the shapes stand, see `uMid`. */
+export const STANDING = /* glsl */ `
 uniform vec3 uMid[${MAX_NODES}], uBulk[${MAX_NODES}];
 uniform int uStand;
-// Into the view in which the shapes stand straight. uMid is stored like this.
+// Into the view in which the shapes stand straight, and back. uMid is stored like this.
 vec3 facing(vec3 v) { return vec3(v.x * ${COS} - v.z * ${SIN}, v.y, v.x * ${SIN} + v.z * ${COS}); }
+vec3 unfacing(vec3 v) { return vec3(v.x * ${COS} + v.z * ${SIN}, v.y, v.z * ${COS} - v.x * ${SIN}); }`;
+
+/** Needs HALL. */
+const SHADE = /* glsl */ `
+${STANDING}
 // How much of the hot light gets past the shapes to this point. The second vector leads to the light.
 // Both are turned with facing().
 float past(vec3 p, vec3 to, float d2) {

@@ -111,7 +111,7 @@ ${IRIS}
 ${WORKING}
 ${INSIDE}
 ${SHADE_GLSL}
-uniform float uPx;
+uniform float uPx, uSoaked;
 uniform vec3 uC[${MAX_NODES}];
 uniform vec2 uSear;
 varying vec3 vP, vN, vAt, vEye;
@@ -128,6 +128,49 @@ vec2 cracks(vec2 p) {
     if (d < first) { second = first; first = d; piece = n; } else second = min(second, d);
   }
   return vec2(second - first, piece);
+}
+
+// Rain on the glass: x how much light a drop or a trail throws back here, y how much it hides behind it.
+// u runs around the shape and y up, both in metres. It runs on from one instance to the next.
+vec2 runs(float u, float y, float seed) {
+  float fine = max(fwidth(u), .0005);
+  vec2 all = vec2(0.);
+  // Two sets of trails, one wide and slow, one narrow and quick.
+  for (float j = 0.; j < 2.; j++) {
+    float wide = mix(.125, .078, j), lane = u / wide + j * .37 + seed * 3.1, id = floor(lane);
+    vec2 r = vec2(h1(vec2(id, seed + j * 5.)), h1(vec2(id + 9.7, seed + j)));
+    if (r.x > uSoaked * .75) continue;
+    // It sticks, and runs on when more water has come.
+    float t = uT * mix(.16, .30, r.y) + r.x * 13.;
+    t += .11 * sin(t * 9.) + .05 * sin(t * 23.);
+    float head = 1.3 - fract(t) * 3.2, off = y - head;
+    float x = (fract(lane) - .5) * wide + .012 * sin(y * 13. + r.x * 40.) + .006 * sin(y * 31. + r.y * 9.);
+    float body = mix(.011, .008, j), soft = fine * .9;
+    // Behind it the water breaks up into beads.
+    float beads = ns(vec2(y * 34., id * 7. + j)), late = smoothstep(.1, 1.2, off);
+    float trail = step(0., off) * exp(-off * 1.5) * mix(.7, smoothstep(.35, .8, beads) * 1.1, late);
+    body *= 1. - .35 * late * (1. - beads);
+    float bead = smoothstep(mix(.0165, .012, j) + soft, mix(.0055, .004, j), length(vec2(x, off * (off > 0. ? .45 : 1.))));
+    float strand = smoothstep(body * .8 + soft, body * .1, abs(x)) * trail;
+    // Bright on the side toward the oculus, dark on the other.
+    float turn = clamp(.55 + x / body * .6, 0., 1.) * body / (body + soft);
+    all += vec2(bead * (.5 + turn) * 1.5 + strand * turn, max(bead, strand));
+  }
+  // Drops that stay where they are, few large ones and many small ones. A trail takes them along.
+  for (float j = 0.; j < 2.; j++) {
+    float grid = mix(.082, .037, j);
+    vec2 g = vec2(u, y + j * .017) / grid + seed * 5.3, cell = floor(g);
+    float n = h1(cell + j * 31.), size = h1(cell * 1.7 + 7.7);
+    if (n > .42 * uSoaked) continue;
+    float wide = mix(.07, .24, size * size);
+    vec2 q = (fract(g) - .5 - (vec2(h1(cell + 3.1), h1(cell + 41.3)) - .5) * (1. - 2. * wide)) / wide;
+    // Heavier below than above.
+    q.y *= q.y > 0. ? .78 : 1.;
+    float r = length(q), soft = fine / (grid * wide), seen = (1. - all.y) * smoothstep(1.6, .5, soft);
+    float inside = smoothstep(1. + soft, 1. - soft, r);
+    all += seen * inside * vec2(.16 * r * r * step(q.y, .1) + .9 * smoothstep(.5, .1, length(q - vec2(-.3, .38))), .5);
+  }
+  return all;
 }
 
 // What a mirror at p sees overhead: the oculus and the two rings of the lamp rig.
@@ -187,12 +230,26 @@ void main() {
   }
 
   int k = int((vId + .1) / 9.);
+  float film = 0.;
+  if (uSoaked > .01) {
+    if (abs(n.y) > .9 && vBody.w < 1.5) {
+      // The top is a puddle.
+      c += overhead(vP, r) * uSoaked * .35 * front;
+    } else {
+      // The ends of a lying tank are flat, and as wide as it is deep.
+      float u = vBody.w > 1.5 ? (vPatch.w > 5. ? vAt.z : vAt.x) : vBody.w > .5 ? atan(vAt.z, vAt.x) * vBody.x : vPatch.x + n.x * 3.1 + n.z * 7.7;
+      vec2 water = runs(u, vP.y - uC[k].y, floor(vId / 9.));
+      film = water.y * uSoaked * front;
+      c += (uCool * 1.1 + uGlow * uHolo * .55 + skin * .10) * water.x * uSoaked * mix(.25, 1., front);
+    }
+  }
   c *= 1. - .85 * shaded(k, uC[k], vP);
   // Above what it has there is only empty glass.
   float empty = vKept < .98 ? smoothstep(-.03, .03, vLevel - vKept) : 0.;
   c *= mix(.14, 1., vState.w) * (1. - .82 * empty);
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
   float solid = mix(.25, .5, front) * (1. - .7 * empty);
+  solid = mix(solid, .8, film * .6);
   if (vOpen > .01 && front > .5) {
     vec3 sight = vAt - vEye;
     float away = length(sight);
