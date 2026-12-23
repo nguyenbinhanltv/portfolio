@@ -1,7 +1,7 @@
 """Packs the baked hall for the web. blender -b <out>/baked.blend -P art/pack.py -- <out> <site folder>
 
 hall.bin   geometry, small integers, described by hall.json
-hall-rest.bin   the same for plants and railings, which the first lines on the screen do not need
+hall-rest.bin   the same for plants, railings, small things and the wall with the entrance, which the first lines on the screen do not need
 *.webp     one grey image per light group, the concrete, the leaves; the small ones are for phones
 Light is stored as (value / scale) ^ (1 / 3), which keeps dark corners smooth in 8 bits.
 """
@@ -95,7 +95,7 @@ def pack(name, position, corner, extra, grain=1):
     rank = np.empty(len(unique), int)
     rank[first] = np.arange(len(first))
     unique, index = unique[first], rank[index]
-    blob = rest if name in ("metal", "plants") else building
+    blob = rest if name in ("front", "metal", "plants", "props") else building
     part = {"position": add(blob, unique[:, :3], np.int16)}
     k = 3
     for key, (a, dtype) in extra.items():
@@ -128,20 +128,24 @@ def corners(ob):
     return vi, web(co.reshape(-1, 3)[vi]), web(normal), uv, tri.reshape(-1, 3)
 
 
-for name in ("room", "rig", "floor", "racks"):
+for name in ("room", "rig", "floor", "racks", "front"):
     _, p, n, uv, tri = corners(bpy.data.objects[name])
     extra = {"normal": (np.round(n * 127), np.int8), "light": (np.minimum(coarse(uv["light"] * 65535, 8), 65535), np.uint16)}
     if name == "racks":
         extra["panel"] = (np.round(uv["panel"] * 512), np.int16)
     pack(name, p, tri, extra)
 
-for name in ("metal", "plants"):
+for name in ("metal", "plants", "props"):
     vi, p, n, uv, tri = corners(bpy.data.objects[name])
     lit = np.stack([BAKED[f"{name}_{g}"][vi] / light[g] for g in GROUPS], 1)
     extra = {"lit": (np.minimum(coarse(np.clip(lit, 0, 1) ** (1 / 3) * 255, 4), 255), np.uint8)}
     if name == "plants":
         extra["sprite"] = (np.round(uv["sprite"] * 255), np.uint8)
         extra["leaf"] = (np.round(np.stack([BAKED["plants_tone"][vi], BAKED["plants_sway"][vi]], 1) * 255), np.uint8)
+    if name == "props":
+        paint = np.empty(len(bpy.data.objects[name].data.vertices) * 4, np.float32)
+        bpy.data.objects[name].data.attributes["paint"].data.foreach_get("color", paint)
+        extra["paint"] = (np.round(paint.reshape(-1, 4)[vi] * 255), np.uint8)
     # A leaf may hang 4 mm beside its place. Railings may not, or they would bend.
     pack(name, p, tri, extra, 4 if name == "plants" else 1)
 

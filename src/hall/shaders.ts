@@ -1,3 +1,4 @@
+import { DOORS_GLSL } from "./doors";
 import { LAMPS } from "./lamps";
 import { NODE_TURN } from "./shapes";
 
@@ -45,6 +46,7 @@ vec3 amounts(vec3 stored) {
 float mains(vec3 p) {
   return smoothstep(0., 1., uMains - clamp(atan(p.x, -p.z) / .314159 + 6.5, 0., ${LAMPS - 1}.));
 }
+${DOORS_GLSL}
 // All lamps were baked into one picture. The nearest one gives most of the light at a wall, so
 // dimming by direction looks like switching off single lamps. In the middle they all count alike.
 vec3 lampLight(vec3 p) {
@@ -53,7 +55,10 @@ vec3 lampLight(vec3 p) {
   vec2 near = mix(uLamps[i], uLamps[i + 1], smoothstep(.25, .75, a - float(i)));
   vec2 all = (uLamps[3] + uLamps[5] + uLamps[8] + uLamps[10]) * .25;
   vec2 l = mix(all, near, smoothstep(3., 9., length(p.xz)));
-  return uWarm * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
+  vec3 light = uWarm * l.x * mix(vec3(1.), vec3(1.3, .66, .30), l.y);
+  // Behind the wall no lamp of the hall counts, only what burns behind this door.
+  float beyond = smoothstep(15.2, 17.5, length(p.xz));
+  return beyond > 0. ? mix(light, uWarm * behindDoor(p), beyond) : light;
 }
 // The bake holds the beam and the light of the sky in one number. Only the beam gets this bright.
 vec3 skyLight(float a) { return mix(uCool, uBeam, smoothstep(.10, .45, a / uLightScale.x)) * a; }

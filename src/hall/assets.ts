@@ -5,7 +5,7 @@ import { readColumns, readSteps } from "./steps";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values] in the file of its part. */
 type Span = [at: number, count: number];
-type PartName = "room" | "rig" | "floor" | "racks" | "metal" | "plants";
+type PartName = "room" | "front" | "rig" | "floor" | "racks" | "metal" | "plants" | "props";
 interface Manifest {
   /** Brightest value of each light group. Images hold the cube root of value / scale. */
   light: Record<"cool" | "warm" | "holo", number>;
@@ -40,7 +40,7 @@ export interface Shared {
 type PictureName = "tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves";
 
 /** Over half of all shapes by weight. The hall begins as lines, and these have none. */
-const REST: readonly PartName[] = ["metal", "plants"];
+const REST: readonly PartName[] = ["front", "metal", "plants", "props"];
 
 const UNITS_PER_METRE = 512;
 type Bytes = Int8ArrayConstructor | Uint8ArrayConstructor;
@@ -52,6 +52,7 @@ const LAYOUT = {
   panel: { type: Int16Array, size: 2, name: "aPanel", normalized: false },
   lit: { type: Uint8Array, size: 3, name: "aLit", normalized: true },
   sprite: { type: Uint8Array, size: 2, name: "aSprite", normalized: true },
+  paint: { type: Uint8Array, size: 4, name: "aPaint", normalized: true },
   leaf: { type: Uint8Array, size: 2, name: "aLeaf", normalized: true },
 } as const;
 

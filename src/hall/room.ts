@@ -133,9 +133,10 @@ const plantVertex = /* glsl */ `
 attribute vec3 aLit;
 attribute vec2 aSprite, aLeaf;
 uniform float uT;
+uniform float uNear;
 varying vec3 vP, vA;
 varying vec2 vS;
-varying float vTone;
+varying float vTone, vThere, vShade;
 void main() {
   vP = position;
   vP += vec3(sin(uT * .9 + position.z * 1.7 + position.y), 0., cos(uT * .7 + position.x * 1.9)) * .035 * aLeaf.y;
@@ -143,28 +144,81 @@ void main() {
   vS = aSprite;
   vTone = aLeaf.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  // Those that hang close to the lens frame the picture. They dissolve before they reach the middle of
+  // it, or the lens itself.
+  vThere = vShade = 1.;
+  if (vP.z > 4. && vP.y < 8. && length(vP.xz) < 10.6 && length(vP.xz) > 7.5) {
+    vec2 at = abs(gl_Position.xy) / max(gl_Position.w, .01);
+    vThere = uNear * smoothstep(.64, .84, at.x) * smoothstep(2.2, 3., gl_Position.w) * smoothstep(8., 6.5, gl_Position.w);
+    // Beside words the system stands on the right, and none may hang before it.
+    vec4 middle = projectionMatrix * viewMatrix * vec4(0., 3.2, 0., 1.);
+    vThere *= smoothstep(.6, .76, abs(gl_Position.x / gl_Position.w - middle.x / middle.w));
+    // Only the upper corners are theirs.
+    vThere *= smoothstep(-.15, .4, gl_Position.y / gl_Position.w + (at.x - .64) * 1.5);
+    vShade = .16;
+    // All corners of a leaf go or none, or it would be drawn out across the picture.
+    if (uNear < .5) gl_Position = vec4(0., 0., -2., 1.);
+  }
 }`;
 const plantFragment = /* glsl */ `
 ${HALL_FRAGMENT}
 uniform sampler2D tLeaves;
 varying vec3 vP, vA;
 varying vec2 vS;
-varying float vTone;
+varying float vTone, vThere, vShade;
 void main() {
   // Nothing grows on paper.
   if (length(vP - CENTRE) > uWave || drawing(vP) > 0.) discard;
   // Tone on the left half of the sheet, cut-out on the right.
   vec2 uv = vec2(vS.x * .5, vS.y);
   float cut = texture2D(tLeaves, uv + vec2(.5, 0.), -.7).r;
-  float a = (cut - .42) / max(fwidth(cut), .06) + .5;
-  if (a < .35) discard;
+  float a = (cut - 1.2 + .78 * vThere) / max(fwidth(cut), .06) + .5;
+  if (a < .35 || vThere < .02) discard;
   float tone = texture2D(tLeaves, uv).r * vTone;
   vec3 albedo = mix(vec3(.018, .040, .012), vec3(.30, .40, .075), tone * tone);
   // Leaves let lamplight through, so they glow close to it.
   vec3 a3 = amounts(vA) * vec3(1.3, 3.2, 1.2);
   // They face every way, so all of them catch some of a light nearby.
   vec3 c = albedo * (lightFrom(a3, vP) + blaze(vP, normalize(uBlaze.xyz - vP)) * .8 + torch(vP, normalize(uTorchAt - vP)) * .9);
-  gl_FragColor = vec4(fog(c, vP, cameraPosition), clamp(a, 0., 1.));
+  gl_FragColor = vec4(fog(c * vShade, vP, cameraPosition), clamp(a, 0., 1.));
+}`;
+
+/** The wall with the entrance. The camera often stands right before it, or even behind it. */
+const FRONT = "front";
+/** Metres from the middle. Its pillars and lamps begin at about 13.8. */
+const BEFORE_FRONT = 13.2;
+
+const propVertex = /* glsl */ `
+attribute vec3 aLit;
+attribute vec4 aPaint;
+varying vec3 vP, vA;
+varying vec4 vC;
+void main() {
+  vP = position;
+  vA = aLit;
+  vC = aPaint;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+  // The gate goes with its wall.
+  if (position.z > 13.3 && cameraPosition.z > 0. && length(cameraPosition.xz) > ${BEFORE_FRONT.toFixed(1)}) gl_Position = vec4(0., 0., -2., 1.);
+}`;
+/** Small painted things. Some parts of them shine: screens, bulbs, and the frames of light at the doors. */
+const propFragment = /* glsl */ `
+${HALL_FRAGMENT}
+varying vec3 vP, vA;
+varying vec4 vC;
+void main() {
+  float d = length(vP - CENTRE);
+  if (d > uWave) discard;
+  float inside = drawing(vP);
+  if (inside > 0.) { gl_FragColor = vec4(.11, .22, .48, 1.2); return; }
+  vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
+  vec3 c = vC.rgb * (lightFrom(amounts(vA), vP) * (.62 + .5 * max(n.y, 0.)) + blaze(vP, n) + torch(vP, n));
+  if (vC.a > 0.) {
+    // What belongs to a door has its light, and is as bright as what burns behind it.
+    vec3 shine = length(vP.xz) > 13.3 && vP.z < 0. ? behindDoor(vP) * 1.5 : vec3(mains(vP));
+    c = vC.rgb * vC.a * shine * 1.7;
+  }
+  gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
 const wireVertex = /* glsl */ `
@@ -190,13 +244,29 @@ void main() {
   gl_FragColor = vec4(c + vec3(.34, .56, .95) * inked * .75, a + inked);
 }`;
 
+/** The sky over the oculus. It is far away, so it stays behind while the roof moves past it. */
 const skyFragment = /* glsl */ `
 ${HALL_FRAGMENT}
+uniform float uNight;
 varying vec3 vP;
 void main() {
   if (uWave < 14. || drawing(vP) > 0.) discard;
-  float cloud = fbm(vP.xz * .16 + uT * .01);
-  gl_FragColor = vec4(uCool * (.05 + .13 * cloud) * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
+  vec3 ray = normalize(vP - cameraPosition);
+  // Clouds drift 90 m up, in two layers that slide over each other.
+  vec2 at = (cameraPosition + ray * (90. - cameraPosition.y) / max(ray.y, .05)).xz;
+  vec2 wind = uT * vec2(.9, .35);
+  float cloud = smoothstep(.34, .72, fbm(at * .021 + wind * .021) * .72 + fbm(at * .055 - wind * .03 + 9.) * .36);
+  // They are brightest on the side of the moon or the sun.
+  float side = .5 + .5 * dot(ray, normalize(MOONWARD));
+  vec3 c = uCool * mix(.032, .055 + .30 * side * side, cloud) + uBeam * cloud * pow(side, 6.) * .05;
+  // Stars between the clouds.
+  vec2 grid = ray.xz / (.35 + ray.y) * 46., cell = floor(grid);
+  float h = h1(cell + 3.7);
+  vec2 off = fract(grid) - .5 - (vec2(h1(cell + 11.), h1(cell + 23.)) - .5) * .7;
+  float size = .035 + .05 * fract(h * 57.);
+  float star = step(.62, h) * smoothstep(size, 0., length(off)) * (.75 + .25 * sin(uT * (1. + h * 3.) + h * 90.));
+  c += vec3(.80, .88, 1.) * star * (1. - cloud) * uNight * 1.5;
+  gl_FragColor = vec4(c * (1. + 5. * uFlash) * smoothstep(14., 30., uWave), 1.);
 }`;
 
 /** The layer of what the hall begins with, before the rest of it is ready. */
@@ -205,6 +275,11 @@ export const SKETCH = 1;
 function edges(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const position = new THREE.Float32BufferAttribute(parts.flatMap(edgesOf), 3);
   return new THREE.BufferGeometry().setAttribute("position", position);
+}
+
+/** Leaves that wall out for as long as it would stand between the camera and the system. */
+export function openFront(room: THREE.Group, { x, z }: THREE.Vector3): void {
+  room.getObjectByName(FRONT)!.visible = Math.hypot(x, z) < BEFORE_FRONT || z < 0;
 }
 
 export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group {
@@ -221,12 +296,18 @@ export function createRoom(uniforms: Uniforms, assets: HallAssets): THREE.Group 
     });
   const sky = new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2).translate(0, 14.4, -1.5);
 
+  const concrete = solid(SURFACE_VERTEX, concreteFragment);
+  const front = new THREE.Mesh(parts.front, concrete);
+  front.name = FRONT;
+
   const room = new THREE.Group();
   room.add(
     new THREE.Mesh(parts.racks, solid(rackVertex, rackFragment)),
-    new THREE.Mesh(parts.room, solid(SURFACE_VERTEX, concreteFragment)),
+    new THREE.Mesh(parts.room, concrete),
+    front,
     new THREE.Mesh(parts.rig, solid(SURFACE_VERTEX, rigFragment)),
     new THREE.Mesh(parts.metal, solid(litVertex, metalFragment)),
+    new THREE.Mesh(parts.props, solid(propVertex, propFragment)),
     new THREE.Mesh(parts.plants, solid(plantVertex, plantFragment, { alphaToCoverage: true })),
     new THREE.Mesh(sky, solid(wireVertex, skyFragment)),
     new THREE.LineSegments(

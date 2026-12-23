@@ -13,19 +13,19 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.abspath(args[0])
 SIZE, SAMPLES = int(args[1]) if len(args) > 1 else 2048, int(args[2]) if len(args) > 2 else 256
 scene = bpy.context.scene
-objects = {n: bpy.data.objects[n] for n in ("room", "rig", "floor", "racks", "metal")}
+objects = {n: bpy.data.objects[n] for n in ("room", "front", "rig", "floor", "racks", "metal", "props")}
 
 lights.build()
 lights.use_gpu(SAMPLES)
 green, cards = plants.build(ast.literal_eval(scene["beds"]), os.path.join(OUT, "leaves.png"))
-for name, points in (("plants", cards.v), ("metal", [v.co.copy() for v in objects["metal"].data.vertices])):
+for name, points in (("plants", cards.v), ("metal", [v.co.copy() for v in objects["metal"].data.vertices]), ("props", [v.co.copy() for v in objects["props"].data.vertices])):
     objects["probe-" + name] = plants.probes("probe-" + name, points)
 
 atlas = bpy.data.images.new("atlas", SIZE, SIZE, float_buffer=True, alpha=False)
 atlas.colorspace_settings.name = "Non-Color"
-SURFACES = ["room", "rig", "floor", "racks"]
+SURFACES = ["room", "front", "rig", "floor", "racks"]
 # One white material on every baked surface keeps the bake to pure light.
-for name in SURFACES + ["probe-plants", "probe-metal"]:
+for name in SURFACES + ["probe-plants", "probe-metal", "probe-props"]:
     ob = objects[name]
     if not ob.data.materials:
         ob.data.materials.append(bpy.data.materials["concrete"])
@@ -91,7 +91,7 @@ for group in ("cool", "warm", "holo"):
     denoise(group)
     bake.target = "VERTEX_COLORS"
     scene.cycles.samples = 64
-    for name in ("plants", "metal"):
+    for name in ("plants", "metal", "props"):
         select(["probe-" + name])
         bpy.ops.object.bake(type="DIFFUSE", pass_filter=LIGHT)
         data = objects["probe-" + name].data.color_attributes["light"].data
@@ -100,6 +100,6 @@ for group in ("cool", "warm", "holo"):
         result[f"{name}_{group}"] = px.reshape(-1, 24, 4)[..., 0].mean(1)
     print("BAKED", group, round(time.time() - t0, 1), "s", {k: float(np.median(v)) for k, v in result.items() if k.endswith(group)}, flush=True)
 np.savez(os.path.join(OUT, "baked.npz"), **result)
-for name in ("probe-plants", "probe-metal"):
+for name in ("probe-plants", "probe-metal", "probe-props"):
     bpy.data.objects.remove(objects[name], do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "baked.blend"))

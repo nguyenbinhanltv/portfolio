@@ -49,9 +49,9 @@ def bush(c, at, size, sprite=SPRIG, count=11):
         c.strip(sprite, [base, base + out * length * .5, base + out * length + Vector((0, 0, -.08 * lean))], side, length * .52, R(.55, 1))
 
 
-def strand(c, at, side, length, out):
+def strand(c, at, side, length, out, width=(.55, .85)):
     curl = [Vector((0, 0, 0)), out * .10 + Vector((0, 0, -.12)), out * .13 + Vector((0, 0, -length * .5)), out * .10 + Vector((0, 0, -length))]
-    c.strip(IVY, [at + p for p in curl], side, R(.55, .85), R(.55, 1), hanging=True)
+    c.strip(IVY, [at + p for p in curl], side, R(*width), R(.55, 1), hanging=True)
 
 
 def plant(beds):
@@ -77,7 +77,7 @@ def plant(beds):
             for _ in range(random.randint(1, 3)):
                 b = a + R(-.5, .5)
                 strand(c, polar(11.38, b, 5.92), polar(1, b + 90 + R(-25, 25)), R(.5, 2.1), -polar(1, b))
-    for bay, density in ((-54, 9), (-36, 5), (-72, 8), (0, 3)):   # over the beams on the left
+    for bay, density in ((-54, 5), (-36, 8), (-72, 8), (18, 3)):   # over the beams
         for _ in range(density):
             b = bay + R(-7, 7)
             strand(c, polar(13.45, b, 4.92), polar(1, b + 90), R(.6, 1.7), -polar(1, b))
@@ -94,6 +94,10 @@ def plant(beds):
         b = random.gauss(-20, 55) if random.random() < .7 else R(0, 360)
         rim = Vector((0, 1.5, 12.0)) + polar(5.55, b)
         strand(c, rim, polar(1, b + 90), R(.7, 2.6), -polar(1, b) * .4)
+    # Close to the camera, from above. room.ts shows them only at the edges of the picture.
+    for _ in range(84):
+        b, r = 180 + R(-54, 54), R(7.7, 9.5)
+        strand(c, polar(r, b, 7.6), polar(1, b + 90 + R(-40, 40)), R(1.2, 4.4), polar(.6, b + R(-60, 60)), (.20, .38))
     return c
 
 

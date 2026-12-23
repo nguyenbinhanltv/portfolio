@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { allParts } from "./forms/motion";
+import { IDLE } from "./doors";
 import { LAMPS } from "./lamps";
 import { MAX_LINKS, MAX_NODES } from "./shaders";
 import { SHOCKS } from "./shock";
@@ -24,6 +25,8 @@ export function createUniforms() {
     uHolo: { value: 0 },
     uGlow: { value: new THREE.Vector3(0.75, 0.88, 1) },
     uLightScale: { value: new THREE.Vector3(1, 1, 1) },
+    /** How dark the sky over the oculus is: 1 shows all stars, 0 none. */
+    uNight: { value: 1 },
     uBeamSteps: { value: 10 },
     /** How restless the water in the basin is, 0 to 1. The light it throws on the walls follows. */
     uStir: { value: 0 },
@@ -120,6 +123,12 @@ export function createUniforms() {
     /** How many lamps have power, from the left. Racks and the ring follow it. */
     uMains: { value: LAMPS },
     uLamps: { value: list(LAMPS, () => new THREE.Vector2(1, 0)) },
+    /** How bright the light behind each door is. 1 is normal. See doors.ts. */
+    uDoors: { value: new THREE.Vector4().setScalar(IDLE) },
+    /** How bright the lamps in the shaft under the basin are. See shaft.ts. */
+    uDeep: { value: 0 },
+    /** 1 where leaves hang close to the lens. Phones have no picture to spare for that. */
+    uNear: { value: 0 },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },
     /** A hand in the light: how much it counts for each shape, and the line of sight. See shade.ts. */

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import type { Floor } from "./floor";
-import { createRoom } from "./room";
+import { createRoom, openFront } from "./room";
 import type { Uniforms } from "./uniforms";
 
 /** One that the visitor has left stays in memory, in case they turn back. */
@@ -63,6 +63,12 @@ export class Surroundings {
     this.uniforms.uLightScale.value.copy(building.assets.lightScale);
     while (this.buildings.length > KEPT) this.forget(this.buildings.shift()!);
     return true;
+  }
+
+  /** The camera may stand outside of the walls. Then it looks through the one before it. */
+  seenFrom(eye: THREE.Vector3): void {
+    const now = this.buildings.at(-1);
+    if (now) openFront(now.room, eye);
   }
 
   /** A GPU that has lost its memory needs all pictures again. */

@@ -7,7 +7,7 @@
 const SWEEP = 80;
 /** Dragging over the whole height raises the eye by this many metres. */
 const CLIMB = 7;
-/** The baked wall ends out of sight as long as the shot and the hand stay within this turn. */
+/** On small screens the camera stands outside of the hall, and the wall is only open on this side. */
 export const FARTHEST = 33;
 /** The eye stays above the water and below the lamp ring, in metres. */
 const LOWEST = 0.8;
@@ -35,6 +35,33 @@ export function resist(asked: number, room: number): number {
 
 /** How far beyond the end a hand may ask, so that turning back answers at once. */
 const reach = (room: number) => Math.max(0, room) * 1.3;
+
+/** From this turn on the camera walks in the hall, before the fins and over the plants. In degrees. */
+const LEAVES = 30;
+const WALKS = 62;
+/** Metres from the middle and over the floor, and how many degrees more the lens takes in for that. */
+const PATH = { back: 10.4, height: 2.3, wider: 5 };
+
+/** Between the fins there is only room for a camera at the front. Everywhere else it comes closer. */
+export function walkAround<T extends { back: number; fov: number }>(
+  pose: T,
+  turn: number,
+  height: number,
+): { back: number; fov: number; height: number } {
+  const t = Math.min(
+    1,
+    Math.max(0, (Math.abs(180 - ((((turn + 180) % 360) + 360) % 360)) - LEAVES) / (WALKS - LEAVES)),
+  );
+  const way = t * t * (3 - 2 * t);
+  const closer = Math.max(0, pose.back - PATH.back) * way;
+  // Close to a service the camera is over the water, where nothing stands in its way.
+  const outside = Math.min(1, Math.max(0, (pose.back - 7) / 2));
+  return {
+    back: pose.back - closer,
+    fov: pose.fov + (closer > 0 ? PATH.wider * way : 0),
+    height: height + Math.max(0, PATH.height - height) * way * outside,
+  };
+}
 
 const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
 
@@ -76,7 +103,8 @@ export class Orbit {
     this.asked.turn += degrees;
   }
 
-  step(dt: number, shot: { turn: number; height: number }): void {
+  /** On a wide screen there is no end: `around` lets the visitor walk the whole circle. */
+  step(dt: number, shot: { turn: number; height: number }, around = false): void {
     const { asked } = this;
     this.from ??= shot.turn;
     if (this.held) {
@@ -95,14 +123,21 @@ export class Orbit {
       this.speed *= Math.exp(-dt * FRICTION);
     }
 
+    if (around) {
+      // The way back is never longer than half a circle.
+      const circles = Math.round(asked.turn / 360) * 360;
+      asked.turn -= circles;
+      this.before -= circles;
+      this.turn -= circles;
+    }
     const [left, right] = [FARTHEST + shot.turn, FARTHEST - shot.turn];
     const [down, up] = [shot.height - LOWEST, HIGHEST - shot.height];
-    asked.turn = clamp(asked.turn, -reach(left), reach(right));
+    if (!around) asked.turn = clamp(asked.turn, -reach(left), reach(right));
     asked.height = clamp(asked.height, -reach(down), reach(up));
     const side = asked.turn < 0 ? left : right;
     const level = asked.height < 0 ? down : up;
     const ease = this.reducedMotion ? 1 : 1 - Math.exp(-dt * FOLLOW);
-    this.turn += (resist(asked.turn, side) - this.turn) * ease;
+    this.turn += ((around ? asked.turn : resist(asked.turn, side)) - this.turn) * ease;
     this.height += (resist(asked.height, level) - this.height) * ease;
   }
 }
