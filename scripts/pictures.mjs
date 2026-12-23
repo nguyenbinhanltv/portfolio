@@ -29,7 +29,7 @@ const forms = (await read("src/hall/forms/registry.ts")).match(/FORMS = \{(.+?)\
 const all = [
   { name: "home", page: "/", view: "opening" },
   // Here, too, the camera leans to the left, to leave room for words.
-  { name: "about", page: "/about/", view: "about", at: 0.67 },
+  { name: "about", page: "/about/", view: "storey-1", at: 0.67 },
   ...systems.map(([, slug]) => ({ name: slug, page: `/work/${slug}/`, view: slug })),
   ...forms
     .match(/\w+/g)
@@ -93,7 +93,9 @@ async function pose({ view, form }) {
   document.head.append(style);
   const { hall } = window;
   if (form) hall.stage(form);
-  hall.aim({ from: view, to: view, blend: 0, textBeside: false });
+  // In the building where the page plays.
+  const { places } = hall.view;
+  hall.aim({ from: view, to: view, blend: 0, textBeside: false, places });
   // The form is cut on another thread.
   await pause(600);
   // The widest step of the walk.

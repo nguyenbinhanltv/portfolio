@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { PlaceName } from "./buildings";
+import { doorTo, type PlaceName } from "./buildings";
+import { TOP } from "./shaft";
 
 /** Where a camera is, which way it looks, and how its picture is cut. */
 export class Stand {
@@ -26,8 +27,6 @@ const [GATE, BEHIND] = [14.6, 1.6];
 const EYE = 1.55;
 /** The lens in the corridor. */
 const WIDE = 60;
-/** Metres around the change in which the picture is dark, from all of it to none. */
-const DARK = [0.5, 5.5] as const;
 /** The camera follows the page like a spring. This is how firm that is, and when somebody is in a hurry. */
 const FIRM = 3.3;
 const HURRY = 12;
@@ -78,30 +77,28 @@ class Way {
 }
 
 /**
- * The way from one place to another: low over the water under the system, out through a door, and down
- * the corridor behind it. At its dark end the building changes, and the camera comes in through the
- * front of the next one. It works in both directions, because a reader can scroll back.
+ * The way of the camera from one place to another. Between its two halves the picture is dark, and the
+ * building changes. It works in both directions, because a reader can scroll back.
  */
-export class Trip {
-  /** 0 at the start, 1 at the end. */
-  at: number;
+export abstract class Journey {
   private speed = 0;
   private hurried = false;
-  private readonly out = new Way();
-  private readonly way = new Way();
-  private readonly outward = new THREE.Quaternion();
-  private readonly inward = new THREE.Quaternion();
+  protected readonly out = new Way();
+  protected readonly way = new Way();
+  /** Metres around the change in which the picture is dark, from all of it to none. */
+  protected abstract readonly dark: readonly [number, number];
 
   constructor(
     readonly from: PlaceName,
     readonly to: PlaceName,
-    /** Direction of the door on the way out, in degrees. 0 is the back. */
-    readonly door: number,
-    at = 0,
-  ) {
-    this.at = at;
-    this.outward.setFromAxisAngle(UP, -THREE.MathUtils.degToRad(door));
-  }
+    /** 0 at the start, 1 at the end. */
+    public at = 0,
+  ) {}
+
+  /** Lays the way between these two. The far end of the first half is the start of the second. */
+  abstract lay(start: Stand, end: Stand): void;
+  /** Where the camera is on the way. */
+  abstract stand(start: Stand, end: Stand, now: Stand): void;
 
   /** Somebody does not want to watch. */
   hurry(): void {
@@ -120,7 +117,54 @@ export class Trip {
     if (Math.abs(this.at - goal) < THERE && Math.abs(this.speed) < 0.02) this.at = goal;
   }
 
-  /** Lays the way between these two. The far end of the first half is the start of the second. */
+  protected get metres(): number {
+    return this.at * (this.out.length + this.way.length);
+  }
+
+  /** Which of the two buildings stands now. */
+  get place(): PlaceName {
+    return this.metres < this.out.length ? this.from : this.to;
+  }
+
+  /** How dark the picture is, 0 to 1, around the moment in which the building changes. */
+  get veil(): number {
+    const past = this.metres - this.out.length;
+    const [all, none] = this.dark;
+    // A short half is mostly in the light as well.
+    const leg = past < 0 ? this.out.length : this.way.length;
+    return 1 - smooth(Math.abs(past), all, Math.min(none, leg * 0.7));
+  }
+
+  /** How far into the first half, and into the second: 0 to 1 each. */
+  get legs(): readonly [out: number, way: number] {
+    const { length } = this.out;
+    return [
+      Math.min(1, this.metres / length),
+      Math.max(0, (this.metres - length) / this.way.length),
+    ];
+  }
+}
+
+/**
+ * Through a door: low over the water under the system, out, and down the corridor behind it. The camera
+ * comes in through the front of the next building.
+ */
+export class Trip extends Journey {
+  protected readonly dark = [0.5, 5.5] as const;
+  private readonly outward = new THREE.Quaternion();
+  private readonly inward = new THREE.Quaternion();
+
+  constructor(
+    from: PlaceName,
+    to: PlaceName,
+    /** Direction of the door on the way out, in degrees. 0 is the back. */
+    readonly door: number,
+    at = 0,
+  ) {
+    super(from, to, at);
+    this.outward.setFromAxisAngle(UP, -THREE.MathUtils.degToRad(door));
+  }
+
   lay(start: Stand, end: Stand): void {
     const a = THREE.MathUtils.degToRad(this.door);
     const [x, z] = [Math.sin(a), -Math.cos(a)];
@@ -141,30 +185,6 @@ export class Trip {
     this.way.measure();
   }
 
-  private get metres(): number {
-    return this.at * (this.out.length + this.way.length);
-  }
-
-  /** Which of the two buildings stands now. */
-  get place(): PlaceName {
-    return this.metres < this.out.length ? this.from : this.to;
-  }
-
-  /** How dark the picture is, 0 to 1, around the moment in which the building changes. */
-  get veil(): number {
-    return 1 - smooth(Math.abs(this.metres - this.out.length), ...DARK);
-  }
-
-  /** How far into the first half, and into the second: 0 to 1 each. */
-  get legs(): readonly [out: number, way: number] {
-    const { length } = this.out;
-    return [
-      Math.min(1, this.metres / length),
-      Math.max(0, (this.metres - length) / this.way.length),
-    ];
-  }
-
-  /** Where the camera is on the way. */
   stand(start: Stand, end: Stand, now: Stand): void {
     const [out, way] = this.legs;
     if (way <= 0) {
@@ -184,3 +204,85 @@ export class Trip {
     now.fov = THREE.MathUtils.lerp(WIDE, end.fov, smooth(way, 0.1, 1));
   }
 }
+
+/** Metres from the middle to where the camera goes through the water. The landings begin at 3.75. */
+const HATCH = 3;
+/** Just over the water, and just under the glass that carries it. */
+const [OVER, UNDER] = [0.12, TOP - 0.45];
+/** The lens on the way down, and how steep it looks, in degrees. */
+const DEEP = 66;
+const STEEP = 80;
+
+/**
+ * Through the water in the basin, down into the shaft or up out of it. The water of every place is the
+ * lid of the same shaft.
+ */
+export class Dive extends Journey {
+  protected readonly dark = [0.15, 2.4] as const;
+  private readonly steep = new THREE.Quaternion();
+  private readonly heading = new THREE.Vector3();
+
+  lay(start: Stand, end: Stand): void {
+    const down = this.to === "shaft";
+    const above = down ? start : end;
+    // On the side where the camera stands up there, so that nothing of the system is in the way.
+    const { heading } = this;
+    heading.copy(above.position).setY(0).normalize();
+    const [x, z] = [heading.x * HATCH, heading.z * HATCH];
+    const turn = Math.atan2(heading.x, heading.z);
+    this.steep.setFromEuler(
+      new THREE.Euler(THREE.MathUtils.degToRad(down ? -STEEP : STEEP), turn, 0, "YXZ"),
+    );
+    const { v0, v1, v2, v3 } = this.out.curve;
+    const { v0: w0, v1: w1, v2: w2, v3: w3 } = this.way.curve;
+    v0.copy(start.position);
+    w3.copy(end.position);
+    if (down) {
+      v3.set(x, OVER, z);
+      v2.set(x * 1.1, 3.4, z * 1.1);
+      v1.lerpVectors(v0, v2, 0.45).setY(Math.max(v0.y, 3.4) + 0.5);
+      w0.set(x, UNDER, z);
+    } else {
+      v3.set(x, UNDER, z);
+      v2.set(x, UNDER - 5, z);
+      v1.copy(v0).setY(Math.min(v0.y + 3, UNDER));
+      w0.set(x, OVER, z);
+    }
+    const drop = (w3.y - w0.y) * 0.45;
+    w1.set(x, w0.y + drop, z);
+    w2.copy(w3).setY(w3.y - drop * 0.5);
+    if (!down) {
+      // Up out of the water first, then back to where the system fits into the picture.
+      w1.set(x, 1.6, z);
+      w2.lerpVectors(w0, w3, 0.6).setY(Math.max(w3.y, 1.2));
+    }
+    this.out.measure();
+    this.way.measure();
+  }
+
+  stand(start: Stand, end: Stand, now: Stand): void {
+    const [out, way] = this.legs;
+    const { lerp } = THREE.MathUtils;
+    if (way <= 0) {
+      this.out.at(this.metres, now.position);
+      now.turn.slerpQuaternions(start.turn, this.steep, smooth(out, 0.08, 0.85));
+      const left = 1 - smooth(out, 0, 0.5);
+      now.shift = start.shift * left;
+      now.lift = start.lift * left;
+      now.fov = lerp(start.fov, DEEP, smooth(out, 0.1, 0.8));
+      return;
+    }
+    this.way.at(this.metres - this.out.length, now.position);
+    const near = smooth(way, 0.2, 1);
+    now.turn.slerpQuaternions(this.steep, end.turn, near);
+    now.shift = end.shift * near;
+    now.lift = end.lift * near;
+    now.fov = lerp(DEEP, end.fov, smooth(way, 0.1, 1));
+  }
+}
+
+/** The way that leads from one place to the other. */
+export const wayFrom = (from: PlaceName, to: PlaceName, at = 0): Trip | Dive =>
+  from === "shaft" || to === "shaft"
+    ? new Dive(from, to, at)
+    : new Trip(from, to, doorTo(from, to), at);

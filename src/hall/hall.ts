@@ -64,11 +64,12 @@ import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Passage } from "./passage";
-import { doorTo, type PlaceName } from "./buildings";
+import type { PlaceName } from "./buildings";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN, soak } from "./rain";
-import { SKETCH } from "./room";
+import { SKETCH, SYSTEM } from "./room";
+import { TOP } from "./shaft";
 import { count, stackHeight } from "./stack";
 import { Shade } from "./shade";
 import { type Layout, layoutFor, nodeScale, placeNode } from "./shapes";
@@ -96,7 +97,7 @@ import { Scar } from "./scar";
 import { Sear } from "./sear";
 import { Storm, STORMLIGHT } from "./storm";
 import { Torch } from "./torch";
-import { mouthFor, Stand, Trip } from "./trip";
+import { type Dive, mouthFor, Stand, Trip, wayFrom } from "./trip";
 import { Blueprint } from "./blueprint";
 import { MAX_NODES } from "./shaders";
 import { Surroundings } from "./surroundings";
@@ -202,6 +203,13 @@ function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
 }
 
 const HALL_ONLY = ["hall", "hall"] as const;
+/** Metres to the wall across the shaft, for the lens, and how far a hand moves the eyes up and down there. */
+const ACROSS = 8.4;
+const HEADROOM = 1.4;
+/** Seconds between two drops that fall into the water at the bottom. */
+const DRIP = 1.7;
+/** Seconds in which the lamps of the shaft come back, from the water to the glass. */
+const POWER_UP = 1.5;
 /** Seconds after a page change in which the camera still sets out for another building. */
 const PATIENCE = 0.6;
 /** Seconds until the picture is dark, when the building changes without a way. */
@@ -307,6 +315,9 @@ export class Hall {
   /** How big that crowd is, 0 to 1. */
   private press = 0;
   private sinceDrop = 0;
+  private sinceDrip = 0;
+  /** How far the power has come up in the shaft, 0 to 1. */
+  private supply = 1;
   private sinceLeft = 0;
   width = 1;
   height = 1;
@@ -315,7 +326,7 @@ export class Hall {
 
   private readonly rig: Rig;
   /** The way between two buildings, while the camera is on it. */
-  private trip: Trip | undefined;
+  private trip: Trip | Dive | undefined;
   private readonly passage: Passage;
   /** Those that could be entered without a pause. */
   private readonly prepared = new Set<PlaceName>();
@@ -472,6 +483,10 @@ export class Hall {
       this.spark.mesh,
       this.answer.mesh,
     );
+    const places: THREE.Object3D[] = [this.surroundings.group, this.passage.group, this.floor.mesh];
+    for (const part of this.scene.children)
+      if (!places.includes(part)) part.traverse((o) => o.layers.set(SYSTEM));
+    this.uniforms.uWell.value = Number(this.below);
 
     this.resize();
     this.rig = new Rig(poseFor(this.view, this));
@@ -550,13 +565,26 @@ export class Hall {
     this.prepared.add(place);
   }
 
+  /** Whether the visitor is in the shaft, where no system stands. */
+  private get below(): boolean {
+    return this.here === "shaft";
+  }
+
   /** Puts another building around the system. */
   private moveTo(place: PlaceName): void {
     if (this.here === place) return;
     this.mirrored = false;
+    if (place === "shaft") this.leave();
     this.surroundings.enter(place);
+    this.uniforms.uWell.value = Number(this.below);
+    if (this.warm) this.showSystem();
     for (const known of this.prepared)
       if (!this.surroundings.has(known)) this.prepared.delete(known);
+  }
+
+  private showSystem(): void {
+    this.camera.layers.enableAll();
+    if (this.below) this.camera.layers.disable(SYSTEM);
   }
 
   private get here(): PlaceName {
@@ -623,7 +651,7 @@ export class Hall {
       if (isLate(part)) await whole;
       await this.prime(part, everything);
     }
-    camera.layers.enableAll();
+    this.showSystem();
     this.warm = true;
     this.open();
 
@@ -755,6 +783,7 @@ export class Hall {
    * replay that is possible at any moment. Says whether there is anything to see.
    */
   stopTime(): boolean {
+    if (this.below) return false;
     const { story, riding, inside, pouring, mending, squeezing, comparing } = this;
     if (story) this.still = (story.incident.lastFall(story.at) ?? story.incident.falls[0])!.id;
     else if (riding || inside || pouring || mending || squeezing || comparing) return false;
@@ -895,7 +924,8 @@ export class Hall {
   /** The node at this place on screen, once the shapes stand. */
   nodeAt(x: number, y: number): string | undefined {
     const { uForm, uMix, uAway } = this.uniforms;
-    if (this.trip || uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1) return undefined;
+    if (this.trip || this.below || uForm.value < 0.85 || uMix.value < 0.85 || uAway.value > 0.1)
+      return undefined;
     // A little room for an unsteady hand.
     const targets = this.outlines().map((t) => ({
       ...t,
@@ -908,7 +938,8 @@ export class Hall {
   /** The queue whose callers wait at this place on screen in one big knot. */
   knotAt(x: number, y: number): string | undefined {
     const i = this.knot.reachable;
-    if (i === undefined || this.trip || this.uniforms.uAway.value > 0.1) return undefined;
+    if (i === undefined || this.trip || this.below || this.uniforms.uAway.value > 0.1)
+      return undefined;
     const { place } = this.knot;
     const p = this.scratch.set(place.x, place.y, place.z);
     const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
@@ -1137,6 +1168,7 @@ export class Hall {
       this.world,
       this.layout,
     );
+    if (this.below) this.calm(real);
     if (!this.options.reducedMotion) this.air.step(dt);
     const away = dissolved(this.view);
     const { uAway, uShown, uTower } = uniforms;
@@ -1154,7 +1186,7 @@ export class Hall {
       all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
-    const door = this.trip ? lightAt(this.trip.door) : doorInView(this.view);
+    const door = this.trip instanceof Trip ? lightAt(this.trip.door) : doorInView(this.view);
     lightDoors(uniforms.uDoors.value, door, this.options.reducedMotion ? 9 : dt);
     const filed = this.world.waiting * JOBS_PER_UNIT;
     uniforms.uFiled.value += (filed - uniforms.uFiled.value) * toward(dt, 3.5);
@@ -1169,9 +1201,10 @@ export class Hall {
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
     const dark = (dead ? 1 : this.lamps.darkness) * smooth(this.intro, 3, 4.6);
     // The embers are light enough. A torch that wanders by itself would only wash out the words.
-    const needed = this.pointing ? 1 : 1 - 0.8 * this.whirl.level;
+    const embers = this.below ? 0 : this.whirl.level;
+    const needed = this.pointing ? 1 : 1 - 0.8 * embers;
     // The spiral of embers is a lamp of its own.
-    this.night = dark * (1 - 0.8 * this.whirl.level);
+    this.night = dark * (1 - 0.8 * embers);
     this.torch.step(real, dark * needed, this.pointing ? this.pointer : undefined, camera);
     this.projectors.step(dt, def.nodes.length, this.layout);
     // On a shape the pointer means that shape, and does not stand in the light of another one.
@@ -1183,7 +1216,7 @@ export class Hall {
       const { uRain, uSoaked } = uniforms;
       // A link may begin with a high load. Then it already pours when the hall lights up.
       const opening = this.intro < 4.6;
-      const goal = this.intro > 2.6 ? rainAt(this.options.load()) : 0;
+      const goal = this.intro > 2.6 && !this.below ? rainAt(this.options.load()) : 0;
       uRain.value += (goal - uRain.value) * toward(dt, opening ? 2.5 : 1 / SET_IN);
       uSoaked.value = this.quality.rain ? soak(uSoaked.value, uRain.value, dt) : 0;
       this.rain.fall(uRain.value, uSoaked.value);
@@ -1215,7 +1248,7 @@ export class Hall {
     }
     renderer.setRenderTarget(this.post.main);
     renderer.render(this.scene, camera);
-    const away = camera.position.distanceTo(this.target);
+    const away = this.below && !this.trip ? ACROSS : camera.position.distanceTo(this.target);
     this.post.render(renderer, camera, away, quality.softFocus, this.iris);
   }
 
@@ -1239,6 +1272,25 @@ export class Hall {
     );
   }
 
+  /** Whatever goes on in the system, down here it is quiet. Only water drips. */
+  private calm(dt: number): void {
+    const { uFlash, uBlaze, uWhirl, uHolo, uDeep, uRain, uSoaked, uMains, uAt, uT } = this.uniforms;
+    uFlash.value = uBlaze.value.w = uWhirl.value = uHolo.value = uDeep.value = 0;
+    uRain.value = uSoaked.value = 0;
+    // Its lamps hang on the system as a whole. Once that runs again, they light up from below.
+    const { def, nodes } = this.world;
+    const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
+    this.supply = dead ? 0 : Math.min(1, this.supply + dt / POWER_UP);
+    uMains.value = LAMPS * this.supply;
+    // The light goes down with the visitor.
+    uAt.value += (this.camera.position.y - uAt.value) * (this.trip ? 1 : toward(dt, 4));
+    if ((this.sinceDrip += dt) < DRIP) return;
+    this.sinceDrip = 0;
+    const turn = uT.value * 2.4;
+    const far = 1 + 3 * Math.abs(Math.sin(uT.value * 1.3));
+    this.floor.water.drop(Math.sin(turn) * far, Math.cos(turn) * far, uT.value, 0.35);
+  }
+
   /** Lines first, then surfaces under the moon, then the lamps, then matter. */
   private powerOn(dt: number): void {
     const { uniforms: u, intro } = this;
@@ -1250,7 +1302,8 @@ export class Hall {
     u.uBeam.value.fromArray(this.sky.beam).multiplyScalar(dawn);
     for (const light of [u.uCool.value, u.uBeam.value])
       light.addScaledVector(STORMLIGHT, u.uFlash.value);
-    const power = this.sky.lamps * smooth(intro, 3, 4.6) * this.flicker(intro);
+    // The shaft has no daylight, so its lamps never rest.
+    const power = (this.below ? 1 : this.sky.lamps) * smooth(intro, 3, 4.6) * this.flicker(intro);
     // Lamps run at full power only at night, and there are no stars before that.
     u.uNight.value = smooth(this.sky.lamps, 0.92, 1);
     u.uDeep.value = (smooth(intro, 3.4, 4.6) * this.lamps.powered) / LAMPS;
@@ -1553,7 +1606,7 @@ export class Hall {
       const { to } = this.world.def.links.find((l) => l.from === this.squeezing)!;
       return this.closeTo(to, SPACE_SQUEEZE);
     }
-    const pose = overlook(poseFor(this.view, this), this.whirl.level, this.layout);
+    const pose = overlook(poseFor(this.view, this), this.below ? 0 : this.whirl.level, this.layout);
     if (this.comparing) return atTheWater(pose, this.layout, this.width / this.height);
     if (this.recalled && !this.options.reducedMotion) {
       const { seconds, side } = this.returning;
@@ -1620,7 +1673,8 @@ export class Hall {
     }
     const goal = this.goal();
     const around = this.layout === "wide";
-    orbit.step(dt, goal, around);
+    const { height } = goal;
+    orbit.step(dt, goal, around, this.below ? [height - HEADROOM, height + HEADROOM] : undefined);
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
@@ -1641,13 +1695,18 @@ export class Hall {
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const { pan, look, shift, lift } = pose;
-    const high = Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6);
+    const high = Math.min(
+      Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6),
+      // Under the glass.
+      this.below ? TOP - 0.7 : Infinity,
+    );
     const at = around
       ? walkAround(pose, pose.turn + orbit.turn, high)
       : { back: pose.back, fov: pose.fov, height: high };
     this.stand(
       {
-        back: at.back * (1 + open * 0.3),
+        // In the shaft there is a railing behind the camera.
+        back: at.back * (1 + (this.below ? 0 : open * 0.3)),
         // The lens gives way under the crowd.
         fov: at.fov + open * 8 + this.press * 3,
         ...{ pan, look, shift, lift },
@@ -1677,13 +1736,13 @@ export class Hall {
     if (!this.trip) {
       if (scrolls && prepared.has(from) && prepared.has(to)) {
         const at = this.here === to ? 1 : 0;
-        if (at !== walked) this.trip = new Trip(from, to, doorTo(from, to), at);
+        if (at !== walked) this.trip = wayFrom(from, to, at);
         this.leftFrom = undefined;
       } else if (!scrolls && place !== this.here && prepared.has(place)) {
         // It was not there when the page changed. By now somebody reads, and nothing should move.
         if (this.wish.seconds > PATIENCE) return this.blinkTo(place, dt, false);
         this.leave();
-        this.trip = new Trip(this.here, place, doorTo(this.here, place));
+        this.trip = wayFrom(this.here, place);
         this.leftFrom = this.captured(new Stand());
         this.orbit.forget();
         this.rig.jump(this.goal());
@@ -1718,7 +1777,8 @@ export class Hall {
     trip.lay(start, end);
     trip.stand(start, end, now);
     this.moveTo(trip.place);
-    if (trip.place === trip.from) this.passage.leave(trip.door);
+    if (!(trip instanceof Trip)) this.passage.hide();
+    else if (trip.place === trip.from) this.passage.leave(trip.door);
     else this.passage.arrive(mouthFor(end), DOORS[lightAt(trip.door)]!.tint);
     uniforms.uVeil.value = trip.veil;
     this.stepInto(now);

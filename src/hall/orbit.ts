@@ -10,8 +10,7 @@ const CLIMB = 7;
 /** On small screens the camera stands outside of the hall, and the wall is only open on this side. */
 export const FARTHEST = 33;
 /** The eye stays above the water and below the lamp ring, in metres. */
-const LOWEST = 0.8;
-const HIGHEST = 6.2;
+const HEIGHTS = [0.8, 6.2] as const;
 /** Per second. The picture keeps up with the hand, but does not shake with it. */
 const FOLLOW = 16;
 /** Per second. A throw has lost most of its speed after half a second. */
@@ -111,7 +110,12 @@ export class Orbit {
   }
 
   /** On a wide screen there is no end: `around` lets the visitor walk the whole circle. */
-  step(dt: number, shot: { turn: number; height: number }, around = false): void {
+  step(
+    dt: number,
+    shot: { turn: number; height: number },
+    around = false,
+    [lowest, highest]: readonly [number, number] = HEIGHTS,
+  ): void {
     const { asked } = this;
     this.from ??= shot.turn;
     if (this.held) {
@@ -138,7 +142,7 @@ export class Orbit {
       this.turn -= circles;
     }
     const [left, right] = [FARTHEST + shot.turn, FARTHEST - shot.turn];
-    const [down, up] = [shot.height - LOWEST, HIGHEST - shot.height];
+    const [down, up] = [shot.height - lowest, highest - shot.height];
     if (!around) asked.turn = clamp(asked.turn, -reach(left), reach(right));
     asked.height = clamp(asked.height, -reach(down), reach(up));
     const side = asked.turn < 0 ? left : right;

@@ -14,7 +14,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.abspath(args[0])
 SIZE, SAMPLES = int(args[1]) if len(args) > 1 else 2048, int(args[2]) if len(args) > 2 else 256
 scene = bpy.context.scene
-objects = {n: bpy.data.objects[n] for n in ("room", "front", "rig", "floor", "racks", "metal", "props")}
+objects = {n: bpy.data.objects[n] for n in ("room", "front", "rig", "floor", "racks", "metal", "props") if n in bpy.data.objects}
 
 lights.build()
 lights.use_gpu(SAMPLES)
@@ -34,7 +34,7 @@ for name, places in points.items():
 
 atlas = bpy.data.images.new("atlas", SIZE, SIZE, float_buffer=True, alpha=False)
 atlas.colorspace_settings.name = "Non-Color"
-SURFACES = ["room", "front", "rig", "floor", "racks"]
+SURFACES = [n for n in ("room", "front", "rig", "floor", "racks") if n in objects]
 # One white material on every baked surface keeps the bake to pure light.
 for name in SURFACES + ["probe-" + name for name in points]:
     ob = objects[name]

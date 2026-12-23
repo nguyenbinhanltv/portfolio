@@ -1,4 +1,5 @@
 import type { PlaceName } from "./buildings";
+import { landing, STOREYS, TWIST } from "./shaft";
 import type { Layout } from "./shapes";
 
 /** Where the camera stands for each system, and how it travels between two of them. */
@@ -77,17 +78,33 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   about: { turn: -24, height: 4.2, back: 11, look: 3.2, fov: 46, shift: 0.17, lift: 0.03 },
   // The list of systems: each stands whole, seen from the gallery.
   work: { turn: 14, height: 3.6, back: 12.6, look: 3.4, fov: 49, shift: 0.17, lift: 0.02 },
-  // For wrong addresses: down on the water, where the pieces of the system lie.
-  nothing: { turn: 16, height: 3.2, back: 11.6, look: 1.7, fov: 50, shift: 0.1, lift: 0 },
   // Back where the visit began, with the system whole again.
   contact: { turn: -8, height: 1.7, back: 12.6, look: 3.7, fov: 50, shift: 0.15, lift: 0.02 },
 };
 
+/**
+ * In the shaft: over the edge of a landing, looking across at its alcove and down past it. The camera goes
+ * down in a screw, so each storey has its alcove in the same place of the picture.
+ */
+const inShaft = (storey: number): Omit<Pose, "pan"> => ({
+  turn: storey * TWIST,
+  height: landing(storey) + 2.5,
+  back: 3.4,
+  look: landing(storey) + 0.9,
+  fov: 64,
+  shift: 0.17,
+  lift: 0,
+});
+for (let i = 0; i < STOREYS; i++) POSES[`storey-${i + 1}`] = inShaft(i);
+// The first look goes all the way down.
+Object.assign(POSES["storey-1"]!, { height: landing(0) + 3.1, look: landing(0) + 0.35, fov: 78 });
+/** For wrong addresses: at the bottom, over the water, looking up to the light. */
+POSES.bottom = { turn: 200, height: 1.3, back: 2.9, look: 6.2, fov: 86, shift: 0.12, lift: 0 };
+/** Whether this is a view of the shaft, where no system stands. */
+const isDeep = (name: string) => name === "bottom" || name.startsWith("storey-");
+
 /** Here the system is only light in the air, so nothing competes with the words. */
 const DISSOLVED = new Set(["lab", "about"]);
-/** Shots without a standing system, so there is nothing to fit on a small screen. */
-const FREE = new Set([...DISSOLVED, "nothing"]);
-
 /**
  * What the dust stands as, on upright phones: size in metres, and pixels for the words below. The
  * list of About is long, so the foot of the tower may stand behind its heading.
@@ -127,7 +144,8 @@ export function travel(blend: number): number {
 
 /** How far the system has come apart, 0 whole to 1 dust. */
 export function dissolved(view: View): number {
-  return mix(+DISSOLVED.has(view.from), +DISSOLVED.has(view.to), travel(view.blend));
+  const gone = (name: string) => Number(DISSOLVED.has(name) || isDeep(name));
+  return mix(gone(view.from), gone(view.to), travel(view.blend));
 }
 
 /** How far the dust has gathered into the picture of one section, 0 to 1. */
@@ -139,7 +157,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   const pose = { ...(POSES[name] ?? POSES[OPENING]!), pan: 0 };
   if (frame.layout === "tall") {
     // The words stand below, so the picture moves up. Turns are smaller, or the flow would fold.
-    pose.turn *= 0.6;
+    if (!isDeep(name)) pose.turn *= 0.6;
     pose.shift = 0;
     const usual = STATUES[name];
     if (usual) {
@@ -153,7 +171,13 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
       pose.lift = 0.5 + (middle - MENU - room / 2) / frame.height;
       return pose;
     }
-    if (FREE.has(name)) {
+    if (isDeep(name)) {
+      // Narrow pictures show one storey and its alcove, under the menu and over the words.
+      const storey = Number(name.split("-")[1]) - 1;
+      if (storey >= 0) Object.assign(pose, inShaft(storey), { fov: 72 });
+      return Object.assign(pose, { shift: 0, lift: 0.01 });
+    }
+    if (DISSOLVED.has(name)) {
       pose.fov += 6;
       pose.lift = 0.16;
       return pose;
@@ -172,7 +196,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
   if (frame.layout === "side") {
     // Words on the left, the system on the right. Turns are smaller, or the rows would close up.
     pose.shift = SIDE_WORDS / 2 - 0.02;
-    if (FREE.has(name)) return pose;
+    if (DISSOLVED.has(name) || isDeep(name)) return pose;
     pose.turn *= 0.25;
     pose.height = mix(pose.height, 3.35, 0.4);
     pose.look = 3.35;
@@ -186,6 +210,7 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     pose.lift = 0.5 - (SIDE_MENU + room / 2 - 0.3 * scale) / frame.height;
     return pose;
   }
+  if (isDeep(name)) return pose;
   // Squarer windows cut the sides off, so step back.
   pose.back += Math.max(0, 1.6 - frame.width / frame.height) * 5;
   // The last sections make their own room for words.

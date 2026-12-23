@@ -32,7 +32,7 @@ export const FIRST_FILES: readonly HallFile[] = ["manifest", "data"];
 /** Every place is made of the same concrete. */
 const SHARED: ReadonlySet<HallFile> = new Set(["tConcrete"]);
 /** Nothing grows there. */
-const BARE: ReadonlySet<PlaceName> = new Set(["archive"]);
+const BARE: ReadonlySet<PlaceName> = new Set(["archive", "shaft"]);
 
 /**
  * The files of another place lie in a folder with its name, and are called like those of the hall.

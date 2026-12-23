@@ -2,7 +2,7 @@
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
 import { credential, profile } from "../content/profile";
-import { featured, formOf } from "../content/project";
+import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
 import { systems } from "../content/systems";
 import Facts from "../layouts/Facts.astro";
@@ -30,12 +30,13 @@ const teams: Record<string, string> = {
   title={`About ${profile.name}, ${profile.role.toLowerCase()} and tech lead`}
   description="Who An Nguyen is: a solution architect and tech lead in Ho Chi Minh City who designs enterprise platforms that keep working when a part of them fails."
   picture="about"
-  shows="a tower of six lit floors"
+  shows="a shaft with six lit floors, seen from the one on top"
+  place="shaft"
   about={(home) =>
     profilePage(home, changedFiles("src/pages/about.astro", "src/content/profile.ts"))
   }
 >
-  <section class="live work" id="top" data-view="about">
+  <section class="live work" id="top" data-view="storey-1" data-place="shaft">
     <div>
       <h1>About {profile.name}</h1>
       <p class="lead">
@@ -46,7 +47,7 @@ const teams: Record<string, string> = {
     </div>
   </section>
 
-  <section class="live step" data-system="warranty">
+  <section class="live step" data-view="storey-2" data-place="shaft">
     <div>
       <h2>What I have built</h2>
       <p>Mostly platforms for Japanese enterprise clients. I lead three of these four teams.</p>
@@ -63,7 +64,7 @@ const teams: Record<string, string> = {
     </div>
   </section>
 
-  <section class="live step" data-system="warranty" data-focus="bull work s3">
+  <section class="live step" data-view="storey-3" data-place="shaft">
     <div>
       <h2>How I design for failure</h2>
       <p>
@@ -79,7 +80,7 @@ const teams: Record<string, string> = {
     </div>
   </section>
 
-  <section class="live step" data-system="vitachain">
+  <section class="live step" data-view="storey-4" data-place="shaft">
     <div>
       <h2>Where it runs</h2>
       <p>
@@ -90,7 +91,7 @@ const teams: Record<string, string> = {
     </div>
   </section>
 
-  <section class="live step" data-view="lab" data-form={projects[0] && formOf(projects[0].data)}>
+  <section class="live step" data-view="storey-5" data-place="shaft">
     <div>
       <h2>What I make myself</h2>
       <p>
@@ -110,7 +111,7 @@ const teams: Record<string, string> = {
     </div>
   </section>
 
-  <section class="live step" data-view="about">
+  <section class="live step" data-view="storey-6" data-place="shaft">
     <div>
       <h2>Where I fit best</h2>
       <p>

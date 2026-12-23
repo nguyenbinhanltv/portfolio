@@ -995,6 +995,12 @@ main::before {
     background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
     opacity: 1;
   }
+  /* The walls of the shaft are close and lit, so its words need more shade. */
+  main:has([data-place="shaft"])::before {
+    width: 62vw;
+    background: linear-gradient(90deg, #06080aee 8%, #06080ac8 46%, #06080a00);
+    opacity: 1;
+  }
   .solid[data-view] {
     align-items: center;
     padding-bottom: clamp(56px, 8vw, 110px);

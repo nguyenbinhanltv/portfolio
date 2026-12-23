@@ -7,6 +7,7 @@ import { readColumns, readSteps } from "./steps";
 /** Written by art/pack.py. Every entry is [byte offset, number of values] in the file of its part. */
 export type Span = [at: number, count: number];
 type PartName = "room" | "front" | "rig" | "floor" | "racks" | "metal" | "plants" | "props";
+type Spare = "front" | "rig" | "plants";
 export interface Manifest {
   /** Brightest value of each light group. Images hold the cube root of value / scale. */
   light: Record<"cool" | "warm" | "holo", number>;
@@ -17,9 +18,9 @@ export interface Manifest {
 
 export interface HallAssets {
   lightScale: THREE.Vector3;
-  parts: Record<Exclude<PartName, "plants">, THREE.BufferGeometry> & {
-    plants?: THREE.BufferGeometry;
-  };
+  /** The shaft has no entrance and no ring of projectors, and plants only grow in the hall. */
+  parts: Record<Exclude<PartName, Spare>, THREE.BufferGeometry> &
+    Partial<Record<Spare, THREE.BufferGeometry>>;
   /** What stands on the shelves, if there are any. Empty until `whole`. */
   filing?: Filing;
   /** Those that stay empty until `whole`. */

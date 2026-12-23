@@ -17,7 +17,7 @@ BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
 PLACE = bpy.context.scene["place"]
 # Pixels of the light of the moon and of the lamps, and as many less for phones.
-SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024)}[PLACE]
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
@@ -134,6 +134,8 @@ def corners(ob):
 
 
 for name in ("room", "rig", "floor", "racks", "front"):
+    if name not in bpy.data.objects:
+        continue
     _, p, n, uv, tri = corners(bpy.data.objects[name])
     extra = {"normal": (np.round(n * 127), np.int8), "light": (np.minimum(coarse(uv["light"] * 65535, 8), 65535), np.uint16)}
     if name == "racks":
