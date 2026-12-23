@@ -81,6 +81,46 @@ it("keeps the last one that was left, and forgets those before it", () => {
   expect(all.c.dispose).not.toHaveBeenCalled();
 });
 
+it("always keeps the hall, because every room leads back to it", () => {
+  const { surroundings } = world();
+  const all = { hall: building(1), a: building(1), b: building(1), c: building(1) };
+  for (const [name, assets] of Object.entries(all)) {
+    surroundings.add(name, assets);
+    if (name !== "c") surroundings.enter(name);
+  }
+  // In b, on the way to c: a was the last before it, and has to go.
+  expect(["hall", "a", "b", "c"].map((name) => surroundings.has(name))).toEqual([
+    true,
+    false,
+    true,
+    true,
+  ]);
+  expect(all.a.dispose).toHaveBeenCalledOnce();
+  expect(all.hall.dispose).not.toHaveBeenCalled();
+});
+
+it("holds three at most while the visitor looks around", () => {
+  const { surroundings } = world();
+  surroundings.add("hall", building(1));
+  surroundings.enter("hall");
+  for (const name of ["a", "b", "c", "d"]) surroundings.add(name, building(1));
+  expect(surroundings.group.children).toHaveLength(3);
+  expect(["hall", "c", "d"].every((name) => surroundings.has(name))).toBe(true);
+  expect(surroundings.place).toBe("hall");
+});
+
+it("wears what is special about a room, and takes it off again", () => {
+  const { surroundings, uniforms } = world();
+  surroundings.add("dispatch", building(1));
+  surroundings.enter("dispatch");
+  expect(uniforms.uRippled.value).toBeLessThan(1);
+  expect(uniforms.uSharp.value.y).toBeGreaterThan(13);
+  surroundings.add("hall", building(1));
+  surroundings.enter("hall");
+  expect([uniforms.uRippled.value, uniforms.uSharp.value.toArray()]).toEqual([1, [3, 13]]);
+  expect(uniforms.uLampTint.value.toArray()).toEqual([1, 1, 1]);
+});
+
 it("leaves out the wall of the entrance while the camera stands behind it", () => {
   const { surroundings } = world();
   const room = surroundings.add("hall", building(1));

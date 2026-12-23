@@ -64,7 +64,8 @@ import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
 import { Passage } from "./passage";
-import type { PlaceName } from "./buildings";
+import { roomOf, type PlaceName } from "./buildings";
+import { busyShops } from "./city";
 import { Projectors } from "./projectors";
 import { Pulse } from "./pulse";
 import { Rain, rainAt, SET_IN, soak } from "./rain";
@@ -328,6 +329,8 @@ export class Hall {
   /** The way between two buildings, while the camera is on it. */
   private trip: Trip | Dive | undefined;
   private readonly passage: Passage;
+  /** How fast things move in the room, 0 to 1. */
+  private bustle = 1;
   /** Those that could be entered without a pause. */
   private readonly prepared = new Set<PlaceName>();
   /** Where the page wants the visitor to be, and for how many seconds already. */
@@ -535,6 +538,20 @@ export class Hall {
     });
     this.dressed = true;
     this.open();
+  }
+
+  /** What stands in the rooms follows the system: files on shelves, cars in streets. */
+  private furnish(dt: number): void {
+    const { uFiled, uCrowd, uRan } = this.uniforms;
+    const { nodes, waiting } = this.world;
+    // From the usual load up to where the drills go.
+    const crowd = THREE.MathUtils.clamp((this.options.load() - 1) / 7, 0, 1);
+    uCrowd.value += (crowd - uCrowd.value) * toward(dt, 0.9);
+    const filed = this.here === "dispatch" ? busyShops(uCrowd.value) : waiting * JOBS_PER_UNIT;
+    uFiled.value += (filed - uFiled.value) * toward(dt, 3.5);
+    const stops = roomOf(this.here).runsOn.some((id) => (nodes[id]?.down ?? 0) > 0);
+    this.bustle += (Number(!stops) - this.bustle) * toward(dt, 2.2);
+    if (!this.options.reducedMotion) uRan.value += dt * this.bustle;
   }
 
   /** What every building has in common. */
@@ -1188,8 +1205,7 @@ export class Hall {
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
     const door = this.trip instanceof Trip ? lightAt(this.trip.door) : doorInView(this.view);
     lightDoors(uniforms.uDoors.value, door, this.options.reducedMotion ? 9 : dt);
-    const filed = this.world.waiting * JOBS_PER_UNIT;
-    uniforms.uFiled.value += (filed - uniforms.uFiled.value) * toward(dt, 3.5);
+    this.furnish(dt);
     uniforms.uNear.value = Number(this.layout === "wide" && this.quality.softFocus && !this.trip);
     // The camera is not part of what happened.
     this.moveCamera(real);

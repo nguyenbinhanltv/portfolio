@@ -4,20 +4,45 @@ import { DOORS } from "./doors";
  * The buildings of this site. Each has its own files in public/hall, see files.ts. The shaft lies under the
  * basin of all others. No system stands there.
  */
-export const PLACES = ["hall", "archive", "shaft"] as const;
+export const PLACES = ["hall", "archive", "dispatch", "shaft"] as const;
 export type PlaceName = (typeof PLACES)[number];
 
 /** The systems that have a room of their own. The others stand in the hall. */
-const ROOMS: Record<string, PlaceName> = { warranty: "archive" };
+const ROOMS: Record<string, PlaceName> = { warranty: "archive", dashcam: "dispatch" };
 
 /** Where the page of a system plays. */
 export const placeOf = (slug: string): PlaceName => ROOMS[slug] ?? "hall";
 
-/** The door on, in a room that has only one: degrees, 0 is the back. The same as EXIT in art/archive.py. */
-const EXIT: Record<Exclude<PlaceName, "hall" | "shaft">, number> = { archive: 18 };
+interface Room {
+  /** The door on, there is only one: degrees, 0 is the back. The same as EXIT in the file of the room in art. */
+  exit: number;
+  /** The colour of its lamps, as a share of those in the hall. */
+  lamps: readonly [number, number, number];
+  /** How much of the light that the water throws back is seen on its walls, 0 to 1. */
+  ripples: number;
+  /** Metres behind the system where things begin to blur, and where they are at their softest. */
+  sharp: readonly [number, number];
+  /** While one of these services is down, everything that moves in the room stands still. */
+  runsOn: readonly string[];
+}
+const BLUR = [3, 13] as const;
+export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
+  archive: { exit: 18, lamps: [1, 1, 1], ripples: 1, sharp: BLUR, runsOn: [] },
+  dispatch: {
+    exit: 54,
+    lamps: [0.86, 0.96, 1.2],
+    ripples: 0.35,
+    sharp: [6.5, 20],
+    runsOn: ["api", "slot"],
+  },
+};
+const isRoom = (place: string): place is keyof typeof ROOM => place in ROOM;
+const OTHERS: Room = { exit: 0, lamps: [1, 1, 1], ripples: 1, sharp: BLUR, runsOn: [] };
+/** What is special about a place. */
+export const roomOf = (place: string): Room => (isRoom(place) ? ROOM[place] : OTHERS);
 
 /** The direction of the door that leads from one place to another. The way to the shaft has none. */
 export function doorTo(from: Exclude<PlaceName, "shaft">, to: PlaceName): number {
-  if (from !== "hall") return EXIT[from];
+  if (from !== "hall") return ROOM[from].exit;
   return DOORS.find(({ slug }) => placeOf(slug) === to)?.bay ?? DOORS[0].bay;
 }

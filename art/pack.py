@@ -17,7 +17,7 @@ BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
 PLACE = bpy.context.scene["place"]
 # Pixels of the light of the moon and of the lamps, and as many less for phones.
-SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024)}[PLACE]
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 
@@ -159,7 +159,22 @@ for name in ("metal", "plants", "props"):
     pack(name, p, tri, extra, 4 if name == "plants" else 1)
 
 about = {"light": light, "parts": parts}
-if "files_cool" in BAKED:
+if "files_cool" in BAKED and PLACE != "archive":
+    # One row for each box, in the order in which they matter. See write_boxes in kit.py.
+    with open(os.path.join(OUT, "files.json")) as f:
+        rows = np.array(json.load(f))
+    x, y, z, w, h, d, deg, kind = rows.T
+    light_ = np.stack([BAKED[f"files_{g}"].reshape(-1, 2) / light[g] for g in GROUPS], 2).reshape(-1, 6)
+    columns = {
+        "at": (np.stack([x, z, -y], 1) * 512, np.int16),
+        "size": (np.stack([w, h, d], 1) * 100, np.uint8),
+        "turn": (((deg + 180) % 360 - 180) * 64, np.int16),
+        "kind": (kind, np.uint8),
+        "light": (coarse(np.clip(light_, 0, 1) ** (1 / 3) * 255, 4).clip(0, 255), np.uint8),
+    }
+    about["boxes"] = {key: add(rest, np.round(a), dtype) for key, (a, dtype) in columns.items()}
+    print("boxes", len(rows))
+elif "files_cool" in BAKED:
     # One row for each file: bay, shelf, metres along it, how far out it stands, size, colour, light low and high.
     with open(os.path.join(OUT, "files.json")) as f:
         rows = np.array(json.load(f))

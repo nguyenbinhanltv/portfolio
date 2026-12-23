@@ -13,6 +13,8 @@ it("has one system at most in every room, and the rest in the hall", () => {
 it("leads to a room through the door of its project, and back through the only one there", () => {
   expect(doorTo("hall", "archive")).toBe(DOORS.find((d) => d.slug === "warranty")!.bay);
   expect(doorTo("archive", "hall")).toBe(18);
+  expect(doorTo("hall", "dispatch")).toBe(DOORS.find((d) => d.slug === "dashcam")!.bay);
+  expect(doorTo("dispatch", "archive")).toBe(54);
 });
 
 it("finds the light that burns behind a door in any building", () => {

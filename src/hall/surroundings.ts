@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
+import { roomOf } from "./buildings";
 import type { Floor } from "./floor";
 import { createRoom, openFront } from "./room";
 import type { Uniforms } from "./uniforms";
 
-/** One that the visitor has left stays in memory, in case they turn back. */
+/** How many stay in memory after a move. While the visitor stands still there may be one more. */
 const KEPT = 2;
 
 interface Building {
@@ -45,10 +46,12 @@ export class Surroundings {
 
   /** Takes in a building that has arrived. Nobody sees it before `enter`. */
   add(name: string, assets: HallAssets): THREE.Group {
-    const room = createRoom(this.uniforms, assets);
+    const room = createRoom(this.uniforms, assets, name);
     room.visible = false;
     this.group.add(room);
-    this.buildings.unshift({ name, assets, room });
+    // It comes right before the one where the visitor is, as the youngest of those that wait.
+    this.buildings.splice(Math.max(0, this.buildings.length - 1), 0, { name, assets, room });
+    this.clear(KEPT + 1);
     return room;
   }
 
@@ -61,7 +64,11 @@ export class Surroundings {
     for (const { room } of this.buildings) room.visible = room === building.room;
     this.floor.wear(building.assets);
     this.uniforms.uLightScale.value.copy(building.assets.lightScale);
-    while (this.buildings.length > KEPT) this.forget(this.buildings.shift()!);
+    const { lamps, ripples, sharp } = roomOf(name);
+    this.uniforms.uLampTint.value.fromArray(lamps);
+    this.uniforms.uRippled.value = ripples;
+    this.uniforms.uSharp.value.fromArray(sharp);
+    this.clear(KEPT);
     return true;
   }
 
@@ -74,6 +81,14 @@ export class Surroundings {
   /** A GPU that has lost its memory needs all pictures again. */
   async revive(): Promise<void> {
     await Promise.all(this.buildings.map(({ assets }) => assets.revive()));
+  }
+
+  /** Forgets the oldest ones. All rooms lead back to the hall, so that one stays. */
+  private clear(most: number): void {
+    while (this.buildings.length > most) {
+      const old = this.buildings.findIndex((b) => b.name !== "hall");
+      this.forget(...(this.buildings.splice(old, 1) as [Building]));
+    }
   }
 
   private forget({ assets, room }: Building): void {

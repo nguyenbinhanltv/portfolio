@@ -27,7 +27,7 @@ if "beds" in scene:
     result = {"plants_tone": np.array(cards.tone, np.float32), "plants_sway": np.array(cards.sway, np.float32)}
 if os.path.exists(os.path.join(OUT, "files.json")):
     with open(os.path.join(OUT, "files.json")) as f:
-        # Low and high on the front of each file: x, y, z, width, height, depth, direction, colour.
+        # Low and high on the front of each file: x, y, z, width, height, depth, direction, kind.
         points["files"] = [Vector((x, y, z + h * k)) - lights.polar(0.04, deg) for x, y, z, w, h, d, deg, _ in json.load(f) for k in (0.18, 0.86)]
 for name, places in points.items():
     objects["probe-" + name] = plants.probes("probe-" + name, places)
