@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
 import { awaited } from "./awaited";
+import { FROST, ICE } from "./frost";
 import { INSIDE, OWN } from "./inside";
 import { IRIS } from "./iris";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
@@ -67,6 +68,8 @@ const vertex = /* glsl */ `
 ${HALL}
 ${RISING}
 ${STACK}
+${FROST}
+uniform vec2 uCold[${MAX_NODES}];
 attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch, aBody;
 uniform vec3 uC[${MAX_NODES}];
@@ -74,7 +77,7 @@ uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uGone[${MAX_NODES}];
 uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId, vKept, vCharge;
+varying float vLevel, vShow, vOpen, vId, vKept, vCharge, vCold;
 ${OWN}
 void main() {
   int k = int(aOwner + .5);
@@ -99,6 +102,7 @@ void main() {
   vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
   vLevel = aLevel;
   vCharge = uCharge[k];
+  vCold = uCold[k].x + uCold[k].y > 0. ? coldOf(uCold[k], aInstance) : 0.;
   // A standby that took over too early lacks what was written last.
   vKept = 1. - uAside[k].w * uCopy[k].w;
   // Only around a finished shape: not while dots fly in, change system or fall.
@@ -112,12 +116,13 @@ ${IRIS}
 ${WORKING}
 ${INSIDE}
 ${SHADE_GLSL}
+${ICE}
 uniform float uPx, uSoaked;
 uniform vec3 uC[${MAX_NODES}];
 uniform vec2 uSear, uGuest;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId, vKept, vCharge;
+varying float vLevel, vShow, vOpen, vId, vKept, vCharge, vCold;
 
 // Cracks in the glass: x how close the next one is, y the number of the piece.
 vec2 cracks(vec2 p) {
@@ -216,10 +221,18 @@ void main() {
   float line = .45 * (vBody.w > .5 && vBody.w < 1.5 ? 1. : 1. - vOpen);
   c += fill * (body + smoothstep(.018 + disc, 0., abs(vLevel - full)) * line * step(.01, full) * faint) * mix(.4, 1., front);
 
+  // A new instance is still under ice. It hides the level behind it, and catches the light of the hall.
+  float iced = 0.;
+  if (vCold > .004) {
+    vec2 rime = ice(vPatch.xy + vec2(n.x * 3.1 + n.z * 7.7, vId * 1.7), max(inside, 0.), vCold);
+    iced = rime.x * mix(.35, 1., front);
+    c = mix(c, (uCool * .8 + uGlow * uHolo * .30 + vec3(.03, .04, .06)) * (.09 + 1.1 * rime.y), iced * .9);
+  }
+
   // The followed request is in one of the instances. That one lights up, and the others step back.
   if (uGuest.y > .004 && floor(vId / 9.) == floor(uGuest.x / 9.)) {
     float mine = step(abs(vId - uGuest.x), .5) * uGuest.y;
-    c = c * mix(1., .45, uGuest.y - mine) + (skin * edge * .9 + fill * mix(.10, .02, smoothstep(0., .22, inside))) * mine * mix(.4, 1., front);
+    c = c * mix(1., .45, uGuest.y - mine) + (skin * edge * .9 + fill * mix(.10, .02, smoothstep(0., .22, inside))) * mine * mix(.4, 1., front) * (1. - .6 * iced);
   }
 
   // It cannot bear what it has to do. The glass cracks piece by piece, and the heat shines through.
@@ -257,6 +270,7 @@ void main() {
   // Smoked glass: it darkens what stands behind, so the shape reads as one body.
   float solid = mix(.25, .5, front) * (1. - .7 * empty);
   solid = mix(solid, .8, film * .6);
+  solid = mix(solid, .9, iced * .7);
   if (vOpen > .01 && front > .5) {
     vec3 sight = vAt - vEye;
     float away = length(sight);

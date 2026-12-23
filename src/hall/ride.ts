@@ -1,5 +1,5 @@
 import type { SystemDef } from "../content/types";
-import { fallbackOf, HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
+import { fallbackOf, HEDGE_AFTER, HOP_SECONDS, TIMEOUT, type World } from "../sim/engine";
 import { enters, leaves } from "./balance";
 import type { Layout } from "./shapes";
 import type { Pose } from "./shots";
@@ -12,6 +12,8 @@ const TRAVEL = 1.35;
 const DWELL = 0.6;
 /** A service that is behind keeps the request longer, up to this. */
 const LONGEST = 3;
+/** In a cold instance: seconds until the caller asks a second one, until that has the request, and to see it. */
+const [ASKS, LEAPS, SEES] = [0.55, 0.5, 0.5];
 /** Longer than any outage, so a request never hangs for good. */
 const PATIENCE = 12;
 /** Seconds the answer needs back over one connection. */
@@ -74,6 +76,8 @@ export class Ride {
   private way = 0;
   private stay = 0;
   private held = 0;
+  /** The services in which a second instance was quicker, and which one that was. */
+  private readonly seconds = new Map<string, number>();
 
   constructor(world: World, from: string) {
     const { links } = world.def;
@@ -126,7 +130,16 @@ export class Ride {
     return i >= 0 && i <= this.leg;
   }
 
-  step(dt: number, world: World): void {
+  /** The instance of this service that answered in place of the first one, and how far the request is there. */
+  second(id: string): { to: number; way: number } | undefined {
+    const to = this.seconds.get(id);
+    if (to === undefined) return undefined;
+    const waits = this.way === 0 && this.route[this.leg] === id;
+    return { to, way: waits ? smooth(Math.min(1, (this.stay - ASKS) / LEAPS)) : 1 };
+  }
+
+  /** `rescue`: the instance that would answer sooner than the one that has the request, below 0 for none. */
+  step(dt: number, world: World, rescue: (id: string) => number = () => -1): void {
     if (this.replying) {
       this.back = Math.min(this.back + dt / REPLY, this.answers);
       // The request stays where it is meanwhile, so that both can be followed.
@@ -149,6 +162,11 @@ export class Ride {
     const id = this.route[this.leg]!;
     let next = this.route[this.leg + 1];
     const { wait, down, bypassed } = world.nodes[id]!;
+    if (this.leg > 0 && down <= 0 && this.stay >= ASKS && this.stay - dt < ASKS) {
+      const to = rescue(id);
+      if (to >= 0) this.seconds.set(id, to);
+    }
+    const raced = this.seconds.has(id);
     if (bypassed) {
       // Nobody is there to keep it. It goes straight on.
       this.way = 1e-6;
@@ -178,9 +196,11 @@ export class Ride {
       return;
     }
     if (this.stay > PATIENCE) this.over = true;
-    if (blocked || this.stay < DWELL + Math.min(wait, LONGEST)) return;
+    const least = raced ? ASKS + LEAPS + SEES : DWELL;
+    if (blocked || this.stay < least + Math.min(wait, LONGEST)) return;
     // The visitor's own device is not part of the response time.
-    if (this.leg > 0 && !this.spent.has(id)) this.spent.set(id, HOP_SECONDS + wait + this.held);
+    if (this.leg > 0 && !this.spent.has(id))
+      this.spent.set(id, HOP_SECONDS + wait + this.held + (raced ? HEDGE_AFTER : 0));
     if (!next) {
       this.closing = true;
       this.done = this.total(this.leg);

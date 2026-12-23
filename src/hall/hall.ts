@@ -37,6 +37,7 @@ import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import { Cutter } from "./forms/cutter";
+import { packed, rescues } from "./frost";
 import { gapOf } from "./gap";
 import { Orbit, walkAround } from "./orbit";
 import { Attention, Pace } from "./pace";
@@ -1575,7 +1576,20 @@ export class Hall {
     const i = this.world.def.nodes.findIndex((n) => n.id === id);
     const { y: down, w } = this.uniforms.uN.value[i]!;
     const { x: lost, w: shift } = this.uniforms.uGone.value[i]!;
-    return berth(this.lot(i), w, lost, shift) * this.uniforms.uTall.value[i]! * (1 - down);
+    let at = berth(this.lot(i), w, lost, shift);
+    const second = this.riding?.second(id);
+    if (second) at += (storey(second.to, w)[0] - at) * second.way;
+    return at * this.uniforms.uTall.value[i]! * (1 - down);
+  };
+
+  /** The instance that would answer the followed request sooner than the cold one that has it. */
+  private readonly rescue = (id: string) => {
+    const i = this.world.def.nodes.findIndex((n) => n.id === id);
+    const many = Math.floor(this.uniforms.uN.value[i]!.w + 1e-3);
+    const mine = instanceOf(this.lot(i), many);
+    const { cold, hurt, which } = this.world.nodes[id]!;
+    if (hurt > 0 && mine === which) return -1;
+    return rescues(cold, mine, many, hurt > 0 ? which : -1);
   };
 
   /** Lights up the instance that has the request. */
@@ -1587,7 +1601,9 @@ export class Hall {
     if (many > 1) {
       const mine = instanceOf(this.lot(i), many);
       const { x: lost, w: shift } = this.uniforms.uGone.value[i]!;
-      now = i * 9 + (mine === lost && shift > 0.5 ? stepsIn(this.lot(i), lost, many) : mine);
+      const second = this.riding!.second(this.riding!.stays!);
+      const turned = mine === lost && shift > 0.5 ? stepsIn(this.lot(i), lost, many) : mine;
+      now = i * 9 + (second && second.way > 0.3 ? second.to : turned);
     }
     // The one before goes out first.
     if (now !== undefined && guest.y < 0.05) guest.x = now;
@@ -1598,7 +1614,7 @@ export class Hall {
 
   private follow(dt: number): void {
     if (this.inside && this.empty(this.inside)) this.leave();
-    this.riding?.step(dt, this.world);
+    this.riding?.step(dt, this.world, this.rescue);
     if (this.riding?.over) this.leave();
     // Without motion only the light moves on, from one service to the next.
     const riding = this.options.reducedMotion ? undefined : this.riding;
@@ -1748,6 +1764,7 @@ export class Hall {
       kept.x = seenOf(s, u.y, rise[i]!, uniforms.uAside.value[i]!.w) * behind;
       kept.y = mendedOf(s);
       kept.z = s.down > 0 ? storeysOf(s, n.min) : u.w;
+      packed(s.cold, uniforms.uCold.value[i]!);
       const gap = gapOf(s, this.options.reducedMotion);
       uniforms.uGone.value[i]!.set(s.hurt > 0 ? s.which : -1, gap.fall, gap.climb, gap.shift);
       if (gap.seen > 0 && u.y < 0.02) {

@@ -12,6 +12,8 @@ export interface NodeState {
   /** Seconds until the one instance that was lost is replaced, and its place in the stack. */
   hurt: number;
   which: number;
+  /** For each instance there may be: seconds until it has warmed up. A new one starts cold. */
+  cold: number[];
   /** Seconds a new arrival would wait. */
   wait: number;
   /** Work finished per second. */
@@ -96,6 +98,13 @@ export const REPLACE_SECONDS = 7;
 export const NOTICE = 0.3;
 /** Seconds before the end in which the new one already works, while calls turn to it again. */
 export const WARM = 0.7;
+/** Seconds until a new instance is as quick as the others, and the share of their pace it starts with. */
+export const COLD_SECONDS = 5;
+const COLD_PACE = 0.5;
+/** Seconds its first answers take: nothing is compiled, cached or connected yet. */
+const COLD_ANSWER = 0.18;
+/** Seconds after which a caller asks a second instance as well, if the first one has not answered yet. */
+export const HEDGE_AFTER = 0.03;
 /** A standby has a copy of everything, and only has to take over. */
 export const FAILOVER_SECONDS = 1.6;
 /** The standby writes with one hand: this share of what the first copy can take. Above it, it falls behind. */
@@ -215,11 +224,27 @@ function admitted(world: World, load: number): number {
       behind += gated[j]! * REBUILD;
       past += free[j]! * REBUILD;
     });
-    const room = (LET_IN * running(nodes[n.id]!) * n.capacity) / load - past;
+    const room = (LET_IN * power(nodes[n.id]!) * n.capacity) / load - past;
     share = Math.min(share, Math.max(0, room / behind));
   });
   return share;
 }
+
+/** The share of its full pace at which an instance works, `cold` seconds before it is warm. */
+export const paceOf = (cold: number): number => 1 - ((1 - COLD_PACE) * cold) / COLD_SECONDS;
+
+/** What the instances of a service can do together, in instances that are warm. */
+export function power(s: Pick<NodeState, "instances" | "hurt" | "cold">): number {
+  let all = running(s);
+  for (const cold of s.cold) if (cold > 0) all -= 1 - paceOf(cold);
+  return all;
+}
+
+/** Seconds that an answer takes longer in an instance that will be warm in `cold` seconds. */
+const longerIn = (cold: number): number => ((COLD_ANSWER - HOP_SECONDS) * cold) / COLD_SECONDS;
+
+/** Whether calls to this instance take so long that a second one, asked later, answers first. */
+export const isBeaten = (cold: number): boolean => longerIn(cold) > HEDGE_AFTER;
 
 /** The instances that work. One of them may be lost, while its place in the stack is kept. */
 export const running = ({ instances, hurt }: Pick<NodeState, "instances" | "hurt">): number =>
@@ -231,6 +256,7 @@ const freshNode = (n: SystemNode): NodeState => ({
   down: 0,
   hurt: 0,
   which: 0,
+  cold: Array.from({ length: n.max }, () => 0),
   wait: 0,
   throughput: 0,
   hotFor: 0,
@@ -296,6 +322,7 @@ export function loseOne(world: World, id: string, which?: number): void {
   node.hurt = REPLACE_SECONDS;
   // One from the middle, if nobody says which: that shows best that the others stay.
   node.which = Math.min(last, Math.max(0, which ?? Math.floor(last / 2)));
+  node.cold[node.which] = 0;
 }
 
 /** Seconds of repair that a helping hand adds to every second. */
@@ -405,7 +432,7 @@ function backOff(s: NodeState, reader: NodeState, capacity: number, dt: number):
     return;
   }
   s.next = 0;
-  const room = Math.max(0, SPARE * running(reader) * capacity - s.throughput) * dt;
+  const room = Math.max(0, SPARE * power(reader) * capacity - s.throughput) * dt;
   const turn = Math.min(room, s.again * (1 - Math.exp(-dt / SPREAD)));
   s.again -= turn;
   reader.queued += turn;
@@ -470,7 +497,7 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
   }
   // Seconds since it came back, while the calls still press.
   s.failing = s.again > 0.1 ? s.failing + dt : 0;
-  const most = bears(running(reader), capacity);
+  const most = bears(power(reader), capacity);
   // Within a small budget nothing piles up: what finds the door full is given up, not tried again.
   const pressing = (!s.budget || s.budget > most) && s.again + reader.queued > most;
   if (pressing && s.failing > HOLDS && reader.overrun < MOST_OVERRUNS) {
@@ -534,6 +561,13 @@ export function wake(world: World): void {
   });
 }
 
+/** Seconds that cold instances add to the average answer. Whoever meets one waits, asks another, and goes on. */
+function extraOf(s: NodeState): number {
+  let extra = 0;
+  for (const cold of s.cold) if (cold > 0) extra += Math.min(HEDGE_AFTER, longerIn(cold));
+  return extra / s.instances;
+}
+
 export const isOverloaded = (s: NodeState) => s.down <= 0 && s.wait > OVERLOAD_WAIT;
 
 export function step(world: World, { load, autoscale, limit }: Controls, dt = STEP): void {
@@ -579,6 +613,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
       if (s.down <= 0) {
         s.down = 0;
         s.instances = n.min;
+        // They all start anew, but nothing is let in before they are ready.
+        s.cold.fill(0);
         // The one that was lost before the outage is new as well, unless it was a very short one.
         if (n.min < 2 || s.which >= n.min) s.hurt = 0;
         if (s.standby < 0) {
@@ -591,7 +627,9 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     // What visitors sent to it before somebody noticed is lost. A queue hands the job out again.
     if (s.hurt > REPLACE_SECONDS - NOTICE && s.down === 0 && sync[i])
       dropped += (rate * dt) / s.instances;
+    if (s.hurt > WARM && s.hurt - dt <= WARM) s.cold[s.which] = COLD_SECONDS + dt;
     s.hurt = Math.max(0, s.hurt - dt);
+    for (let k = 0; k < n.max; k++) if (s.cold[k]! > 0) s.cold[k] = Math.max(0, s.cold[k]! - dt);
 
     // A queue keeps its jobs while whoever reads it is down or behind.
     const isQueue = n.kind === "queue";
@@ -606,7 +644,7 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     s.age = s.fallback && (gone || s.open > 0) ? s.age + dt : 0;
     // Behind an open breaker nobody waits for the timeout.
     const lost = gone && s.open === 0;
-    const most = s.bypassed ? Infinity : running(s) * n.capacity;
+    const most = s.bypassed ? Infinity : power(s) * n.capacity;
     const capacity = s.down > 0 || held ? 0 : most;
 
     s.queued += rate * dt;
@@ -636,11 +674,11 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
     s.hotFor = (short || s.wait > OVERLOAD_WAIT) && s.down === 0 ? s.hotFor + dt : 0;
     s.coldFor = utilisation < 0.35 && s.queued === 0 ? s.coldFor + dt : 0;
     if (autoscale && s.hotFor > SCALE_UP_AFTER && s.instances < n.max) {
-      s.instances++;
+      s.cold[s.instances++] = COLD_SECONDS;
       s.hotFor = 0;
     }
     if (autoscale && s.coldFor > SCALE_DOWN_AFTER && s.instances > n.min && s.hurt === 0) {
-      s.instances--;
+      s.cold[--s.instances] = 0;
       s.coldFor = 0;
     }
 
@@ -663,7 +701,8 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
 
     if (gone) failing = true;
     if (lost) latency += TIMEOUT;
-    else if (sync[i] && !(failing && s.down > 0)) latency += HOP_SECONDS + Math.min(s.wait, 3);
+    else if (sync[i] && !(failing && s.down > 0))
+      latency += HOP_SECONDS + Math.min(s.wait, 3) + extraOf(s);
     waiting += s.queued;
     if (s.down <= 0 && !s.bypassed) instances += running(s);
   });

@@ -34,6 +34,7 @@ import {
   type World,
   canLose,
   loseOne,
+  power,
   running,
   REPLACE_SECONDS,
 } from "../sim/engine";
@@ -605,7 +606,7 @@ function readout(onPaper = false): void {
       note =
         n.kind === "queue"
           ? `${jobs} waiting`
-          : `${Math.round(Math.min(1, s.throughput / (n.capacity * running(s))) * 100)}% busy`;
+          : `${Math.round(Math.min(1, s.throughput / (n.capacity * power(s))) * 100)}% busy`;
     else if (running(s) < s.instances)
       note =
         traced === n.id && s.hurt < REPLACE_SECONDS - TELLS

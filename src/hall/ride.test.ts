@@ -3,6 +3,7 @@ import { findSystem, systems } from "../content/systems";
 import {
   advance,
   createWorld,
+  HEDGE_AFTER,
   TIMEOUT,
   toggleBypass,
   toggleOutage,
@@ -66,6 +67,32 @@ describe("a ride along a request", () => {
     run(20);
     expect(ride.spent.get("bull")).toBeGreaterThan(1);
     expect(ride.passed("s3")).toBe(true);
+  });
+
+  it("goes on in another instance if the first one is too cold to answer in time", () => {
+    const { world, ride } = setOff("warranty", "portal");
+    const plain = setOff("warranty", "portal");
+    const asked: string[] = [];
+    let [before, stays] = [0, 0];
+    for (let t = 0; t < 30 && !ride.over; t += FRAME) {
+      advance(world, CONTROLS, FRAME);
+      ride.step(FRAME, world, (id) => (asked.push(id), id === "api" ? 0 : -1));
+      const second = ride.second("api");
+      if (ride.stays === "api") stays += FRAME;
+      if (!second) continue;
+      expect(second.to).toBe(0);
+      expect(second.way).toBeGreaterThanOrEqual(before);
+      expect(second.way - before).toBeLessThan(0.1);
+      before = second.way;
+    }
+    plain.run(30);
+    // Each service is asked once, and only one of them needed help.
+    expect(asked).toEqual([...new Set(asked)]);
+    expect(before).toBe(1);
+    expect(ride.second("work")).toBeUndefined();
+    expect(stays).toBeGreaterThan(1.4);
+    expect(ride.spent.get("api")! - plain.ride.spent.get("api")!).toBeCloseTo(HEDGE_AFTER, 2);
+    expect(plain.ride.second("api")).toBeUndefined();
   });
 
   it("answers before the work behind the queue is done", () => {

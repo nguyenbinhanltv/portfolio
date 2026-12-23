@@ -26,6 +26,7 @@ import { HEIGHT, NODE_TURN, nodeScale, placeNode, sampleSystem, type Layout } fr
 import { ALONG_GLSL, HEART_GLSL, WAKES_GLSL } from "./heart";
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
+import { BEATEN, FROST, HEDGE } from "./frost";
 import { berthOf, FLIGHT, NEARER } from "./standby";
 import { SHADE_GLSL } from "./shade";
 import { SHOCK_GLSL } from "./shock";
@@ -40,6 +41,7 @@ ${WORKING}
 ${RISING}
 ${SHADE_GLSL}
 ${STACK}
+${FROST}
 ${IRIS}
 const float REACH = ${REACH.toFixed(1)};
 attribute vec3 aFrom, aRest0, aRest1;
@@ -47,6 +49,7 @@ attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}], uGone[${MAX_NODES}];
+uniform vec2 uCold[${MAX_NODES}];
 uniform vec2 uSear, uGuest, uPause[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
@@ -95,7 +98,7 @@ void main() {
   float mid = 4. * e * (1. - e);
   float drop = 0.;
   // One instance is lost: its dots fall, and all others stay. up: how high they are in their layer.
-  float lone = 0., up = 0., whole0 = s.y;
+  float lone = 0., up = 0., whole0 = s.y, frost = 0.;
   if (s.w > 1.) {
     // One layer of the stack for every instance.
     float whole = floor(s.w), grow = s.w - whole, size = uTall[k];
@@ -103,6 +106,7 @@ void main() {
     vec3 there = vec3(l.x, mine.x * size + l.y * mine.y, l.z);
     if (!wreck && uGone[k].y > 0. && instanceOf(aSeed.y, whole) == uGone[k].x) lone = uGone[k].y;
     up = l.y / size + .5;
+    if (uCold[k].x + uCold[k].y > 0.) frost = coldOf(uCold[k], instanceOf(aSeed.y, whole));
     if (grow > 0. && instanceOf(aSeed.y, whole + 1.) == whole) {
       // This dot goes over to the new one: through a narrow neck into a drop, which flattens into
       // the next layer.
@@ -117,10 +121,12 @@ void main() {
       there.xz *= 1. - .8 * sin(3.14159 * over);
       // Autoscaling still takes its share from every instance, from the lost one out of the water.
       lone *= 1. - over;
+      frost = mix(frost, coldOf(uCold[k], whole), over);
     }
     l = there;
   }
   s.y = max(s.y, lone);
+  frost = smoothstep(0., .45, frost) * (1. - s.y);
   // A hand puts the shape back into its outline, from the bottom up.
   float mend = 0.;
   if (lone > 0. && uGone[k].z > 0.) {
@@ -375,7 +381,7 @@ void main() {
   float w = uT * .8;
   // Wires stay still and fine, or they would look like rope.
   float fine = wire * shown;
-  p += vec3(sin(w + spot.y * 4. + aSeed.x * 6.), sin(w * 1.3 + spot.z * 4. + aSeed.y * 6.), sin(w * .7 + spot.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine);
+  p += vec3(sin(w + spot.y * 4. + aSeed.x * 6.), sin(w * 1.3 + spot.z * 4. + aSeed.y * 6.), sin(w * .7 + spot.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine) * (1. - frost);
   // The shape is made of light. Where a hand takes it away, the dots lose their hold and slip.
   float dark = shaded(k, c, p) * (1. - away) * (1. - down) * f;
   if (dark > 0.) p += (rd * .36 - vec3(0., .12 + .46 * aSeed.w * aSeed.w, 0.)) * dark * dark * (.75 + .5 * h1(vec2(aSeed.x * 51., floor(uT * 18.))));
@@ -476,6 +482,12 @@ void main() {
     vec3 hot = normalize(uTorchAt - p);
     col += TORCH * cone(-hot) * (skin * .5 + .5) * (max(dot(n, hot), 0.) * 1.5 + rim);
   }
+  // A new instance comes in under frost: pale, still, and with a glitter that only turns with the eye.
+  if (frost > 0.) {
+    float facet = pow(max(dot(normalize(fract(aSeed.yzx * 23.) - .5), normalize(seen + vec3(-.35, .75, -.55))), 0.), 60.);
+    vec3 rime = vec3(.46, .66, .95) * (.04 + key * .30 + rim * 1.1) + vec3(.80, .92, 1.) * facet * 4.;
+    col = mix(col, rime, frost * .88);
+  }
   // One instance has the followed request. The others step back.
   if (uGuest.y > .004 && k == int(uGuest.x / 9.))
     col *= mix(1., .3, uGuest.y * step(.5, abs(float(k) * 9. + instanceOf(aSeed.y, floor(s.w + 1e-3)) - uGuest.x)));
@@ -522,6 +534,9 @@ ${HEART_GLSL}
 ${ALONG_GLSL}
 ${STACK}
 ${BALANCE}
+${FROST}
+${HEDGE}
+uniform vec2 uCold[${MAX_NODES}];
 uniform vec4 uN[${MAX_NODES}];
 uniform vec4 uGone[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}];
@@ -549,13 +564,29 @@ void main() {
   p.z += arc * mix(.5, .9, stale);
   // Before a stack the stream splits up, and every call goes into one instance. Its answer to the
   // next service comes out of there as well.
-  float lands = 0., split = 0.;
+  float lands = 0., split = 0., chill = 0., second = 0., lost = 0.;
   if (uWho[k].x >= 0.) {
     float lot = fract(floor(rounds) * .618034 + position.x * 37.7);
     int into = int(uWho[k].y + .5);
     float away = enters(1. - t), comes = enters(t);
     p.y += away * above(uWho[k].x, lot) + comes * above(uWho[k].y, lot);
     split = away * (1. - 1. / uN[int(uWho[k].x + .5)].w) + comes * (1. - 1. / uN[into].w);
+    // An instance that is still cold takes too long. The caller asks a second one, and the thread that
+    // leaps over to that wins. The other dies down at the frosted glass.
+    if (!rail && uCold[into].x + uCold[into].y > 0.) {
+      float w = uN[into].w, many = max(1., floor(w + 1e-3)), mine = instanceOf(lot, many);
+      chill = mine == uGone[into].x ? 0. : coldOf(uCold[into], mine);
+      float other = chill > ${BEATEN.toFixed(2)} ? rescues(uCold[into], mine, many, uGone[into].x) : -1.;
+      if (other >= 0.) {
+        float on = smoothstep(.80, .68, chill) * smoothstep(${BEATEN.toFixed(2)}, ${(BEATEN + 0.1).toFixed(2)}, chill);
+        if (fract(position.z * 31.) < .5) {
+          float over = smoothstep(.56, .80, t) * on;
+          second = on * smoothstep(.45, .6, t);
+          p.y += over * (storey(other, w).x - storey(mine, w).x) * uTall[into] * (1. - uN[into].y);
+          p.xz += normalize(a.xz - b.xz + 1e-4) * sin(over * 3.1416) * .34 * uTall[into];
+        } else lost = on * smoothstep(.60, .78, t);
+      }
+    }
     // It lights up where it touches the glass.
     float near = length(p.xz - b.xz) / max(uTall[into] * .62, .01);
     lands = rail ? 0. : smoothstep(.24, 0., abs(near - 1.)) * step(.5, t) * clamp(uN[into].w - 1., 0., 1.);
@@ -566,15 +597,17 @@ void main() {
   p.xy += airAt(p) * .8;
   vec4 mv = viewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
-  float own = (rail ? .014 : .034) + .02 * min(beat, 1.) + .05 * lands, disc = spread(-mv.z) * .7, thin = own / (own + disc);
+  float own = (rail ? .014 : .034) + .02 * min(beat, 1.) + .05 * lands + .022 * second, disc = spread(-mv.z) * .7, thin = own / (own + disc);
   gl_PointSize = max(1.2, (own + disc) * uPx / -mv.z);
   float vis = rail ? mix(.13, .5, stale) : step((position.x - .42) / .58, clamp(uF[k].x * .22, 0., 1.)) * 1.15;
   // Fewer calls in each branch, but the same light.
-  vis *= 1. + .9 * split + 1.5 * lands;
+  vis *= (1. + .9 * split + 1.5 * lands + 2.2 * second) * (1. - .9 * lost);
   vis += 2.2 * beat;
   // The same light on a larger disc.
   vis *= smoothstep(0., .08, t) * smoothstep(1., .92, t) * step(.01, length(a - b)) * mix(thin, thin * thin, .6);
   vec3 tint = mix(vec3(.75, .9, 1.), vec3(.95, .98, 1.), position.z);
+  tint = mix(tint, vec3(.34, .56, 1.), chill * (1. - second) * smoothstep(.45, .7, t));
+  tint = mix(tint, vec3(1., .74, .38), second);
   // Fresh ones are nearly white. They turn a deeper blue with age.
   tint = mix(tint, mix(vec3(.30, .66, 1.), vec3(.05, .24, 1.), old) * mix(1.6, 2.2, old), stale);
   vC = vec4(tint, vis * smoothstep(.6, 1., uMix) * smoothstep(.7, 1., uForm) * smoothstep(.25, 0., uAway) * mix(.12, 1., uF[k].z) * smoothstep(0., .05, uF[k].z));

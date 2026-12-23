@@ -43,18 +43,22 @@ const FIELDS = [
   "backoff",
   "breaker",
   "fallback",
-] as const satisfies readonly (keyof NodeState)[];
+] as const satisfies readonly Exclude<keyof NodeState, "cold">[];
 /** The first ones change smoothly from row to row. */
 const FLOWING = 13;
 const REST = 8;
 
-const widthOf = ({ def }: World) => def.nodes.length * FIELDS.length + def.links.length * 2 + REST;
+const widthOf = ({ def }: World) =>
+  def.nodes.reduce((sum, n) => sum + FIELDS.length + n.max, 0) + def.links.length * 2 + REST;
 
 type Row = Float32Array | Float64Array;
 
 function write(row: Row, at: number, world: World, now: Settings): void {
-  for (const { id } of world.def.nodes)
-    for (const field of FIELDS) row[at++] = Number(world.nodes[id]![field]);
+  for (const { id } of world.def.nodes) {
+    const node = world.nodes[id]!;
+    for (const field of FIELDS) row[at++] = Number(node[field]);
+    for (const cold of node.cold) row[at++] = cold;
+  }
   for (const flow of world.flow) row[at++] = flow;
   for (const refused of world.refused) row[at++] = refused;
   const { success, latency, waiting, instances, share } = world;
@@ -87,6 +91,7 @@ function read(row: Row, a: number, b: number, t: number, world: World): Settings
         node[field] = on;
       } else node[field] = i < FLOWING ? blend() : take();
     });
+    for (let i = 0; i < node.cold.length; i++) node.cold[i] = blend();
   }
   if (rewired) recouple(world);
   world.flow.forEach((_, i) => (world.flow[i] = blend()));

@@ -135,6 +135,8 @@ export function createUniforms() {
      * back, and how many of its calls have turned to the others. See gap.ts.
      */
     uGone: { value: list(MAX_NODES, () => new THREE.Vector4(-1, 0, 0, 0)) },
+    /** How cold each instance of a stack still is, five numbers packed into two. See frost.ts. */
+    uCold: { value: list(MAX_NODES, () => new THREE.Vector2()) },
     /** 1 for a shape that somebody looks into, so its glass is open. */
     uOpen: { value: list(MAX_NODES, () => 0) },
     /** The lamps around the wall: brightness and heat. */

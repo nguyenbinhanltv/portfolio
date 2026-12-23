@@ -204,7 +204,7 @@ describe("a queue that is left out", () => {
   it("makes an outage of the workers an outage for the visitor", () => {
     const [kept, lost] = [outage(false), outage(true)];
     expect(kept.worst).toBe(1);
-    expect(kept.slowest).toBeLessThan(0.1);
+    expect(kept.slowest).toBeLessThan(0.12);
     // Two claims in five start a job, and all of those fail.
     expect(lost.worst).toBeCloseTo(0.6, 1);
     expect(lost.slowest).toBeGreaterThan(TIMEOUT);
@@ -519,7 +519,8 @@ describe("a rate limit", () => {
   it.each(systems.map((s) => s.slug))("%s: whoever gets in is answered at once", (slug) => {
     for (const load of LOADS) {
       for (const autoscale of [true, false])
-        expect(guarded(slug, load, 30, autoscale).slowest).toBeLessThan(0.09);
+        // Even while some of the instances are still cold.
+        expect(guarded(slug, load, 30, autoscale).slowest).toBeLessThan(0.12);
     }
   });
 

@@ -56,6 +56,7 @@ export class Twin {
     // It may have fewer instances, but it loses one as well.
     own.hurt = own.instances > 1 ? real.hurt : 0;
     own.which = Math.min(own.instances - 1, real.which);
+    if (own.hurt > 0) own.cold[own.which] = real.cold[real.which]!;
     own.standby = real.standby;
     own.lost = real.lost;
     // The end of an outage comes with a step of its own.
