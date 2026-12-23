@@ -39,7 +39,7 @@ export function createUniforms() {
     /** For each of them, one bit for every shape that lay on the water before. */
     uLying: { value: list(SHOCKS, () => 0) },
     /** A hot light in the middle of trouble: where, how strong, and its colour. */
-    uBlaze: { value: new THREE.Vector4() },
+    uBlaze: { value: new THREE.Vector4(0, 0, 0, 0) },
     uBlazeTint: { value: new THREE.Vector3(1, 0.58, 0.24) },
     /** The torch of the visitor in a dark hall: which way it points, how bright it is, and where it is. */
     uTorch: { value: new THREE.Vector4(0, 0, -1, 0) },

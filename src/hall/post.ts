@@ -181,6 +181,9 @@ const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmen
 /** Radius of the softest blur, as a share of the picture height. About 8 px at 1620. */
 const REACH = 0.005;
 
+/** Pictures until the soft focus is back after it was off. A cut from sharp to soft would be seen. */
+const REFOCUS = 100;
+
 /** Rows of the picture that the drops on the lens show. */
 const GLASS = 192;
 
@@ -189,6 +192,8 @@ export class Post {
   readonly main: THREE.WebGLRenderTarget;
   /** On the glass, in front of everything. */
   readonly drops = new Drops();
+  /** 0 to 1: how much of the soft focus is back. */
+  private refocused = 1;
   private readonly downs;
   private readonly ups;
   private readonly airLight;
@@ -372,9 +377,9 @@ export class Post {
     const reach = REACH * (1 + 0.5 * wide);
     this.soft.uniforms.uReach.value.set((reach * halved.height) / halved.width, reach);
     // The wireframe has no depth to focus on, so the lens settles while the surfaces arrive.
-    this.focus.uSoft.value = soft
-      ? THREE.MathUtils.smoothstep(this.uniforms.uWave.value, 20, 50)
-      : 0;
+    this.refocused = soft ? Math.min(1, this.refocused + 1 / REFOCUS) : 0;
+    this.focus.uSoft.value =
+      this.refocused * THREE.MathUtils.smoothstep(this.uniforms.uWave.value, 20, 50);
     if (this.focus.uSoft.value > 0) {
       this.pass(renderer, this.halve, this.halved);
       this.pass(renderer, this.soft, this.blurred);
