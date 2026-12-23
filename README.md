@@ -29,6 +29,15 @@ sh deploy.sh
 
 It tests and builds, commits the result to the `release` branch, and rolls out two pods that download exactly that release. If the new pods fail, the old ones keep serving. Cloudflare handles HTTPS in front.
 
+Then it tells Bing and other search engines, through [IndexNow](https://www.indexnow.org), which pages have new words.
+
+## What search engines and AI assistants read
+
+- `src/content/schema.ts` describes every page in the vocabulary of schema.org, from the same content the page shows. It never holds an email address or a phone number.
+- `search` in `systems.ts` and in a Lab project is the title in search results. The heading on the page can stay short.
+- The build reads every finished page and stops at a missing or long title, a wrong canonical address, a dead link, or broken data. See `scripts/check-pages.mjs`.
+- The dates in `sitemap.xml` come from Git, so they only change when the words do.
+
 ## How it fits together
 
 | Folder                     | What it does                                                                      |

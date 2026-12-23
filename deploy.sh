@@ -54,3 +54,16 @@ echo "Undo: KUBECONFIG=.secrets/kubeconfig.yaml kubectl -n portfolio rollout und
 curl -fsS --max-time 15 "$SITE_URL/" | grep -q "$(basename dist/_astro/Page.*.css)" ||
   fail "The pods run release $release, but $SITE_URL does not show it. Check that the domain is routed to this cluster."
 echo "Live: $SITE_URL/ (release $release)"
+
+# Tell Bing and the others behind IndexNow which pages have new words: those with a new line in the
+# sitemap. The key is public by design. It only shows that whoever asks can also write to the site.
+[ "$release" = "$parent" ] && exit 0
+git show "$parent:sitemap.xml" 2>/dev/null | sort >"$index/before" || true
+pages=$(sort dist/sitemap.xml | comm -13 "$index/before" - | sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p')
+[ -n "$pages" ] || exit 0
+key_file=$(cd public && ls indexnow-*.txt)
+key=${key_file#indexnow-}
+for page in $pages; do
+  curl -sS -o /dev/null --max-time 10 -w "IndexNow %{http_code} $page\n" --get https://api.indexnow.org/indexnow \
+    --data-urlencode "url=$page" --data-urlencode "key=${key%.txt}" --data-urlencode "keyLocation=$SITE_URL/$key_file" || true
+done

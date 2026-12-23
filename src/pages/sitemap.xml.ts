@@ -1,19 +1,30 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
+import { changedFiles, changedSystem } from "../../scripts/changed.mjs";
 import { grouped } from "../content/project";
 import { systems } from "../content/systems";
 
 /** Every page a search engine should know. */
 export const GET: APIRoute = async ({ site }) => {
   const projects = grouped(await getCollection("lab")).flatMap(([, group]) => group);
-  const paths = [
-    "",
-    ...systems.map(({ slug }) => `work/${slug}/`),
-    "lab/",
-    ...projects.filter(({ data }) => data.steps.length > 0).map(({ id }) => `lab/${id}/`),
+  const folder = (id: string) => `src/content/lab/${id}`;
+  const pages: [path: string, changed: string | undefined][] = [
+    ["", changedFiles("src/pages/index.astro", "src/content/profile.ts")],
+    ["work/", changedFiles("src/pages/work/index.astro", "src/content/systems.ts")],
+    ...systems.map(({ slug }): [string, string | undefined] => [
+      `work/${slug}/`,
+      changedSystem(slug),
+    ]),
+    ["lab/", changedFiles("src/pages/lab/index.astro", "src/content/lab")],
+    ...projects
+      .filter(({ data }) => data.steps.length > 0)
+      .map(({ id }): [string, string | undefined] => [`lab/${id}/`, changedFiles(folder(id))]),
   ];
   const home = new URL(import.meta.env.BASE_URL, site ?? "http://localhost:4321");
-  const urls = paths.map((path) => `  <url><loc>${new URL(path, home)}</loc></url>`);
+  const urls = pages.map(
+    ([path, changed]) =>
+      `  <url><loc>${new URL(path, home)}</loc>${changed ? `<lastmod>${changed}</lastmod>` : ""}</url>`,
+  );
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -48,6 +48,8 @@ export interface Decision {
 export interface SystemDef {
   slug: string;
   title: string;
+  /** The title in search results, where nothing around it says what is inside. */
+  search: string;
   /** The one technical word shown next to the title on the home page. */
   tag: string;
   summary: string;

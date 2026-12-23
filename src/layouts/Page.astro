@@ -4,21 +4,30 @@ import "@fontsource-variable/archivo/wdth.css";
 import font from "../fonts/archivo.woff2?url";
 import "../styles/site.css";
 import { profile } from "../content/profile";
+import { written, type Home } from "../content/schema";
 import { FIRST_FILES, hallUrl } from "../hall/files";
 
 interface Props {
-  title?: string;
+  /** For search results and tabs. The name follows it. */
+  title: string;
   description: string;
   /** Its picture in link previews: a file in public/share, made by `pnpm pictures`. */
   picture?: string;
+  /** What stands in the picture. */
+  shows?: string;
+  /** What the page is about, for machines. Pages without it are kept out of search results. */
+  about?: (home: Home) => ReturnType<typeof import("../content/schema").homePage>;
 }
-const { title, description, picture = "home" } = Astro.props;
-const fullTitle = title ? `${title} | ${profile.name}` : `${profile.name}, ${profile.role}`;
+const { title, description, picture = "home", shows = "a system", about } = Astro.props;
+const fullTitle = title.startsWith(profile.name) ? title : `${title} | ${profile.name}`;
 const base = import.meta.env.BASE_URL;
 // The hall never stops between pages, so <html> is not cross-faded. main.ts moves the words.
 const files = FIRST_FILES.map((file) => hallUrl(base, file));
-const inLab = Astro.url.pathname.startsWith(`${base}lab/`);
-const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
+const at = (path: string) =>
+  Astro.url.pathname.startsWith(`${base}${path}/`) ? ("true" as const) : undefined;
+// Addresses for machines have to be complete, so they wait for a build that knows the site.
+const home = Astro.site && new URL(base, Astro.site);
+const canonical = about && Astro.site && new URL(Astro.url.pathname, Astro.site);
 const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site);
 ---
 
@@ -33,6 +42,8 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={profile.name} />
+    <meta name="robots" content={about ? "max-image-preview:large" : "noindex"} />
     {canonical && <link rel="canonical" href={canonical} />}
     {canonical && <meta property="og:url" content={canonical} />}
     {preview && (
@@ -42,12 +53,17 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="A round concrete hall with a shape of light over the water"
+          content={`A round concrete hall at night, with ${shows} standing in light over the water`}
         />
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
+    {about && home && (
+      <script type="application/ld+json" is:inline set:html={written(about(home))} />
+    )}
+    <link rel="icon" href={`${base}favicon.ico`} sizes="32x32" />
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <link
       rel="preload"
       as="font"
@@ -73,10 +89,10 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
       <a class="name" href={base} data-astro-prefetch="viewport">
         {profile.name}
       </a>
-      <a class="wide" href={`${base}#work`}>
+      <a class="wide" href={`${base}work/`} aria-current={at("work")}>
         Work
       </a>
-      <a class="wide" href={`${base}lab/`} aria-current={inLab ? "true" : undefined}>
+      <a class="wide" href={`${base}lab/`} aria-current={at("lab")}>
         Lab
       </a>
       <a class="wide" href={`${base}#about`}>
