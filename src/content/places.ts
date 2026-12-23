@@ -95,6 +95,12 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
     name: "An Nguyen",
     places: [
       {
+        to: "map/",
+        title: "Map",
+        tag: "Every room",
+        says: [["", "Every project has a room. The map shows them all, and what there is to try."]],
+      },
+      {
         to: "about/",
         title: "About",
         tag: profile.city,

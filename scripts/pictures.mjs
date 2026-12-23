@@ -33,6 +33,7 @@ const all = [
   { name: "lab", page: "/lab/", view: "lab", form: "walker", turn: -35, at: 0.5 },
   // Here, too, the camera leans to the left, to leave room for words.
   { name: "about", page: "/about/", view: "storey-1", at: 0.67 },
+  { name: "surface", page: "/work/", view: "contact", end: true, at: 0.62 },
   ...systems.map(([, slug]) => ({ name: slug, page: `/work/${slug}/`, view: slug })),
   ...forms
     .match(/\w+/g)
@@ -87,7 +88,7 @@ async function connect() {
 }
 
 /** Runs in the page: hides the words, sets the scene, and draws until everything stands still. */
-async function pose({ view, form, turn = 0 }) {
+async function pose({ view, form, end, turn = 0 }) {
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   for (let i = 0; i < 100 && !window.hall?.quality; i++) await pause(100);
   const style = document.createElement("style");
@@ -95,7 +96,14 @@ async function pose({ view, form, turn = 0 }) {
     #hall { visibility: visible !important } main::before { opacity: 0 !important }`;
   document.head.append(style);
   const { hall } = window;
-  if (form) hall.stage(form);
+  if (form) hall.stage({ form });
+  if (end) {
+    // The roof arrives once somebody is near the end of the page. Then the camera flies there.
+    await pause(3000);
+    scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+    for (let i = 0; i < 100 && !hall.aloft; i++) await pause(100);
+    await pause(3000);
+  }
   // In the building where the page plays.
   const { places } = hall.view;
   hall.aim({ from: view, to: view, blend: 0, textBeside: false, places });
@@ -110,6 +118,7 @@ async function pose({ view, form, turn = 0 }) {
   hall.uniforms.uT.value = 22.6;
   for (let i = 0; i < 4; i++) hall.frame(1 / 30);
   hall.pause();
+  return scrollY;
 }
 
 try {
@@ -118,8 +127,13 @@ try {
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const tab = (method, params) => send(method, params, sessionId);
   const run = async (expression) => {
-    const answer = await tab("Runtime.evaluate", { expression, awaitPromise: true });
+    const answer = await tab("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
     if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception.description);
+    return answer.result.value;
   };
   await tab("Emulation.setDeviceMetricsOverride", {
     width: SCREEN,
@@ -137,10 +151,11 @@ try {
       url: `http://localhost:${site.address.port}${shot.page}?hour=23`,
     });
     await new Promise((done) => setTimeout(done, 500));
-    await run(`(${pose})(${JSON.stringify(shot)})`);
+    const scrolled = await run(`(${pose})(${JSON.stringify(shot)})`);
     const clip = {
       x: Math.round(SCREEN * (shot.at ?? 0.5) - WIDTH / 2),
-      y: 0,
+      // Counted from the top of the page, not of the screen.
+      y: scrolled,
       width: WIDTH,
       height: HEIGHT,
       scale: 1,

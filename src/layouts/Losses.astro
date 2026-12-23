@@ -14,7 +14,7 @@ const rows = lossesOf(system);
 const share = (lost: number) => (lost === 0 ? "None" : lost < HARDLY ? "< 1%" : `${lost}%`);
 ---
 
-<!-- Every part of the system that can fail, what catches it, and what it costs. A press shows it in the hall. -->
+{/* Every part of the system that can fail, what catches it, and what it costs. A press shows it in the hall. */}
 <section
   class="live step losses"
   id={LOSSES}

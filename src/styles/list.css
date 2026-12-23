@@ -1,0 +1,70 @@
+/* Pages that are a list of projects or notes. The build may put this before or after site.css. */
+/* The row in hand is the one whose picture stands in the hall. */
+.list li:not(.on) span {
+  color: var(--soft);
+}
+.list .on small {
+  color: var(--soft);
+}
+/* The headings of the full list are quiet: the names below them are what people look for. */
+.list .group {
+  margin-top: 28px;
+  font-size: 16px;
+  font-stretch: 100%;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--dim);
+}
+.list .group + .rows {
+  margin-top: 8px;
+}
+/*
+ * The full list. Its first row stands on the reading line, and there is room below for the last one
+ * to get there. app/list.ts finds the line from where the first row is.
+ */
+.solid.list[data-view] {
+  --top: 30svh;
+  align-items: flex-start;
+  padding-top: var(--top);
+  padding-bottom: 50svh;
+}
+/* A link to a heading brings it to where the first one stood, and its first row to the line. */
+.list .group {
+  scroll-margin-top: calc(var(--top) + 7px);
+}
+@media (max-height: 479px) {
+  .solid.list[data-view] {
+    --top: 76px;
+  }
+  .list .group {
+    scroll-margin-top: 62px;
+  }
+}
+@media (max-aspect-ratio: 17/20) {
+  /* The picture stands above, as shots.ts fits it, and rows fade before they cross it. */
+  .solid.list[data-view] {
+    --top: calc(100svh - 250px);
+    padding-bottom: 125px;
+  }
+  .list :is(h1, h2, li, .wrap > p) {
+    opacity: var(--near, 1);
+  }
+  .list li:focus-within {
+    opacity: 1;
+  }
+  .list .group {
+    margin-top: 14px;
+    scroll-margin-top: calc(var(--top) - 14px);
+  }
+}
+@media (min-width: 1600px) and (min-height: 860px) {
+  .list .group {
+    font-size: 17px;
+  }
+}
+@media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+  .solid.list .group {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+}

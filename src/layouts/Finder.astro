@@ -5,15 +5,16 @@ import { TRIES } from "../app/tries";
 interface Props {
   groups: Group[];
 }
-const { groups } = Astro.props;
+/** The pages that are no list come first, in one row. */
+const groups = Astro.props.groups.toSorted((a, b) => Number(!!a.to) - Number(!!b.to));
 const base = import.meta.env.BASE_URL;
 const address = (to: string) => (to.startsWith("#") ? to : `${base}${to}`);
 ---
 
-<!--
+{/*
   One panel for two jobs: the menu, which phones have no room for, and the search. The browser opens and
   closes it by itself, so the menu is there before any script is. The rest is in src/app/finder.ts.
--->
+*/}
 <dialog id="finder" aria-label="Menu and search" data-base={base} transition:persist>
   <div>
     <search>

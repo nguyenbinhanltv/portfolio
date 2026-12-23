@@ -6,12 +6,21 @@ import { featured, formOf, grouped } from "../content/project";
 import { systems } from "../content/systems";
 import Drawers from "../layouts/Drawers.astro";
 import Intro from "../layouts/Intro.astro";
+import Lines from "../layouts/Lines.astro";
 import Page from "../layouts/Page.astro";
 import Rows from "../layouts/Rows.astro";
 
 const base = import.meta.env.BASE_URL;
 const projects = await getCollection("lab");
 const chosen = featured(projects);
+/** The parts of this page, for the lines in the menu. */
+const stops: [id: string, name: string][] = [
+  ["top", "Start"],
+  ...systems.map(({ slug, title }, i): [string, string] => [i === 0 ? "work" : slug, title]),
+  ["lab", "Lab"],
+  ["about", "About me"],
+  ["contact", "Get in touch"],
+];
 const more = grouped(projects).flatMap(([, group]) => group).length > chosen.length;
 ---
 
@@ -21,6 +30,18 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
   about={homePage}
   falls
 >
+  {/* What there is below, and where the reader stands. src/app/stops.ts keeps the link up to date. */}
+  <div id="stops" slot="stops" role="navigation" aria-label="This page">
+    <Lines stops={stops} />
+    <a class="on" href={`#${stops[1]![0]}`}>
+      <span>
+        Next<span class="title">: {stops[1]![1]}</span>
+      </span>
+      <svg aria-hidden="true" viewBox="0 0 16 10">
+        <path d="M0 5h15M11 1l4 4-4 4"></path>
+      </svg>
+    </a>
+  </div>
   <section class="live" id="top" data-system={systems[0]!.slug} data-opening>
     <div>
       <h1>Systems that survive failure</h1>
@@ -68,3 +89,27 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
     </div>
   </section>
 </Page>
+<style is:global>
+  #stops .on svg {
+    rotate: 90deg;
+  }
+  /* On phones they only show the way: along the edge, too thin to press, and the menu is right below. */
+  @media (max-width: 860px), (max-height: 479px) {
+    nav #stops {
+      position: fixed;
+      inset: 4px calc(var(--edge) - 3px) auto;
+      pointer-events: none;
+    }
+    nav #stops ol {
+      flex: 1;
+      width: auto;
+    }
+    nav #stops li a {
+      height: 5px;
+      min-height: 0;
+    }
+    nav #stops .on {
+      display: none;
+    }
+  }
+</style>

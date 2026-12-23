@@ -1,5 +1,6 @@
 import type { Place } from "../content/places";
 import { find, type Found, type Piece } from "./find";
+import css from "./search.css?inline";
 
 /** Letters after which there is an answer. */
 const LEAST = 2;
@@ -56,6 +57,7 @@ export class Search {
     private readonly dialog: HTMLElement,
     private readonly places: readonly Place[],
   ) {
+    dialog.append(make("style", css));
     this.hits = dialog.querySelector(".hits")!;
     this.menu = dialog.querySelector(".menu")!;
     this.answer = dialog.querySelector(".answer")!;
