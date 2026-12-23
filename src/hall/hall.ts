@@ -42,6 +42,7 @@ import {
   Governor,
   pickTier,
   qualityFor,
+  ratioFor,
   recallRung,
   rememberRung,
   samplesFor,
@@ -717,7 +718,8 @@ export class Hall {
   ): { picture: Promise<ImageBitmap>; names: { x: number; y: number }[] } | undefined {
     if (!this.standing) return undefined;
     const { renderer, camera, uniforms, post } = this;
-    const screen = [this.width, this.height, this.ratio] as const;
+    const { width: across, height: down } = this;
+    const screen = [across, down, this.ratioFor(across, down)] as const;
     const { hidden } = this;
     const { uPlan, uOther } = uniforms;
     const plan = uPlan.value.clone();
@@ -1231,10 +1233,13 @@ export class Hall {
     if (done && this.tempo > 0) uniforms.uPulse.value = 0;
     const seen = this.standing && uniforms.uMix.value === 1 && uniforms.uAway.value < 0.02;
     const load = this.options.load();
-    this.swell = this.pulse.step(dt, this.world, load, seen, (hub, power) => {
-      const { x, z } = uniforms.uC.value[hub]!;
-      this.floor.water.drop(x, z, uniforms.uT.value, 0.7 * power);
-    });
+    const ring = (strength: number) => (i: number, power: number) => {
+      const { x, z } = uniforms.uC.value[i]!;
+      this.floor.water.drop(x, z, uniforms.uT.value, strength * power);
+    };
+    // What dies on the way falls into the water.
+    const lost = (i: number) => ring(0.6)(i, 1);
+    this.swell = this.pulse.step(dt, this.world, load, seen, ring(0.7), lost);
   }
 
   private readWorld(dt: number): void {
@@ -1614,7 +1619,8 @@ export class Hall {
   private resize(): void {
     this.outgrown = false;
     const { canvas } = this.options;
-    this.measure(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight), this.ratio);
+    const [width, height] = [Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight)];
+    this.measure(width, height, this.ratioFor(width, height));
     // The canvas is as tall as the screen without the address bar, the page starts out shorter.
     this.hidden = Math.max(0, this.height - document.documentElement.clientHeight);
     const layout = layoutFor(this.width, this.height);
@@ -1626,9 +1632,8 @@ export class Hall {
   }
 
   /** Makes every picture this large: pixels of the page, and how many real ones each has. */
-  /** Real pixels for each one of the page. */
-  private get ratio(): number {
-    return Math.min(devicePixelRatio || 1, this.quality.dpr);
+  private ratioFor(width: number, height: number): number {
+    return ratioFor(this.quality, width, height, devicePixelRatio || 1);
   }
 
   private measure(width: number, height: number, ratio: number): void {

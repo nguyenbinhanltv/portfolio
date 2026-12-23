@@ -1,6 +1,8 @@
 /** Picks a starting quality from the GPU name, then follows how long real frames take. */
 export interface Quality {
   dpr: number;
+  /** The most pixels of a picture. Beyond that it is drawn smaller and enlarged by the browser. */
+  pixels: number;
   particles: number;
   packets: number;
   dust: number;
@@ -18,9 +20,17 @@ export interface Quality {
 
 export type Tier = "high" | "phone" | "low";
 
+/**
+ * What a Full HD screen gets at a ratio of 1.5. On 4K and 5K screens the picture would be almost twice
+ * as large: 17 instead of 10 ms on an M4, for steps that only a loupe shows. Names and texts belong to
+ * the page and stay as sharp as the screen.
+ */
+const MOST = 4_670_000;
+
 const TIERS: Record<Tier, Quality> = {
   high: {
     dpr: 1.5,
+    pixels: MOST,
     particles: 110_000,
     packets: 5200,
     dust: 2600,
@@ -33,6 +43,7 @@ const TIERS: Record<Tier, Quality> = {
   },
   phone: {
     dpr: 1.4,
+    pixels: MOST,
     particles: 36_000,
     packets: 2600,
     dust: 900,
@@ -45,6 +56,7 @@ const TIERS: Record<Tier, Quality> = {
   },
   low: {
     dpr: 0.6,
+    pixels: MOST,
     particles: 18_000,
     packets: 1600,
     dust: 300,
@@ -62,13 +74,19 @@ export function pickTier(gpu: string, coarsePointer: boolean): Tier {
   return coarsePointer ? "phone" : "high";
 }
 
+/** On a large screen the limit on pixels counts, so that sinks as well. */
+function shrink(q: Quality, dpr: number): void {
+  q.dpr = Math.min(q.dpr, dpr);
+  q.pixels = MOST * (dpr / 1.5) ** 2;
+}
+
 /** Cheapest loss first. Particles and labels are never cut: they are the content. */
 const STEPS: ((q: Quality) => void)[] = [
   (q) => (q.softFocus = false),
   (q) => (q.beamSteps = 0),
   (q) => (q.reflectionEvery = Math.max(q.reflectionEvery, 4)),
-  (q) => (q.dpr = Math.min(q.dpr, 1)),
-  (q) => (q.dpr = Math.min(q.dpr, 0.75)),
+  (q) => shrink(q, 1),
+  (q) => shrink(q, 0.75),
 ];
 export const LOWEST_RUNG = STEPS.length;
 
@@ -77,6 +95,14 @@ export function qualityFor(tier: Tier, rung = 0): Quality {
   for (const lower of STEPS.slice(0, rung)) lower(q);
   return q;
 }
+
+/** Real pixels for each one of the page, in a picture of this size. */
+export const ratioFor = (
+  { dpr, pixels }: Quality,
+  width: number,
+  height: number,
+  screen: number,
+): number => Math.min(screen, dpr, Math.sqrt(pixels / (width * height)));
 
 /**
  * Samples per pixel. From this many pixels to a point on, steps along an edge are too small to see,

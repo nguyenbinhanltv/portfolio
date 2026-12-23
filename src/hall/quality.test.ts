@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Governor, LOWEST_RUNG, pickTier, qualityFor, samplesFor } from "./quality";
+import { Governor, LOWEST_RUNG, pickTier, qualityFor, ratioFor, samplesFor } from "./quality";
 
 const feed = (g: Governor, ms: number, seconds: number) => {
   for (let t = 0; t < seconds * 1000; t += ms) g.frame(ms);
@@ -16,6 +16,31 @@ describe("quality", () => {
   it("never drops particles on the way down", () => {
     expect(qualityFor("high", LOWEST_RUNG).particles).toBe(qualityFor("high").particles);
     expect(qualityFor("low", LOWEST_RUNG).dpr).toBe(0.6);
+  });
+
+  it("draws no more pixels on a 4K or 5K screen than on a Full HD one at 1.5", () => {
+    const high = qualityFor("high");
+    const pixels = (w: number, h: number, screen: number, q = high) =>
+      w * h * ratioFor(q, w, h, screen) ** 2;
+    // Laptops and Full HD screens keep what they had.
+    for (const [w, h] of [
+      [1280, 720],
+      [1440, 860],
+      [1728, 1000],
+      [1920, 1080],
+    ] as const) {
+      expect(ratioFor(high, w, h, 2)).toBe(1.5);
+      expect(ratioFor(high, w, h, 1)).toBe(1);
+    }
+    expect(pixels(2560, 1440, 2)).toBeCloseTo(high.pixels);
+    expect(pixels(3840, 2160, 1)).toBeCloseTo(high.pixels);
+    expect(ratioFor(qualityFor("phone"), 390, 844, 3)).toBe(1.4);
+  });
+
+  it("still gets cheaper with each of the last steps on a large screen", () => {
+    const at = (rung: number) => ratioFor(qualityFor("high", rung), 3840, 2160, 1);
+    expect(at(LOWEST_RUNG - 1)).toBeLessThan(at(LOWEST_RUNG - 2));
+    expect(at(LOWEST_RUNG)).toBeLessThan(at(LOWEST_RUNG - 1));
   });
 });
 

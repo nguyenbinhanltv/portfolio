@@ -66,9 +66,13 @@ export function createUniforms() {
      * the next one. Only one comes after an outage, and then that is 0. See heart.ts and pulse.ts.
      */
     uBeat: { value: new THREE.Vector3() },
-    /** Seconds until it is at each shape, and at both ends of each connection. */
-    uReach: { value: list(MAX_NODES, () => 0) },
-    uEnds: { value: list(MAX_LINKS, () => new THREE.Vector2(99, 99)) },
+    /**
+     * For each shape: seconds until it is there, how much of it goes on, seconds that it is held up
+     * (below 0 if it comes from the side of the service), and how weak this place is.
+     */
+    uReach: { value: list(MAX_NODES, () => new THREE.Vector4(0, 1, 0, 0)) },
+    /** Seconds until it leaves both ends of each connection, and how strong it is on the way. */
+    uEnds: { value: list(MAX_LINKS, () => new THREE.Vector3(99, 99, 0)) },
     /** For each connection: work a second, 1 if nobody waits for it, and how much light it gets. */
     uF: { value: list(MAX_LINKS, () => new THREE.Vector3(0, 0, 1)) },
     /**

@@ -1,5 +1,5 @@
 import type { SystemDef } from "../content/types";
-import type { World } from "../sim/engine";
+import type { NodeState, World } from "../sim/engine";
 import type { Incident } from "../sim/tape";
 import { type Fire, newFire } from "./blaze";
 import { enough } from "./whirl";
@@ -19,6 +19,10 @@ export const BEGINS = 1.35;
 const FADES = 1;
 /** How much is left of the pulse after an outage of a single service. */
 const SOFT = 0.55;
+/** Seconds that a pulse is held up where a queue is left out and nothing guards the call. */
+const HOLD = 0.55;
+/** The share of its strength that it loses there. */
+const COSTS = 0.5;
 
 /**
  * Needs `uBeat`: seconds since the pulse started, its strength, and seconds until the next one, or 0
@@ -34,15 +38,30 @@ float beatAt(float t) {
   return uBeat.y * (glow.x + .6 * glow.y);
 }`;
 
-/** For the dots of a shape, `far` metres from its middle. */
+/**
+ * For the dots of a shape, `far` metres from its middle, and for those of a cable in place of a queue,
+ * `s` metres behind the middle toward the service. `reach` is one of `uReach`, see uniforms.ts.
+ */
 export const WAKES_GLSL = /* glsl */ `
-float wakes(float reach, float far) { return beatAt(reach + far * ${(1 / FILLS).toFixed(3)}); }`;
+float wakes(vec4 reach, float far) { return reach.y * beatAt(reach.x + far * ${(1 / FILLS).toFixed(3)}); }
+float passing(vec4 reach, float s) {
+  float way = reach.z < 0. ? -s : s;
+  return (way > 0. ? reach.y : 1.) * beatAt(reach.x + way * ${(ARC / TRAVELS).toFixed(4)} + (way > 0. ? abs(reach.z) : 0.));
+}
+// How hot the middle of the cable gets while a pulse is stuck there: x the glow, y 1 if it dies there.
+vec2 stuck(vec4 reach) {
+  if (reach.w <= 0.) return vec2(0.);
+  float hold = max(abs(reach.z), .01), since = uBeat.x - reach.x;
+  if (uBeat.z > 0.) since = mod(since, uBeat.z);
+  float dies = step(reach.y, 0.), rise = clamp(since / hold, 0., 1.);
+  return vec2(step(0., since) * rise * rise * exp(-mix(9., 3.5, dies) * max(since - hold, 0.)) * reach.w, dies);
+}`;
 
-/** For the dots of a connection: the pulse may come in from either end, or from both. */
+/** For the dots of a connection: the pulse may come in from either end. */
 export const ALONG_GLSL = /* glsl */ `
-float along(vec2 ends, vec3 a, vec3 b, float t) {
+float along(vec3 ends, vec3 a, vec3 b, float t) {
   float whole = distance(a, b) * ${(ARC / TRAVELS).toFixed(4)};
-  return beatAt(min(ends.x + t * whole, ends.y + (1. - t) * whole));
+  return ends.z * beatAt(min(ends.x + t * whole, ends.y + (1. - t) * whole));
 }`;
 
 interface Place {
@@ -51,48 +70,96 @@ interface Place {
   z: number;
 }
 
-/** Seconds until the pulse from one shape is at each of them, and the shape it comes from. */
+/**
+ * How weak the way through a queue is: 1 where a bare call has taken its place, less if the callers
+ * back off, and 0 with the queue or a breaker.
+ */
+export const weakness = (s: Pick<NodeState, "bypassed" | "backoff" | "breaker">): number =>
+  !s.bypassed || s.breaker ? 0 : s.backoff ? 0.5 : 1;
+
+/**
+ * Seconds until the pulse from one shape is at each of them, and the shape it comes from. `holds`: how
+ * long it is held up in each.
+ */
 export function journey(
   def: SystemDef,
   places: readonly Place[],
   first: number,
+  holds: readonly number[] = [],
 ): { reach: number[]; from: number[] } {
   const order = new Map(def.nodes.map((n, i) => [n.id, i]));
   const reach = def.nodes.map((_, i) => (i === first ? 0 : Infinity));
   const from = def.nodes.map(() => -1);
-  // As often as the longest way has steps. Answers go back along a connection, so the pulse may too.
-  for (let round = 1; round < def.nodes.length; round++)
-    for (const link of def.links) {
-      const [a, b] = [order.get(link.from)!, order.get(link.to)!];
-      const [p, q] = [places[a]!, places[b]!];
-      const way = (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) * ARC) / TRAVELS;
-      for (const [here, there] of [
-        [a, b],
-        [b, a],
-      ] as const)
-        if (reach[here]! + way < reach[there]!) {
-          reach[there] = reach[here]! + way;
+  const ways = def.links.map((link) => {
+    const [a, b] = [order.get(link.from)!, order.get(link.to)!];
+    const [p, q] = [places[a]!, places[b]!];
+    return [a, b, (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) * ARC) / TRAVELS] as const;
+  });
+  // First the way that work takes. Only whoever is not on it hears of the pulse against the stream, as
+  // of an answer. Otherwise it would steal around a weak place, and into a service from behind.
+  for (const against of [false, true]) {
+    const settled = reach.map((then) => against && then < Infinity);
+    // As often as the longest way has steps.
+    for (let round = 1; round < def.nodes.length; round++)
+      for (const [a, b, way] of ways)
+        for (const [here, there] of against
+          ? [[a, b] as const, [b, a] as const]
+          : [[a, b] as const]) {
+          const then = reach[here]! + (holds[here] ?? 0) + way;
+          if (settled[there] || then >= reach[there]!) continue;
+          reach[there] = then;
           from[there] = here;
         }
-    }
+  }
   return { reach, from };
 }
 
-/** Tells the shaders when a pulse from this shape is at each other one. */
+export interface Course {
+  /** Seconds until the pulse is at each shape, and until it goes on from there. */
+  reach: number[];
+  leaves: number[];
+  /** The shape from which it comes to each one, or -1. */
+  from: number[];
+  /** How strong it still is behind each one. */
+  force: number[];
+  /** The weak places on the way to each shape, itself included. */
+  behind: number[][];
+  /** The end of each connection from which the pulse comes in. */
+  enters: number[];
+}
+
+/** Tells the shaders when a pulse from this shape is at each other one, and how much of it. */
 export function spread(
   { uReach, uEnds, uC }: Pick<Uniforms, "uReach" | "uEnds" | "uC">,
-  def: SystemDef,
+  { def, nodes }: Pick<World, "def" | "nodes">,
   first: number,
-): { reach: number[]; from: number[] } {
-  const { reach, from } = journey(def, uC.value, first);
-  reach.forEach((then, i) => (uReach.value[i] = then));
+): Course {
+  const weak = def.nodes.map(({ id }) => weakness(nodes[id]!));
+  const holds = weak.map((w) => w * HOLD);
+  const { reach, from } = journey(def, uC.value, first, holds);
+  const leaves = reach.map((then, i) => then + holds[i]!);
+  const behind = def.nodes.map((_, i) => {
+    const found: number[] = [];
+    for (let at = i; at >= 0; at = from[at]!) if (weak[at]! > 0) found.push(at);
+    return found;
+  });
+  const force = behind.map((all) => all.reduce((left, i) => left * (1 - COSTS * weak[i]!), 1));
+  const order = new Map(def.nodes.map((n, i) => [n.id, i]));
+  def.nodes.forEach(({ id }, i) => {
+    // The call may also run the other way, from the service to whoever sends it work.
+    const back =
+      from[i]! >= 0 && !def.links.some((l) => l.to === id && order.get(l.from) === from[i]);
+    uReach.value[i]!.set(reach[i]!, force[i]!, back ? -holds[i]! : holds[i]!, weak[i]!);
+  });
+  const enters: number[] = [];
   uEnds.value.forEach((ends, k) => {
     const link = def.links[k];
-    const when = (id: string) => reach[def.nodes.findIndex((n) => n.id === id)]!;
-    if (link) ends.set(when(link.from), when(link.to));
-    else ends.set(99, 99);
+    if (!link) return void ends.set(99, 99, 0);
+    const [a, b] = [order.get(link.from)!, order.get(link.to)!];
+    const i = (enters[k] = from[a] === b ? b : a);
+    ends.set(i === a ? leaves[a]! : 99, i === b ? leaves[b]! : 99, force[i]!);
   });
-  return { reach, from };
+  return { reach, leaves, from, force, behind, enters };
 }
 
 interface Change {
@@ -252,7 +319,7 @@ export class Heart {
     }
     if (before < 0 || past)
       this.plan(
-        def,
+        world,
         def.nodes.findIndex((n) => n.id === whole.first),
       );
     if (this.since > this.lasts + SECOND + FADES) {
@@ -285,9 +352,9 @@ export class Heart {
     }
   }
 
-  private plan(def: SystemDef, first: number): void {
-    const { reach, from } = spread(this.uniforms, def, first);
-    def.nodes.forEach(({ id }, i) => this.reach.set(id, reach[i]!));
+  private plan(world: World, first: number): void {
+    const { reach, from } = spread(this.uniforms, world, first);
+    world.def.nodes.forEach(({ id }, i) => this.reach.set(id, reach[i]!));
     this.lasts = Math.max(...reach);
     this.way = [];
     for (let i = reach.indexOf(this.lasts); i >= 0; i = from[i]!) this.way.unshift(i);
@@ -298,10 +365,12 @@ export class Heart {
     const { way, since, lasts, fire } = this;
     const { uReach, uC } = this.uniforms;
     const [reach, places] = [uReach.value, uC.value];
-    const next = way.findIndex((i) => reach[i]! > since);
+    const next = way.findIndex((i) => reach[i]!.x > since);
     const to = way.at(next)!;
     const from = way[Math.max(0, (next < 0 ? way.length : next) - 1)]!;
-    const share = next < 0 ? 1 : (since - reach[from]!) / (reach[to]! - reach[from]!);
+    // It waits where the pulse is held up.
+    const [starts, ends] = [reach[from]!.x + Math.abs(reach[from]!.z), reach[to]!.x];
+    const share = next < 0 ? 1 : Math.max(0, (since - starts) / (ends - starts));
     fire.at.lerpVectors(places[from]!, places[to]!, share);
     fire.power = power * Math.min(1, since / 0.08) * Math.exp(-3 * Math.max(0, since - lasts));
   }
