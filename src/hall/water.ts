@@ -11,7 +11,7 @@ const STEP = 1 / 60;
 /** After a slow frame the water catches up by this many steps at most. */
 const MOST_STEPS = 3;
 /** Metres a second. Slower than real water, which suits a hall this quiet. */
-const SPEED = 1.9;
+export const SPEED = 1.9;
 /** How far a wave gets in one step, in cells, squared. Above a half it would blow up. */
 export const PACE = ((SPEED * STEP) / CELL) ** 2;
 
@@ -74,9 +74,12 @@ void main() {
   gl_FragColor = vec4(h, v, 0., 1.);
 }`;
 
-/** For the floor: how steep the water is here, as x and z. */
+/** For what lies on the basin: how high the water is here, and how steep, as x and z. */
 export const WATER_GLSL = /* glsl */ `
 uniform sampler2D tWater;
+float heightAt(vec2 p) {
+  return texture2D(tWater, p / ${SIZE.toFixed(3)} + .5).r * step(length(p), ${(BASIN - CELL).toFixed(3)});
+}
 vec2 slopeAt(vec2 p) {
   const vec2 e = vec2(1. / ${CELLS}., 0.);
   vec2 u = p / ${SIZE.toFixed(3)} + .5;

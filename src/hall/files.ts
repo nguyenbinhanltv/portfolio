@@ -9,6 +9,14 @@ export const HALL_FILES = {
   tLeaves: "leaves.webp",
 } as const;
 
+/** What a phone gets instead: a sixth of the largest picture, which also takes a quarter of the memory. */
+export const SMALL_FILES: Partial<Record<HallFile, string>> = {
+  tConcrete: "concrete-small.webp",
+};
+
+/** Whether this is a phone: a finger, on a screen whose short side is this many CSS pixels wide. */
+export const isSmall = (touch: boolean, short: number) => touch && short < 600;
+
 export type HallFile = keyof typeof HALL_FILES;
 
 /** What the hall cannot begin without. The page asks for these before the scripts have run. */
@@ -18,5 +26,5 @@ export const FIRST_FILES: readonly HallFile[] = ["manifest", "data"];
  * Where a file is. The version is part of the address, because browsers may keep a file for a year:
  * after a rebuild they must not pair an old one with a new one. astro.config.mjs works it out.
  */
-export const hallUrl = (base: string, file: HallFile) =>
-  `${base}hall/${HALL_FILES[file]}?v=${import.meta.env.HALL_VERSION}`;
+export const hallUrl = (base: string, file: HallFile, small = false) =>
+  `${base}hall/${(small && SMALL_FILES[file]) || HALL_FILES[file]}?v=${import.meta.env.HALL_VERSION}`;

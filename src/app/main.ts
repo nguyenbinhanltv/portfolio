@@ -1,7 +1,7 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { findSystem, systems } from "../content/systems";
 import type { NodeKind, SystemDef } from "../content/types";
-import { hallUrl } from "../hall/files";
+import { hallUrl, isSmall } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
 import type { Hall } from "../hall/hall";
 import { neighbours } from "../hall/pick";
@@ -752,10 +752,11 @@ async function openHall(): Promise<void> {
   if (!world || !current) return;
   try {
     const code = import("../hall/hall");
+    const small = isSmall(touch, Math.min(screen.width, screen.height));
     const [{ Hall }, assets] = await Promise.all([
       code,
       import("../hall/assets").then((m) =>
-        m.loadHall((file) => hallUrl(import.meta.env.BASE_URL, file), code),
+        m.loadHall((file) => hallUrl(import.meta.env.BASE_URL, file, small), code),
       ),
     ]);
     hall = new Hall({
