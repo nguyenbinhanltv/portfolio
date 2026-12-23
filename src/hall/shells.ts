@@ -69,10 +69,10 @@ attribute float aOwner, aLevel, aInstance;
 attribute vec4 aPatch, aBody;
 uniform vec3 uC[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}];
-uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
+uniform float uMix, uForm, uAway, uLit[${MAX_NODES}], uTall[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId, vKept;
+varying float vLevel, vShow, vOpen, vId, vKept, vCharge;
 ${OWN}
 void main() {
   int k = int(aOwner + .5);
@@ -95,6 +95,7 @@ void main() {
   // The number of instances is only needed above, so the light travels in its place.
   vState = vec4(s.xyz, max(uLit[k], max(s.y, s.z)));
   vLevel = aLevel;
+  vCharge = uCharge[k];
   // A standby that took over too early lacks what was written last.
   vKept = 1. - uAside[k].w * uCopy[k].w;
   // Only around a finished shape: not while dots fly in, change system or fall.
@@ -111,7 +112,7 @@ uniform float uPx;
 uniform vec2 uSear;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
-varying float vLevel, vShow, vOpen, vId, vKept;
+varying float vLevel, vShow, vOpen, vId, vKept, vCharge;
 
 // Cracks in the glass: x how close the next one is, y the number of the piece.
 vec2 cracks(vec2 p) {
@@ -153,6 +154,9 @@ void main() {
   float faint = line0 / (line0 + disc);
   float edge = (1. - smoothstep(0., line0 + disc, inside)) * faint;
   c += skin * edge * mix(.12, .75, front);
+
+  // Before lightning a cold fire runs along its edges.
+  if (vCharge > .004) c += vec3(.36, .50, 1.) * edge * vCharge * (.35 + 3. * pow(ns(vAt.xz * 4. + vec2(vAt.y * 5., uT * 5.)), 3.)) * mix(.3, 1., front);
 
   // The glass fills up with the share of capacity in use.
   float full = clamp(vState.x, 0., 1.);

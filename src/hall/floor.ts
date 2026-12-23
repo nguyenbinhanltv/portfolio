@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
-import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
+import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
 import { seededRandom } from "./random";
 import type { Uniforms } from "./uniforms";
 import { BASIN, Water, WATER_GLSL } from "./water";
@@ -103,7 +103,7 @@ export class Floor {
           tWater: this.water.surface,
         },
         side: THREE.DoubleSide,
-        vertexShader: SURFACE_VERTEX,
+        vertexShader: surfaceVertex(),
         fragmentShader: fragment,
       }),
     );

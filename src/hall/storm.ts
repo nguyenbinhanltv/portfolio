@@ -27,15 +27,19 @@ export const STORMLIGHT = new THREE.Vector3(1.5, 1.85, 2.5);
 /** The last one goes on from the service down to the water. */
 const BRANCHES = 6;
 
-const vertex = /* glsl */ `
-${HALL}
-uniform float uPx;
-varying float vAcross, vThin;
+/** The way of everything electric. Needs HALL. */
+export const JAG = /* glsl */ `
 // Straight pieces between random numbers. Smooth ones would look like a rope.
 vec2 jag(float t, float n) {
   float i = floor(t), f = t - i;
   return mix(vec2(h1(vec2(i, n)), h1(vec2(i, n + 5.3))), vec2(h1(vec2(i + 1., n)), h1(vec2(i + 1., n + 5.3))), f) - .5;
-}
+}`;
+
+const vertex = /* glsl */ `
+${HALL}
+${JAG}
+uniform float uPx;
+varying float vAcross, vThin;
 vec3 trunk(float t) {
   float n = uStrike.w;
   vec2 top = OCULUS.xz + (vec2(h1(vec2(n, 1.)), h1(vec2(n, 2.))) - .5) * 5.;

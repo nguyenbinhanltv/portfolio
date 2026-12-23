@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import { edgesOf } from "./edges";
-import { HALL_FRAGMENT, SURFACE, SURFACE_VERTEX } from "./shaders";
+import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
 import { ADDITIVE, type Uniforms } from "./uniforms";
 
 const concreteFragment = /* glsl */ `
@@ -50,10 +50,12 @@ void main() {
   gl_FragColor = vec4(fog(c, vP, cameraPosition), 1.);
 }`;
 
-const rackVertex = SURFACE_VERTEX.replace(
-  "attribute vec2 aLight;",
-  "attribute vec2 aLight, aPanel;\nvarying vec2 vF;",
-).replace("vL = aLight;", "vL = aLight;\n  vF = aPanel / 512.;");
+const SURFACE_VERTEX = surfaceVertex();
+const rackVertex = surfaceVertex(
+  /* glsl */ `attribute vec2 aPanel;
+varying vec2 vF;`,
+  /* glsl */ `vF = aPanel / 512.;`,
+);
 
 /** Status lights: which node a rack belongs to decides how it blinks, and whether it goes dark. */
 const rackFragment = /* glsl */ `

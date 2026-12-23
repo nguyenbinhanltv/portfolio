@@ -45,7 +45,7 @@ attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
 uniform vec2 uSear, uPause[${MAX_NODES}];
-uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
+uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
 uniform float uMix, uPx, uForm, uSize, uAway, uCount, uShown, uTower, uStill;
@@ -169,6 +169,7 @@ void main() {
       ember0 = 1. - t;
     }
   }
+  float tall0 = uTall[k];
   // The pulse after an outage: it swells from the middle, twice.
   float beat = 0.;
   if (uBeat.y > 0. && !wreck) {
@@ -177,6 +178,17 @@ void main() {
   }
   // Overload makes it shiver.
   l += (cable > 0. ? vec3(0.) : normalize(l + 1e-3)) * s.z * .10 * aSeed.y * (1. + sin(uT * 9. + aSeed.x * 40.));
+  // Before lightning: some of its dots stand on end, in threads that rise from the top toward the sky.
+  float hair = 0.;
+  if (uCharge[k] > 0. && tall0 > 0. && !wreck && aSeed.w > .70 && aSeed.w < .95) {
+    vec2 root = (floor(l.xz / .10) + .5) * .10;
+    float own = h1(root * 7.3 + float(k)), up = aSeed.x;
+    hair = smoothstep(0., .25, uCharge[k] * 1.25 - fract(aSeed.z * 13.)) * step(.42, own);
+    vec3 thread = vec3(root, 0.).xzy;
+    thread.y = tall0 * (.5 + .1 * max(s.w - 1., 0.)) + up * uCharge[k] * (.10 + .55 * own * own);
+    thread.xz += (root * .35 + vec2(sin(uT * 7. + own * 40.), cos(uT * 6. + own * 30.)) * .05) * up * up;
+    l = mix(l, thread, hair);
+  }
   vec3 p = mix(start, c + l, e) + rd * mid * vec3(1.4, 2.2, 3.);
   p.y += mid * .5 * aSeed.w;
 
@@ -403,6 +415,7 @@ void main() {
   // A store answers: the near plate and the cable to the caller carry its blue.
   col = mix(col, vec3(.16, .46, 1.) * (.5 + 1.6 * aSeed.x), .85 * cable * breaker.w * (1. - behind) * (1. - jump));
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
+  col = mix(col, mix(vec3(.80, .88, 1.), vec3(.30, .42, 1.), aSeed.x) * (.35 + 1.5 * aSeed.z * aSeed.z), hair * .9);
   // What is on its way back glows.
   col += vec3(.60, .80, 1.) * sin(mend * 3.1416) * (.6 + 2.4 * aSeed.w * aSeed.w);
   // Along the arms they glow, the hotter the nearer they are to the middle.

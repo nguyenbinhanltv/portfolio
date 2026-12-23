@@ -25,7 +25,7 @@ export const newFire = (): Fire => ({
  * Half the size of each shape before scaling: along it, up, and through it. Rings let light pass, so
  * what we do not run throws no shadow.
  */
-const BULK: Record<NodeKind, readonly [number, number, number]> = {
+export const BULK: Record<NodeKind, readonly [number, number, number]> = {
   service: [0.47, 0.46, 0.47],
   store: [0.48, 0.46, 0.48],
   queue: [0.76, 0.28, 0.28],
