@@ -66,47 +66,37 @@ it("stays where it is while a building is still on its way", () => {
   expect(wear).toHaveBeenCalledTimes(1);
 });
 
-it("keeps the last one that was left, and forgets those before it", () => {
+it("forgets the oldest once there are more than three", () => {
   const { surroundings } = world();
-  const all = { a: building(1), b: building(1), c: building(1) };
+  const all = { a: building(1), b: building(1), c: building(1), d: building(1) };
   for (const [name, assets] of Object.entries(all)) {
     surroundings.add(name, assets);
     surroundings.enter(name);
+    surroundings.tidy(new Set());
   }
-  expect(["a", "b", "c"].map((name) => surroundings.has(name))).toEqual([false, true, true]);
+  expect(Object.keys(all).map((name) => surroundings.has(name))).toEqual([false, true, true, true]);
   expect(all.a.dispose).toHaveBeenCalledOnce();
   expect(all.b.dispose).not.toHaveBeenCalled();
-  expect(surroundings.group.children).toHaveLength(2);
-  expect(surroundings.enter("b")).toBe(true);
-  expect(all.c.dispose).not.toHaveBeenCalled();
-});
-
-it("always keeps the hall, because every room leads back to it", () => {
-  const { surroundings } = world();
-  const all = { hall: building(1), a: building(1), b: building(1), c: building(1) };
-  for (const [name, assets] of Object.entries(all)) {
-    surroundings.add(name, assets);
-    if (name !== "c") surroundings.enter(name);
-  }
-  // In b, on the way to c: a was the last before it, and has to go.
-  expect(["hall", "a", "b", "c"].map((name) => surroundings.has(name))).toEqual([
-    true,
-    false,
-    true,
-    true,
-  ]);
-  expect(all.a.dispose).toHaveBeenCalledOnce();
-  expect(all.hall.dispose).not.toHaveBeenCalled();
-});
-
-it("holds three at most while the visitor looks around", () => {
-  const { surroundings } = world();
-  surroundings.add("hall", building(1));
-  surroundings.enter("hall");
-  for (const name of ["a", "b", "c", "d"]) surroundings.add(name, building(1));
   expect(surroundings.group.children).toHaveLength(3);
-  expect(["hall", "c", "d"].every((name) => surroundings.has(name))).toBe(true);
-  expect(surroundings.place).toBe("hall");
+  expect(surroundings.enter("b")).toBe(true);
+  expect(surroundings.enter("a")).toBe(false);
+});
+
+it("never forgets what is wanted, or where the visitor is", () => {
+  const { surroundings } = world();
+  for (const name of ["here", "hall", "from", "to", "next"]) surroundings.add(name, building(1));
+  surroundings.enter("here");
+  // All of them are needed on the way, although they are too many.
+  surroundings.tidy(new Set(["hall", "from", "to", "next"]));
+  expect(surroundings.group.children).toHaveLength(5);
+  // There, two of them are not needed any more. One more than that may stay.
+  surroundings.enter("to");
+  surroundings.tidy(new Set(["hall", "next"]));
+  expect(["here", "hall", "from", "to", "next"].filter((name) => surroundings.has(name))).toEqual([
+    "hall",
+    "to",
+    "next",
+  ]);
 });
 
 it("wears what is special about a room, and takes it off again", () => {

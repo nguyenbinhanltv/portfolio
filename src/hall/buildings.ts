@@ -4,7 +4,7 @@ import { DOORS } from "./doors";
  * The buildings of this site. Each has its own files in public/hall, see files.ts. The shaft lies under the
  * basin of all others. No system stands there.
  */
-export const PLACES = ["hall", "archive", "dispatch", "station", "shaft"] as const;
+export const PLACES = ["hall", "archive", "dispatch", "station", "vault", "shaft"] as const;
 export type PlaceName = (typeof PLACES)[number];
 
 /** The systems that have a room of their own. The others stand in the hall. */
@@ -12,6 +12,7 @@ const ROOMS: Record<string, PlaceName> = {
   warranty: "archive",
   dashcam: "dispatch",
   pinbus: "station",
+  vitachain: "vault",
 };
 
 /** Where the page of a system plays. */
@@ -28,6 +29,8 @@ interface Room {
   sharp: readonly [number, number];
   /** While one of these services is down, everything that moves in the room stands still. */
   runsOn: readonly string[];
+  /** How much faster everything moves there under the highest load: 1 is twice as fast. */
+  hurry?: number;
 }
 const BLUR = [3, 13] as const;
 export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
@@ -45,6 +48,14 @@ export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
     ripples: 0.7,
     sharp: [4, 17],
     runsOn: ["core"],
+  },
+  vault: {
+    exit: 54,
+    lamps: [0.74, 0.94, 1.3],
+    ripples: 0.8,
+    sharp: [6, 20],
+    runsOn: ["idx"],
+    hurry: 1.4,
   },
 };
 const isRoom = (place: string): place is keyof typeof ROOM => place in ROOM;

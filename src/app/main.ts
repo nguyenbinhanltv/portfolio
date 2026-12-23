@@ -932,12 +932,10 @@ function placesAhead(): PlaceName[] {
 
 /** Fetches them once this one stands, so that a visitor who goes there does not wait at the door. */
 function lookAhead(): void {
-  if (
-    !hall?.standing ||
-    (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
-  )
-    return;
-  for (const place of placesAhead()) void bring(place);
+  if (!hall?.standing) return;
+  hall.nearby = placesAhead();
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  for (const place of hall.nearby) void bring(place);
 }
 
 // The menu is on every page, and a list leads to many places. So what is behind those links is only
