@@ -53,6 +53,7 @@ import { Iris } from "./iris";
 import { settle, type Name } from "./names";
 import { Mend } from "./mend";
 import { mendedOf, seenOf, storeysOf } from "./outline";
+import { Heart } from "./heart";
 import { Whirl } from "./whirl";
 import { neighbours, pick, type Target } from "./pick";
 import { along, Ride, rideAlong } from "./ride";
@@ -166,6 +167,8 @@ const TRACED = 2;
 const STRANGER = 0.3;
 /** The same for everything beside a service that somebody looks into. */
 const BYSTANDER = 0.08;
+/** What is back after an outage, until the pulse wakes it. */
+const ASLEEP = 0.12;
 /** Shapes with something to see inside. */
 const CONTENTS: ReadonlySet<NodeKind> = new Set(["service", "store", "queue"]);
 /** At this much work a second, every dot of a connection is in use. */
@@ -205,6 +208,7 @@ export class Hall {
   private readonly sear: Sear;
   private readonly knot: Knot;
   private readonly whirl: Whirl;
+  private readonly heart: Heart;
   private readonly crowd: Crowd;
   private readonly gates: Gates;
   private readonly blaze: Blaze;
@@ -352,6 +356,7 @@ export class Hall {
     this.iris = new Iris(this.uniforms);
     this.scar = new Scar(this.uniforms, this.floor.water.surface, wisps);
     this.whirl = new Whirl(this.uniforms);
+    this.heart = new Heart(this.uniforms);
     this.knot = new Knot(this.uniforms, Math.round(this.quality.packets * 0.6), reducedMotion);
     this.crowd = new Crowd(this.uniforms, Math.round(this.quality.dust * 0.24));
     this.gates = new Gates(this.uniforms, Math.round(this.quality.dust * 0.3), reducedMotion);
@@ -500,6 +505,7 @@ export class Hall {
     this.leave();
     this.knot.clear();
     this.whirl.clear();
+    this.heart.clear();
     this.sear.clear();
     if (morph) {
       this.gates.clear();
@@ -911,6 +917,7 @@ export class Hall {
     );
     this.powerOn(real);
     this.follow(dt);
+    if (!this.options.reducedMotion) this.beat(dt);
     this.readWorld(dt);
     this.knot.step(dt, this.world);
     this.sear.step(dt, this.world, this.story !== undefined);
@@ -923,7 +930,14 @@ export class Hall {
     );
     this.blaze.step(
       dt,
-      [this.gates.fire, this.knot.fire, this.sear.fire, this.scar.fire, this.whirl.fire],
+      [
+        this.gates.fire,
+        this.knot.fire,
+        this.sear.fire,
+        this.scar.fire,
+        this.whirl.fire,
+        this.heart.fire,
+      ],
       this.world,
       this.layout,
     );
@@ -999,6 +1013,7 @@ export class Hall {
       this.arrival !== undefined ||
       this.still !== undefined ||
       this.press > 0 ||
+      this.heart.beating ||
       !this.blueprint.shut ||
       this.travel > STEADY
     );
@@ -1073,13 +1088,26 @@ export class Hall {
     this.floor.water.drop(at.x + Math.sin(turn) * 0.6, at.z + Math.cos(turn) * 0.6, now, 0.5);
   }
 
+  /** The first pulse of a system that is whole again. Shapes and water answer as it comes by. */
+  private beat(dt: number): void {
+    const { uniforms } = this;
+    const done = this.heart.step(dt, this.world, this.story, (i, power) => {
+      if (this.tempo <= 0) return;
+      const { x, z } = uniforms.uC.value[i]!;
+      this.floor.water.drop(x, z, uniforms.uT.value, 0.9 * power);
+    });
+    // The last one is awake: the hall answers.
+    if (done && this.tempo > 0) uniforms.uPulse.value = 0;
+  }
+
   private readWorld(dt: number): void {
     const { world, uniforms, focus, riding, pouring } = this;
     const { traced, near, inside } = this;
     if (this.mending && world.nodes[this.mending]!.down <= 0) this.mending = undefined;
     const { mending, squeezing } = this;
     if (squeezing && !canSqueeze(world.nodes[squeezing]!)) this.leave();
-    const lit = (id: string) => {
+    const lit = (id: string) => wanted(id) * (this.heart.asleep(id) ? ASLEEP : 1);
+    const wanted = (id: string) => {
       // What lies on the water should shrink, not light up under the hand.
       if (mending || squeezing) return 1;
       if (pouring) return id === pouring ? TRACED : 1;
@@ -1091,7 +1119,7 @@ export class Hall {
       return focus.size === 0 || focus.has(id) ? 1 : 0;
     };
     // Quicker under the pointer, so the light keeps up with the hand.
-    const dim = toward(dt, traced ? 9 : 4);
+    const dim = toward(dt, this.heart.beating ? 12 : traced ? 9 : 4);
     const quick = toward(dt, 7);
     let effort = 0;
     let keeping = false;
@@ -1171,7 +1199,10 @@ export class Hall {
     this.architecture.keeping = keeping;
     if (mending && !this.options.reducedMotion) this.ripple(dt, this.place(mending));
     this.effort += (effort - this.effort) * toward(dt, 2);
-    const down = world.def.nodes.map((n) => world.nodes[n.id]!.down > 0);
+    // Their lamps wait for the pulse as well.
+    const down = world.def.nodes.map(
+      ({ id }) => world.nodes[id]!.down > 0 || this.heart.asleep(id),
+    );
     this.lamps.step(dt, this.camera.position, uniforms.uC.value, uniforms.uN.value, down);
     uniforms.uMains.value = this.lamps.powered;
     world.flow.forEach((rate, i) => {

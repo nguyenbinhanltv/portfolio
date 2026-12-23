@@ -11,6 +11,8 @@ export interface Fire {
   readonly tint: THREE.Vector3;
   /** 0 to 1. */
   power: number;
+  /** How closely the light keeps up with it, per second. Without one it takes its time. */
+  pace?: number;
 }
 
 export const newFire = (): Fire => ({
@@ -63,11 +65,11 @@ export class Blaze {
     const ease = (rate: number) => 1 - Math.exp(-dt * rate);
     if (fire.power > 0) {
       // From dark it starts where the trouble is. Later it moves over.
-      const move = this.power < 0.03 ? 1 : ease(5);
+      const move = this.power < 0.03 ? 1 : ease(fire.pace ?? 5);
       this.at.lerp(fire.at, move);
       uBlazeTint.value.lerp(fire.tint, move);
     }
-    this.power += (fire.power * STRENGTH[layout] - this.power) * ease(4);
+    this.power += (fire.power * STRENGTH[layout] - this.power) * ease(fire.pace ?? 4);
     if (this.power < 0.004 && fire.power === 0) this.power = 0;
     const { x, y, z } = this.at;
     const t = this.still ? 0 : uT.value;

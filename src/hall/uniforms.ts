@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { allParts } from "./forms/motion";
 import { LAMPS } from "./lamps";
-import { MAX_NODES } from "./shaders";
+import { MAX_LINKS, MAX_NODES } from "./shaders";
 import { SHOCKS } from "./shock";
 
 export type Uniforms = ReturnType<typeof createUniforms>;
@@ -61,6 +61,11 @@ export function createUniforms() {
     uKept: { value: list(MAX_NODES, () => new THREE.Vector3(0, 0, 1)) },
     /** 1: what lies on the water turns as one slow spiral. See whirl.ts. */
     uWhirl: { value: 0 },
+    /** The pulse after an outage: seconds since it started, and its strength. See heart.ts. */
+    uBeat: { value: new THREE.Vector2() },
+    /** Seconds until it is at each shape, and at both ends of each connection. */
+    uReach: { value: list(MAX_NODES, () => 0) },
+    uEnds: { value: list(MAX_LINKS, () => new THREE.Vector2(99, 99)) },
     /** The share of a fallen shape that a hand has put back into its outline. */
     uMend: { value: list(MAX_NODES, () => 0) },
     /**
