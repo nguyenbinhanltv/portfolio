@@ -11,6 +11,7 @@ describe("a scene in an address", () => {
         autoscale: false,
         limit: true,
         bypass: ["mqtt"],
+        budget: 24,
         backoff: ["job-queue"],
         breaker: ["rabbitmq"],
         fallback: ["sns-events"],

@@ -10,16 +10,19 @@ import { hourOf } from "../hall/sky";
 import {
   advance,
   canMend,
+  canSqueeze,
+  carries,
   createWorld,
   failOver,
   fallbackOf,
+  GIVES_WAY,
   hasStandby,
   hasten,
-  GIVES_WAY,
   isOverloaded,
-  shutDown,
-  STEP,
   nextConnection,
+  shutDown,
+  squeeze,
+  STEP,
   toggleOutage,
   wake,
   type Controls,
@@ -76,6 +79,9 @@ let looked = false;
 let rode = false;
 let poured = false;
 let mended = false;
+let squeezed = false;
+/** Whether the pointer is on the calls that wait, rather than on the queue they belong to. */
+let onKnot = false;
 /** The load that a visitor makes by holding a screen. */
 const pour = new Pour();
 /** Records what happens, and shows the last outage again. */
@@ -203,6 +209,19 @@ function press(id: string | undefined): void {
   readout();
 }
 
+/**
+ * What a click on the calls that wait does: it leaves as many of them as the service can carry once it is
+ * back, or lets everyone in again. Holding them does the same slowly, to find out how many that are.
+ */
+function pinch(id: string): void {
+  if (!world) return;
+  const s = world.nodes[id]!;
+  s.budget = s.budget > 0 ? 0 : carries(world.def, id);
+  squeezed = true;
+  record();
+  readout();
+}
+
 /** What the visitor did, as the end of an address that shows the same to someone else. */
 function sceneNow({ def, nodes }: World): string {
   const which = (test: (s: World["nodes"][string]) => boolean) =>
@@ -212,6 +231,7 @@ function sceneNow({ def, nodes }: World): string {
     load: pour.rest ?? controls.load,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
     bypass: which((s) => s.bypassed && !s.backoff && !s.breaker),
+    budget: Math.round(Math.max(...def.nodes.map((n) => nodes[n.id]!.budget)) * JOBS_PER_UNIT),
     backoff: which((s) => s.backoff && !s.breaker),
     breaker: which((s) => s.breaker && !s.fallback),
     fallback: which((s) => s.fallback),
@@ -287,6 +307,7 @@ function play(scene: Scene, seconds = 0): void {
       s.fallback !== fallback
     )
       reconnect(id);
+    if (bypassed && !backoff) s.budget = scene.budget / JOBS_PER_UNIT;
   }
   const named = (names: string[]) =>
     nodes
@@ -325,7 +346,7 @@ const time = (seconds: number) =>
 
 function trace(id: string | undefined): void {
   // Up close every shape is somewhere else.
-  if (id === traced || hall?.inside || hall?.pouring || hall?.recalled) return;
+  if (id === traced || hall?.inside || hall?.pouring || hall?.recalled || hall?.squeezing) return;
   traced = id;
   near = id && world ? neighbours(world.def, id) : new Set();
   hall?.trace(id);
@@ -333,10 +354,16 @@ function trace(id: string | undefined): void {
   readout();
 }
 
-/** The node a pointer event means: a name, or the shape itself. */
+/** The queue whose waiting calls a pointer event means. */
+const knotOf = (e: MouseEvent) =>
+  e.target === canvas && !replay && !document.body.classList.contains("reading")
+    ? hall?.knotAt(e.clientX, e.clientY)
+    : undefined;
+
+/** The node a pointer event means: a name, the shape itself, or the calls that wait in place of it. */
 function nodeOf(e: MouseEvent): string | undefined {
   if (document.body.classList.contains("reading")) return undefined;
-  if (e.target === canvas) return hall?.nodeAt(e.clientX, e.clientY);
+  if (e.target === canvas) return knotOf(e) ?? hall?.nodeAt(e.clientX, e.clientY);
   return (e.target as Element).closest?.<HTMLElement>("#labels button")?.dataset.id;
 }
 
@@ -377,9 +404,11 @@ function drawLabels(def: SystemDef): void {
       button.ariaDescription =
         n.kind === "client" || n.kind === "device"
           ? "Hold to send more and more requests"
-          : opens(n.kind) || n.kind === "queue"
+          : opens(n.kind)
             ? "Hold to look inside"
-            : null;
+            : n.kind === "queue"
+              ? "Hold to look inside, or to let fewer calls retry"
+              : null;
       return button;
     }),
   );
@@ -405,7 +434,7 @@ function readout(onPaper = false): void {
   const { success, latency, waiting, instances, def, nodes } = world;
   const riding = hall?.riding;
   const inside = hall?.inside;
-  document.body.classList.toggle("riding", !!riding || !!inside);
+  document.body.classList.toggle("riding", !!riding || !!inside || !!hall?.squeezing);
   metric(
     "success",
     `${(success * 100).toFixed(success > 0.9995 ? 0 : 1)}%`,
@@ -456,7 +485,17 @@ function readout(onPaper = false): void {
             : "put the queue back";
     else if (s.bypassed) {
       const again = Math.round(s.again * JOBS_PER_UNIT);
-      if (traced === n.id) note = s.backoff ? "add a breaker" : "add backoff";
+      const most = Math.round(s.budget * JOBS_PER_UNIT);
+      const grip = (traced === n.id && onKnot) || (touch && !onPaper && !replay);
+      if (hall?.squeezing === n.id) note = `${most || again} may retry`;
+      else if (grip && !squeezed && canSqueeze(s)) note = `hold to squeeze, ${again}`;
+      else if (traced === n.id && onKnot)
+        note = most
+          ? "let all retry"
+          : `let ${Math.round(carries(def, n.id) * JOBS_PER_UNIT)} retry`;
+      else if (traced === n.id) note = s.backoff ? "add a breaker" : "add backoff";
+      else if (most && again > 1) note = `${again} of ${most} may retry`;
+      else if (most) note = `${most} may retry`;
       else if (s.next > 0) note = `next try in ${Math.ceil(s.next)} s`;
       else if (again > 1) note = `${again} retrying`;
       else note = s.backoff ? "backoff on" : "bypassed";
@@ -496,9 +535,11 @@ function readout(onPaper = false): void {
         ? inside !== n.id
         : hall?.subject
           ? hall.subject !== n.id
-          : traced && !hall?.pouring
-            ? !near.has(n.id)
-            : focus.length > 0 && !focus.includes(n.id);
+          : hall?.squeezing
+            ? !neighbours(def, hall.squeezing).has(n.id)
+            : traced && !hall?.pouring
+              ? !near.has(n.id)
+              : focus.length > 0 && !focus.includes(n.id);
     const far = !apart ? "" : hall?.subject ? "gone" : "far";
     // In the first close-up nothing else calls for attention, not even trouble.
     const alarm = hot && far !== "gone";
@@ -555,6 +596,7 @@ function live(seconds: number): void {
   const load = pour.step(seconds);
   if (load !== undefined && load !== controls.load) setLoad(load);
   if (hall?.mending) hasten(world, hall.mending, seconds);
+  if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
   const before = tape?.incident;
   tape?.record(seconds, controls);
@@ -867,6 +909,11 @@ const wasHeld = holding(
         return true;
       }
       if (world && canMend(world.nodes[id]!)) return (mended = !!hall?.mend(id));
+      if (hall?.squeeze(id)) {
+        squeezed = true;
+        readout();
+        return true;
+      }
       if (!hall?.enter(id)) return false;
       looked = true;
       readout();
@@ -875,7 +922,14 @@ const wasHeld = holding(
   },
   () => {
     if (hall?.drafting) return hall.finish();
+    const id = hall?.squeezing;
     hall?.leave();
+    if (id && world) {
+      // Whole jobs, so that the address says the same.
+      const s = world.nodes[id]!;
+      s.budget = Math.round(s.budget * JOBS_PER_UNIT) / JOBS_PER_UNIT;
+      record();
+    }
     readout();
   },
 );
@@ -887,13 +941,20 @@ const wasDrag = turning(
 );
 for (const surface of [labels, canvas])
   surface.addEventListener("click", (e) => {
-    if (!wasHeld() && (surface === labels || !wasDrag())) press(nodeOf(e));
+    if (wasHeld() || (surface === canvas && wasDrag())) return;
+    const knot = knotOf(e);
+    if (knot) pinch(knot);
+    else press(nodeOf(e));
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {
   if (e.pointerType === "touch") return;
   // The hand holds the hall now, not a shape.
-  trace(document.documentElement.matches(".turning") ? undefined : nodeOf(e));
+  const free = !document.documentElement.matches(".turning");
+  const was = onKnot;
+  onKnot = free && knotOf(e) !== undefined;
+  trace(free ? nodeOf(e) : undefined);
+  if (was !== onKnot) readout();
 });
 document.documentElement.addEventListener("pointerleave", () => trace(undefined));
 labels.addEventListener("focusin", (e) => {

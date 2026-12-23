@@ -9,8 +9,12 @@ export const HALL_FILES = {
   tLeaves: "leaves.webp",
 } as const;
 
-/** What a phone gets instead: a sixth of the largest picture, which also takes a quarter of the memory. */
+/** What a phone gets instead: a third of the bytes, and a quarter of the memory. */
 export const SMALL_FILES: Partial<Record<HallFile, string>> = {
+  tCool: "light-cool-small.webp",
+  tWarm: "light-warm-small.webp",
+  tHolo: "light-holo-small.webp",
+  tLeaves: "leaves-small.webp",
   tConcrete: "concrete-small.webp",
 };
 

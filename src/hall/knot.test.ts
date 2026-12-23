@@ -52,6 +52,23 @@ it.each([false, true])("comes undone when a breaker is fitted (still: %s)", (sti
   expect(knot.mesh.visible).toBe(false);
 });
 
+it.each([false, true])("shows how many the service can carry (still: %s)", (still) => {
+  const { world, knot, play } = storm(still);
+  expect(knot.ring.visible).toBe(false);
+  toggleOutage(world, "work");
+  play(5);
+  const [small, large] = [2, 6].map(
+    (size) => ((world.nodes.bull!.budget = size), play(1.5), knot.place.w),
+  );
+  expect(knot.ring.visible).toBe(true);
+  expect(large).toBeGreaterThanOrEqual(small!);
+  expect(knot.reachable).toBe(findSystem("warranty").nodes.findIndex((n) => n.id === "bull"));
+  // Callers who back off come in a few at a time, however many they are.
+  world.nodes.bull!.backoff = true;
+  play(1);
+  expect([knot.ring.visible, knot.reachable]).toEqual([false, undefined]);
+});
+
 it("is no bigger than its full size", () => {
   expect(sizeOf(0)).toBe(0);
   expect(sizeOf(1000)).toBeLessThanOrEqual(1);
