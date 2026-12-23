@@ -9,6 +9,8 @@ import {
   HANDOVER,
   hasStandby,
   isOverloaded,
+  FIRST_PAUSE,
+  LONGEST_PAUSE,
   nextConnection,
   OUTAGE_SECONDS,
   RESTORE,
@@ -264,7 +266,8 @@ describe("callers that try again", () => {
     return { falls, most, w };
   };
   const bare = (w: World) => nextConnection(w, w.def.nodes.find((n) => n.kind === "queue")!.id);
-  const guarded = (w: World) => (bare(w), bare(w));
+  const patient = (w: World) => (bare(w), bare(w));
+  const guarded = (w: World) => (patient(w), bare(w));
 
   it("run a service over that is back too soon, and more often under more load", () => {
     expect([1, 2, 6].map((load) => storm(load, bare).falls)).toEqual([0, 1, 2]);
@@ -285,6 +288,36 @@ describe("callers that try again", () => {
     }
   });
 
+  it.each(["warranty", "pinbus", "vitachain"])("%s: do no harm if they back off", (slug) => {
+    for (const load of [2, 6, 10]) {
+      const { falls, w } = storm(load, patient, slug);
+      expect(falls).toBe(0);
+      expect(w.success).toBeGreaterThan(0.99);
+    }
+  });
+
+  it("wait twice as long after every try, but never longer than the longest pause", () => {
+    const w = createWorld(findSystem("warranty"));
+    patient(w);
+    run(w, 4, 2);
+    expect(w.nodes.bull!.pause).toBe(0);
+    toggleOutage(w, "work");
+    w.nodes.work!.down = 40;
+    const pauses: number[] = [];
+    for (let i = 0; i < 60 * 30; i++) {
+      step(w, { load: 4, autoscale: true });
+      const { pause, next } = w.nodes.bull!;
+      if (pause !== pauses.at(-1)) pauses.push(pause);
+      expect(next).toBeGreaterThan(0);
+      expect(next).toBeLessThanOrEqual(pause);
+    }
+    expect(pauses).toEqual([FIRST_PAUSE, 2, 4, LONGEST_PAUSE]);
+    // Far fewer calls on the line than there are callers.
+    const line = w.def.links.findIndex((l) => l.to === "work");
+    expect(w.nodes.bull!.again).toBeGreaterThan(5);
+    expect(w.flow[line]!).toBeLessThan(w.nodes.bull!.again / 2);
+  });
+
   it("stop when a breaker is fitted in the middle of it", () => {
     const w = createWorld(findSystem("warranty"));
     bare(w);
@@ -292,7 +325,7 @@ describe("callers that try again", () => {
     toggleOutage(w, "work");
     run(w, 6, 6);
     expect(w.nodes.bull!.again).toBeGreaterThan(5);
-    bare(w);
+    patient(w);
     run(w, 6, 3.5);
     expect(w.nodes.bull!.again).toBeLessThan(0.05);
     run(w, 6, 6);
@@ -304,7 +337,7 @@ describe("callers that try again", () => {
 describe("a fallback behind the breaker", () => {
   const ready = (slug = "warranty", queue = "bull") => {
     const w = createWorld(findSystem(slug));
-    for (let i = 0; i < 3; i++) nextConnection(w, queue);
+    for (let i = 0; i < 4; i++) nextConnection(w, queue);
     run(w, 2, 4);
     return w;
   };
@@ -358,28 +391,27 @@ describe("a fallback behind the breaker", () => {
 describe("a circuit breaker on the direct call", () => {
   const guarded = (slug = "warranty", queue = "bull") => {
     const w = createWorld(findSystem(slug));
-    nextConnection(w, queue);
-    nextConnection(w, queue);
+    for (let i = 0; i < 3; i++) nextConnection(w, queue);
     run(w, 2, 4);
     return w;
   };
 
   const connections = (slug: string, queue: string) => {
     const w = createWorld(findSystem(slug));
-    return Array.from({ length: 5 }, () => {
-      const { bypassed, breaker, fallback } = w.nodes[queue]!;
+    return Array.from({ length: 6 }, () => {
+      const { bypassed, backoff, breaker, fallback } = w.nodes[queue]!;
       nextConnection(w, queue);
-      return +bypassed + +breaker + +fallback;
+      return +bypassed + +backoff + +breaker + +fallback;
     });
   };
 
-  it("comes after the queue and the bare call, then a store helps out, then the queue is back", () => {
-    expect(connections("warranty", "bull")).toEqual([0, 1, 2, 3, 0]);
+  it("comes after the bare call and callers that back off, then a store helps out", () => {
+    expect(connections("warranty", "bull")).toEqual([0, 1, 2, 3, 4, 0]);
   });
 
   it("has nothing to fall back on where the caller keeps no data", () => {
     expect(fallbackOf(findSystem("pinbus"), "mqtt")).toBeUndefined();
-    expect(connections("pinbus", "mqtt")).toEqual([0, 1, 2, 0, 1]);
+    expect(connections("pinbus", "mqtt")).toEqual([0, 1, 2, 3, 0, 1]);
   });
 
   it("costs nothing on a good day", () => {
@@ -625,7 +657,7 @@ describe("a store that answers for a service", () => {
   ] as const;
   const play = (slug: string, queue: string, load: number, limit = false) => {
     const w = createWorld(findSystem(slug));
-    for (let i = 0; i < 3; i++) nextConnection(w, queue);
+    for (let i = 0; i < 4; i++) nextConnection(w, queue);
     const go = (seconds: number, on = limit) => {
       for (let i = 0; i < seconds * 60; i++) step(w, { load, autoscale: true, limit: on });
     };

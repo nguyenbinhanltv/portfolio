@@ -11,6 +11,8 @@ export interface Scene {
   limit: boolean;
   /** Names of the queues that are left out. */
   bypass: string[];
+  /** The same, with callers that wait longer after every failed try. */
+  backoff: string[];
   /** Names of the queues with a direct call and a circuit breaker in their place. */
   breaker: string[];
   /** The same, with a store to fall back on. */
@@ -31,6 +33,7 @@ export const STANDARD: Scene = {
   autoscale: true,
   limit: false,
   bypass: [],
+  backoff: [],
   breaker: [],
   fallback: [],
   down: [],
@@ -48,9 +51,17 @@ const listOf = (text: string | null) => text?.split(",").filter(Boolean) ?? [];
 export function readScene(hash: string): Scene | undefined {
   const said = new URLSearchParams(hash.replace(/^#/, ""));
   if (
-    !["load", "autoscale", "limit", "bypass", "breaker", "fallback", "down", "standby"].some(
-      (key) => said.has(key),
-    )
+    ![
+      "load",
+      "autoscale",
+      "limit",
+      "bypass",
+      "backoff",
+      "breaker",
+      "fallback",
+      "down",
+      "standby",
+    ].some((key) => said.has(key))
   )
     return undefined;
   const [first] = said;
@@ -60,6 +71,7 @@ export function readScene(hash: string): Scene | undefined {
     autoscale: said.get("autoscale") !== "off",
     limit: said.get("limit") === "on",
     bypass: listOf(said.get("bypass")),
+    backoff: listOf(said.get("backoff")),
     breaker: listOf(said.get("breaker")),
     fallback: listOf(said.get("fallback")),
     down: listOf(said.get("down")),
@@ -69,12 +81,14 @@ export function readScene(hash: string): Scene | undefined {
 
 /** The reverse. Empty when everything is as it was. */
 export function writeScene(scene: Scene): string {
-  const { section, load, autoscale, limit, bypass, breaker, fallback, down, standby } = scene;
+  const { section, load, autoscale, limit, bypass, backoff, breaker, fallback, down, standby } =
+    scene;
   const parts = [
     load !== STANDARD.load && `load=${load}`,
     !autoscale && "autoscale=off",
     limit && "limit=on",
     bypass.length > 0 && `bypass=${bypass.join(",")}`,
+    backoff.length > 0 && `backoff=${backoff.join(",")}`,
     breaker.length > 0 && `breaker=${breaker.join(",")}`,
     fallback.length > 0 && `fallback=${fallback.join(",")}`,
     down.length > 0 && `down=${down.join(",")}`,

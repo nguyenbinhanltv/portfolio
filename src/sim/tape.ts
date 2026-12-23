@@ -33,7 +33,10 @@ const FIELDS = [
   "coldFor",
   "failing",
   "overrun",
+  "pause",
+  "next",
   "bypassed",
+  "backoff",
   "breaker",
   "fallback",
 ] as const satisfies readonly (keyof NodeState)[];
@@ -56,6 +59,12 @@ function write(row: Row, at: number, world: World, now: Settings): void {
     row[at++] = value;
 }
 
+/** Whether it is on or off, rather than a number. */
+const isSwitch = (
+  field: (typeof FIELDS)[number],
+): field is "bypassed" | "backoff" | "breaker" | "fallback" =>
+  field === "bypassed" || field === "backoff" || field === "breaker" || field === "fallback";
+
 /** Puts a moment back into the world. `t` is the share of the way from row `a` to row `b`. */
 function read(row: Row, a: number, b: number, t: number, world: World): Settings {
   const take = () => row[(b++, a++)]!;
@@ -68,7 +77,7 @@ function read(row: Row, a: number, b: number, t: number, world: World): Settings
   for (const { id } of world.def.nodes) {
     const node = world.nodes[id]!;
     FIELDS.forEach((field, i) => {
-      if (field === "bypassed" || field === "breaker" || field === "fallback") {
+      if (isSwitch(field)) {
         const on = take() > 0;
         rewired ||= field === "bypassed" && on !== node.bypassed;
         node[field] = on;

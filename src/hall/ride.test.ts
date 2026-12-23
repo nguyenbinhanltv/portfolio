@@ -137,7 +137,7 @@ describe("a ride along a request", () => {
 
   it("hears at once from an open breaker that nobody is there", () => {
     const { world, ride, run } = setOff("warranty", "portal", ["bull"]);
-    nextConnection(world, "bull");
+    for (let i = 0; i < 2; i++) nextConnection(world, "bull");
     toggleOutage(world, "work");
     // Long enough for the breaker to open, before the request gets to the API.
     advance(world, { load: 2, autoscale: true }, 1);
@@ -149,8 +149,7 @@ describe("a ride along a request", () => {
 
   it("gets the last answer from a store, once there is one to fall back on", () => {
     const { world, ride, run } = setOff("warranty", "portal", ["bull"]);
-    nextConnection(world, "bull");
-    nextConnection(world, "bull");
+    for (let i = 0; i < 3; i++) nextConnection(world, "bull");
     toggleOutage(world, "work");
     advance(world, { load: 2, autoscale: true }, 1);
     advance(world, { load: 2, autoscale: true }, 0.5);

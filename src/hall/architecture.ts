@@ -40,7 +40,7 @@ attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
 uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
-uniform vec2 uSear;
+uniform vec2 uSear, uPause[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
 uniform float uMend[${MAX_NODES}];
@@ -110,7 +110,7 @@ void main() {
   }
   // A queue that is left out: its rings are pulled into one hard line between the services on both
   // sides. One ring stays around it as a collar, in the place where the queue was.
-  float cable = 0., contact = 0., behind = 0., jump = 0.;
+  float cable = 0., contact = 0., behind = 0., jump = 0., ring = -1.;
   vec3 side = vec3(0.);
   vec4 breaker = uBreak[k];
   if (uCable[k] > 0.) {
@@ -125,6 +125,19 @@ void main() {
     float t = contact > 0. ? 1. - behind : fract(u * 1.9999);
     vec3 line = behind < .5 ? arc(uBefore[k], c, t * (1. - gap.x)) : arc(c, uAfter[k], mix(gap.y, 1., t));
     line += side * mix(.022, uTall[k] * mix(.27, .22 * mix(1., sqrt(aSeed.x), .8), breaker.x), contact);
+    if (uPause[k].x > 0. && aSeed.w > .19 && aSeed.w < .38) {
+      // Callers that back off: four rings toward the service, each twice as far away as the one before,
+      // like the pauses between their tries.
+      ring = floor(aSeed.z * 3.999);
+      line = arc(c, uAfter[k], .10 + .066 * exp2(ring));
+      // Across the cable, but always turned halfway toward the visitor, or they would look like knots.
+      vec3 see = normalize(cameraPosition - c), way = normalize(uAfter[k] - c);
+      vec3 along = normalize(way - see * dot(way, see)) * .86 + see * .5;
+      vec3 over = normalize(cross(along, vec3(.3, .9, .1)));
+      side = over * cos(aSeed.y * 6.2832) + cross(along, over) * sin(aSeed.y * 6.2832);
+      line += side * uTall[k] * mix(.025, .13 + .035 * ring, uPause[k].x) * mix(1., sqrt(aSeed.x), .25);
+      behind = 1.;
+    }
     if (breaker.z > .01 && aSeed.w > .16 && aSeed.w < .19) {
       // The spark from plate to plate, on a new crooked way many times a second.
       jump = breaker.z;
@@ -342,6 +355,12 @@ void main() {
   // Beyond an open breaker the cable carries nothing. Its plates glow, and the spark is blue.
   col *= 1. - .8 * cable * breaker.y * behind;
   col = mix(col, vec3(1., .30, .06) * (.3 + aSeed.x), .85 * cable * contact * breaker.y);
+  // The ring that stands for the present pause is lit, and goes out as the time runs down.
+  if (ring >= 0.) {
+    float run = uPause[k].y - ring;
+    float light = run < 0. ? .35 : run < 1. ? .6 + 3.4 * (1. - run) : .9;
+    col = mix(col, vec3(.62, .82, 1.) * light * (.4 + .8 * aSeed.x), .9 * cable * uPause[k].x);
+  }
   // A store answers: the near plate and the cable to the caller carry its blue.
   col = mix(col, vec3(.16, .46, 1.) * (.5 + 1.6 * aSeed.x), .85 * cable * breaker.w * (1. - behind) * (1. - jump));
   col = mix(col, vec3(1.6, 2.2, 3.2), cable * jump);
@@ -679,6 +698,7 @@ export class Architecture {
       this.uniforms.uTall.value[i] = HEIGHT[n.kind] * nodeScale(layout);
       this.uniforms.uCable.value[i] = 0;
       this.uniforms.uBreak.value[i]!.set(0, 0, 0, 0);
+      this.uniforms.uPause.value[i]!.set(0, -1);
       if (n.kind !== "queue") return;
       this.uniforms.uBefore.value[i]!.copy(centre.get(def.links.find((l) => l.to === n.id)!.from)!);
       this.uniforms.uAfter.value[i]!.copy(centre.get(def.links.find((l) => l.from === n.id)!.to)!);

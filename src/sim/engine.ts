@@ -17,6 +17,11 @@ export interface NodeState {
   coldFor: number;
   /** A queue that is left out. Whoever sent it work now calls the service behind it, and waits. */
   bypassed: boolean;
+  /** Whether callers wait longer after every failed try, instead of asking again and again. */
+  backoff: boolean;
+  /** Seconds between their last try and the next, and how many of them are left. */
+  pause: number;
+  next: number;
   /** Whether a circuit breaker guards the direct call that took the place of the queue. */
   breaker: boolean;
   /** Whether the caller falls back on a store, while the breaker keeps it from the service. */
@@ -109,6 +114,13 @@ export const RETRY = 3;
 const PATIENCE = [6, 2, 1];
 /** Seconds between two tries of the same call. */
 const TRY_EVERY = 2;
+/** Seconds until callers who back off try once more. Each time it takes twice as long. */
+export const FIRST_PAUSE = 1;
+export const LONGEST_PAUSE = 8;
+/** None of them comes at the same moment: seconds in which most have found their turn. */
+const SPREAD = 2.5;
+/** They only get in while the service has this share of its time left, or they wait once more. */
+const SPARE = 0.95;
 /** Seconds in which most of the waiting calls reach a service that is back. */
 const RUSH = 0.5;
 /** With this many seconds of work before the door, a service that has just started falls again. */
@@ -203,6 +215,9 @@ const freshNode = (n: SystemNode): NodeState => ({
   hotFor: 0,
   coldFor: 0,
   bypassed: false,
+  backoff: false,
+  pause: 0,
+  next: 0,
   breaker: false,
   fallback: false,
   served: 0,
@@ -288,8 +303,9 @@ export function toggleBypass(world: World, id: string): void {
   const queue = world.nodes[id];
   if (!queue) return;
   queue.bypassed = !queue.bypassed;
-  queue.breaker = queue.fallback = false;
+  queue.backoff = queue.breaker = queue.fallback = false;
   queue.queued = queue.open = queue.failing = queue.again = queue.served = queue.age = 0;
+  queue.pause = queue.next = 0;
   recouple(world);
 }
 
@@ -304,12 +320,13 @@ export function fallbackOf({ nodes, links }: SystemDef, queue: string): string |
 }
 
 /**
- * The ways to connect two services, one after another: with a queue, with a direct call, with a direct
- * call behind a circuit breaker, and with the last answers from a store on top of that.
+ * The ways to connect two services, one after another: with a queue, with a direct call, with callers
+ * that back off, behind a circuit breaker, and with the last answers from a store on top of that.
  */
 export function nextConnection(world: World, id: string): void {
   const queue = world.nodes[id];
-  if (queue?.bypassed && !queue.breaker) queue.breaker = true;
+  if (queue?.bypassed && !queue.backoff && !queue.breaker) queue.backoff = true;
+  else if (queue?.bypassed && !queue.breaker) queue.breaker = true;
   else if (queue?.breaker && !queue.fallback && fallbackOf(world.def, id)) queue.fallback = true;
   else toggleBypass(world, id);
 }
@@ -331,6 +348,32 @@ function guard(s: NodeState, gone: boolean, dt: number): void {
 }
 
 /**
+ * The same callers, but each waits twice as long after every try, and a random bit on top. The service
+ * comes back to a few of them at a time, as many as it has room for.
+ */
+function backOff(s: NodeState, reader: NodeState, capacity: number, dt: number): void {
+  s.again *= Math.exp(-dt / PATIENCE[0]!);
+  s.failing = 0;
+  if (reader.down > 0) {
+    s.again += s.throughput * dt;
+    s.next -= dt;
+    if (s.next > 0) return;
+    s.pause = s.pause > 0 ? Math.min(LONGEST_PAUSE, s.pause * 2) : FIRST_PAUSE;
+    s.next = s.pause;
+    return;
+  }
+  s.next = 0;
+  const room = Math.max(0, SPARE * reader.instances * capacity - s.throughput) * dt;
+  const turn = Math.min(room, s.again * (1 - Math.exp(-dt / SPREAD)));
+  s.again -= turn;
+  reader.queued += turn;
+  if (s.again <= 0.1) reader.overrun = s.pause = s.next = 0;
+}
+
+/** Tries per second of the calls that wait at this place for another go. */
+const triesOf = ({ again, pause }: NodeState) => again / (pause || TRY_EVERY);
+
+/**
  * Without a breaker every caller whose call failed tries again. While the service is down they pile up
  * at its door, and once it is back they all come in together. If they are too many, it falls again.
  */
@@ -338,8 +381,11 @@ function retry(s: NodeState, reader: NodeState, capacity: number, dt: number): v
   if (s.breaker) {
     // Told at once that nobody is there, the callers stop.
     s.again *= Math.exp(-dt / 0.35);
+    s.pause = s.next = 0;
     return;
   }
+  if (s.backoff) return backOff(s, reader, capacity, dt);
+  s.pause = s.next = 0;
   s.again *= Math.exp(-dt / PATIENCE[reader.overrun]!);
   if (reader.down > 0) {
     s.again += s.throughput * dt;
@@ -522,11 +568,10 @@ export function step(world: World, { load, autoscale, limit }: Controls, dt = ST
       const flow = doors[index] ? asked * share : asked;
       world.refused[index] = asked - flow;
       // An open breaker turns the call away before it leaves the caller.
-      const { open, again } = nodes[link.to]!;
-      const refused = open > 0;
+      const refused = nodes[link.to]!.open > 0;
       if (s.bypassed) retry(s, nodes[link.to]!, reader.capacity, dt);
       // Every try is traffic.
-      world.flow[index] = refused ? 0 : flow + (again + s.again) / TRY_EVERY;
+      world.flow[index] = refused ? 0 : flow + triesOf(nodes[link.to]!) + triesOf(s);
       if (refused) refuse(link.to, flow);
       else if (gone && nodes[link.to]!.down > 0) refuse(n.id, flow);
       else arriving[link.to]! += flow;

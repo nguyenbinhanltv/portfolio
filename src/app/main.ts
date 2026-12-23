@@ -28,6 +28,7 @@ import {
 import { Replay } from "../sim/replay";
 import { LEAD, Tape, type Settings } from "../sim/tape";
 import { holding } from "./holding";
+import { openAhead } from "./ahead";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { Pour } from "./pour";
@@ -186,7 +187,7 @@ function reconnect(id: string): void {
 
 /**
  * Clicking where requests start follows one. Clicking a queue leaves it out, to see what it is good
- * for, then puts a circuit breaker in its place, then one with a store to fall back on, then the queue
+ * for, then lets the callers back off, then puts a circuit breaker in its place, then one with a store to fall back on, then the queue
  * again. Clicking any other shape takes it down, and a store that is down hands over to its standby.
  */
 function press(id: string | undefined): void {
@@ -210,7 +211,8 @@ function sceneNow({ def, nodes }: World): string {
     ...controls,
     load: pour.rest ?? controls.load,
     section: current?.id === "top" ? "" : (current?.id ?? ""),
-    bypass: which((s) => s.bypassed && !s.breaker),
+    bypass: which((s) => s.bypassed && !s.backoff && !s.breaker),
+    backoff: which((s) => s.backoff && !s.breaker),
     breaker: which((s) => s.breaker && !s.fallback),
     fallback: which((s) => s.fallback),
     // One that was just brought back is up at the next step.
@@ -275,9 +277,15 @@ function play(scene: Scene, seconds = 0): void {
     const falls = scene.fallback.includes(nameOf(label));
     const fallback = falls && !!fallbackOf(world.def, id);
     const breaker = falls || scene.breaker.includes(nameOf(label));
-    const bypassed = breaker || scene.bypass.includes(nameOf(label));
+    const backoff = breaker || scene.backoff.includes(nameOf(label));
+    const bypassed = backoff || scene.bypass.includes(nameOf(label));
     const s = world.nodes[id]!;
-    while (s.bypassed !== bypassed || s.breaker !== breaker || s.fallback !== fallback)
+    while (
+      s.bypassed !== bypassed ||
+      s.backoff !== backoff ||
+      s.breaker !== breaker ||
+      s.fallback !== fallback
+    )
       reconnect(id);
   }
   const named = (names: string[]) =>
@@ -448,7 +456,10 @@ function readout(onPaper = false): void {
             : "put the queue back";
     else if (s.bypassed) {
       const again = Math.round(s.again * JOBS_PER_UNIT);
-      note = traced === n.id ? "add a breaker" : again > 1 ? `${again} retrying` : "bypassed";
+      if (traced === n.id) note = s.backoff ? "add a breaker" : "add backoff";
+      else if (s.next > 0) note = `next try in ${Math.ceil(s.next)} s`;
+      else if (again > 1) note = `${again} retrying`;
+      else note = s.backoff ? "backoff on" : "bypassed";
     } else if (
       riding?.done !== undefined &&
       riding.answers < riding.route.indexOf(n.id) &&
@@ -504,9 +515,11 @@ function readout(onPaper = false): void {
               ? !s.fallback && fallbackOf(def, n.id)
                 ? `Fall back on the last answers in place of ${n.label}`
                 : `Put ${n.label} back`
-              : s.bypassed
+              : s.backoff
                 ? `Add a circuit breaker in place of ${n.label}`
-                : `Bypass ${n.label}`
+                : s.bypassed
+                  ? `Let callers back off in place of ${n.label}`
+                  : `Bypass ${n.label}`
             : `Take ${n.label} down`,
     );
     put(button.lastElementChild!, "textContent", note);
@@ -921,7 +934,12 @@ document.addEventListener("astro:before-preparation", (e) => {
   if (!reducedMotion) root.classList.add("leaving");
   e.loader = async () => {
     const faded = new Promise((done) => setTimeout(done, reducedMotion ? 0 : LEAVE));
-    await Promise.all([loader(), faded]);
+    const load = async () => {
+      const page = e.formData ? undefined : await openAhead(e.to);
+      if (page) e.newDocument = page;
+      else await loader();
+    };
+    await Promise.all([load(), faded]);
     if (e.defaultPrevented || !isNewer(e.newDocument, document)) return;
     // The site was updated during this visit. Astro then lets the browser load the page as a whole.
     e.preventDefault();
