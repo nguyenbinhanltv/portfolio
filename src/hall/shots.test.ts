@@ -6,6 +6,7 @@ import {
   gathered,
   lookBack,
   OPENING,
+  overlook,
   poseFor,
   poseOnPaper,
   Rig,
@@ -204,4 +205,25 @@ it("comes closer for a print than for a page, and stays in the middle", () => {
       expect(paper.shift).toBe(0);
       expect(paper.turn).toBe(page.turn);
     }
+});
+
+describe("the look down on the embers", () => {
+  const wall = 12;
+  const names = [OPENING, ...systems.map((s) => s.slug)];
+
+  it("only starts once they move", () => {
+    const pose = poseFor(at(OPENING), desktop);
+    expect(overlook(pose, 0, "wide")).toBe(pose);
+  });
+
+  it("rises over the basin from every shot, and never sinks", () => {
+    for (const frame of [desktop, phone])
+      for (const name of names) {
+        const pose = poseFor(at(name), frame);
+        const above = overlook(pose, 1, frame.layout);
+        expect(above.height).toBeGreaterThanOrEqual(pose.height);
+        expect(above.height).toBeLessThan(wall);
+        expect(above.look).toBeLessThanOrEqual(pose.look);
+      }
+  });
 });

@@ -73,13 +73,20 @@ def add(values, dtype):
     while len(blob) % 4:
         blob.append(0)
     at = len(blob)
-    blob.extend(steps(a) if a.itemsize == 2 else a.tobytes())
+    # Small numbers column by column: each kind of value compresses best among its own.
+    blob.extend(steps(a) if a.itemsize == 2 else a.reshape(len(a), -1).T.tobytes())
     return [at, a.size]
 
 
-def pack(name, position, corner, extra):
-    """position (n, 3) in web axes, corner (m, 3) triangles, extra {name: (array, dtype)}. Welds and indexes."""
-    rows = np.concatenate([np.round(position * 512)] + [np.asarray(a).reshape(len(position), -1) for a, _ in extra.values()], 1)
+def coarse(a, step):
+    """Only multiples of this. They say the same in fewer bytes, where nobody can see the difference."""
+    return np.round(np.asarray(a) / step) * step
+
+
+def pack(name, position, corner, extra, grain=1):
+    """position (n, 3) in web axes, corner (m, 3) triangles, extra {name: (array, dtype)}. Welds and indexes.
+    grain: positions keep this many 512ths of a metre."""
+    rows = np.concatenate([coarse(position * 512, grain)] + [np.asarray(a).reshape(len(position), -1) for a, _ in extra.values()], 1)
     unique, index = np.unique(rows, axis=0, return_inverse=True)
     # First use order: better for the GPU cache and for gzip.
     order = np.unique(index[corner.ravel()], return_index=True)[1]
@@ -121,7 +128,7 @@ def corners(ob):
 
 for name in ("room", "rig", "floor", "racks"):
     _, p, n, uv, tri = corners(bpy.data.objects[name])
-    extra = {"normal": (np.round(n * 127), np.int8), "light": (np.round(uv["light"] * 65535), np.uint16)}
+    extra = {"normal": (np.round(n * 127), np.int8), "light": (np.minimum(coarse(uv["light"] * 65535, 8), 65535), np.uint16)}
     if name == "racks":
         extra["panel"] = (np.round(uv["panel"] * 512), np.int16)
     pack(name, p, tri, extra)
@@ -129,11 +136,12 @@ for name in ("room", "rig", "floor", "racks"):
 for name in ("metal", "plants"):
     vi, p, n, uv, tri = corners(bpy.data.objects[name])
     lit = np.stack([BAKED[f"{name}_{g}"][vi] / light[g] for g in GROUPS], 1)
-    extra = {"lit": (np.round(np.clip(lit, 0, 1) ** (1 / 3) * 255), np.uint8)}
+    extra = {"lit": (np.minimum(coarse(np.clip(lit, 0, 1) ** (1 / 3) * 255, 4), 255), np.uint8)}
     if name == "plants":
         extra["sprite"] = (np.round(uv["sprite"] * 255), np.uint8)
         extra["leaf"] = (np.round(np.stack([BAKED["plants_tone"][vi], BAKED["plants_sway"][vi]], 1) * 255), np.uint8)
-    pack(name, p, tri, extra)
+    # A leaf may hang 4 mm beside its place. Railings may not, or they would bend.
+    pack(name, p, tri, extra, 4 if name == "plants" else 1)
 
 with open(os.path.join(SITE, "hall.bin"), "wb") as f:
     f.write(blob)

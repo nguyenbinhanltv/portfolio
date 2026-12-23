@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { HallFile } from "./files";
-import { readSteps } from "./steps";
+import { readColumns, readSteps } from "./steps";
 
 /** Written by art/pack.py. Every entry is [byte offset, number of values]. */
 type Span = [at: number, count: number];
@@ -25,6 +25,7 @@ export interface HallAssets {
 type PictureName = "tCool" | "tWarm" | "tHolo" | "tConcrete" | "tLeaves";
 
 const UNITS_PER_METRE = 512;
+type Bytes = Int8ArrayConstructor | Uint8ArrayConstructor;
 
 /** How each packed attribute is stored: type, values per vertex, and the shader's name for it. */
 const LAYOUT = {
@@ -47,7 +48,9 @@ function readPart(data: ArrayBuffer, spans: Record<string, Span>): THREE.BufferG
     if (!span) continue;
     // The GPU wants four-byte steps, so three-byte values are padded.
     const wide = type === Uint16Array || type === Int16Array;
-    const packed = wide ? readSteps(data, span, size, type) : new type(data, ...span);
+    const packed = wide
+      ? readSteps(data, span, size, type)
+      : readColumns(data, span, size, type as Bytes);
     const width = wide ? size : 4;
     const count = packed.length / size;
     const padded = new type(count * width);
