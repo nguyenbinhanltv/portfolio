@@ -1262,3 +1262,113 @@ main::after {
     opacity: var(--dip, 1);
   }
 }
+
+/* Notes are read, so the system steps aside for them. On small screens it stands behind a dark sheet. */
+.note > div {
+  max-width: none;
+  width: min(100%, 620px);
+}
+.live.note {
+  justify-content: flex-start;
+  padding-top: 132px;
+  padding-bottom: 180px;
+  pointer-events: none;
+}
+.note > div {
+  pointer-events: auto;
+}
+.note h1 {
+  text-wrap: balance;
+}
+.note :is(p, li, td) {
+  line-height: 1.65;
+  color: var(--soft);
+}
+.note .tag {
+  margin-bottom: 14px;
+  color: var(--dim);
+}
+.note h2 {
+  margin-top: 52px;
+  font-size: 26px;
+}
+.note :is(p, ul, ol, table) {
+  margin: 16px 0 0;
+}
+.note h1 + p {
+  margin-top: 24px;
+  font-size: 18px;
+  color: var(--ink);
+}
+.note :is(ul, ol) {
+  padding-left: 1.25em;
+  list-style: revert;
+}
+.note li + li {
+  margin-top: 10px;
+}
+.note strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+.note table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.note :is(th, td) {
+  padding: 9px 16px 9px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.note th {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.note code {
+  font-size: 0.9em;
+}
+.noting main::before {
+  opacity: 1;
+  background: #06080aec;
+}
+@media (min-width: 861px) and (min-height: 480px) {
+  .noting main::before {
+    width: 74vw;
+    background: linear-gradient(90deg, #06080af2 58%, #06080ab0 78%, #06080a00);
+  }
+  /* The text ends above the controls. */
+  .note > div {
+    width: min(100%, 47vw, 620px);
+  }
+}
+/* Words scroll away before they reach the controls. */
+.noting .dock::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--edge)) -10px;
+  z-index: -1;
+  background: linear-gradient(90deg, #06080a 60%, #06080a00 80%);
+}
+@media not ((min-width: 861px) and (min-height: 480px)) {
+  .noting .dock {
+    visibility: hidden;
+  }
+  .noting #labels {
+    opacity: 0;
+  }
+}
+@media (min-width: 1600px) and (min-height: 860px) {
+  .note :is(p, li, td) {
+    font-size: 18px;
+  }
+  .note h1 + p {
+    font-size: 20px;
+  }
+  .note > div {
+    width: min(100%, 47vw, 720px);
+  }
+}

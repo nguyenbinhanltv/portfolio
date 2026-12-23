@@ -3,6 +3,7 @@
  * it is made from the content of the site, so it never says more than a reader can see.
  */
 import { credential, experience, profile } from "./profile";
+import type { Note } from "./note";
 import type { Project } from "./project";
 import type { SystemDef } from "./types";
 
@@ -113,6 +114,25 @@ export function projectPage(home: Home, slug: string, project: Project, picture:
     trail(home, ["Lab", "lab/"], [project.title, `lab/${slug}/`]),
   ];
 }
+
+const day = (date: Date) => date.toISOString().slice(0, 10);
+
+export const notePage = (home: Home, { id: slug, data }: Note, changed?: string): Thing[] => [
+  {
+    "@type": "TechArticle",
+    url: `${home}notes/${slug}/`,
+    headline: data.title,
+    description: data.description,
+    image: `${home}share/${data.system}.jpg`,
+    datePublished: day(data.date),
+    // A date of change before the first day would only say that it was drafted earlier.
+    dateModified: changed && changed > day(data.date) ? changed : day(data.date),
+    inLanguage: "en",
+    author: { "@id": id(home, "person") },
+  },
+  author(home),
+  trail(home, ["Notes", "notes/"], [data.title, `notes/${slug}/`]),
+];
 
 /** A page that lists others, in the order a reader finds them. */
 export const listPage = (

@@ -1,0 +1,96 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import { changedFiles } from "../../../scripts/changed.mjs";
+import { dated, published } from "../../content/note";
+import { profile } from "../../content/profile";
+import { listPage, notePage } from "../../content/schema";
+import { findSystem, systems } from "../../content/systems";
+import Page from "../../layouts/Page.astro";
+
+/** The list and its notes. Until the first one is published there is neither. */
+export async function getStaticPaths() {
+  const notes = published(await getCollection("notes"));
+  if (!notes.length) return [];
+  return [
+    { params: { slug: undefined }, props: { notes } },
+    ...notes.map((note) => ({ params: { slug: note.id }, props: { note, notes } })),
+  ];
+}
+interface Props {
+  note?: CollectionEntry<"notes">;
+  notes: CollectionEntry<"notes">[];
+}
+const { note, notes } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const { Content } = note ? await render(note) : { Content: undefined };
+const next = note && notes[(notes.indexOf(note) + 1) % notes.length]!;
+---
+
+{note && Content && (
+  <Page
+    title={note.data.search}
+    description={note.data.description}
+    picture={note.data.system}
+    shows={`the services of the ${findSystem(note.data.system).title}`}
+    about={(home) => notePage(home, note, changedFiles(`src/content/notes/${note.id}.md`))}
+  >
+    <section class="live note" id="top" data-system={note.data.system}>
+      <div>
+        <p class="tag">
+          {profile.name},{" "}
+          <time datetime={note.data.date.toISOString().slice(0, 10)}>{dated(note.data.date)}</time>
+        </p>
+        <h1>{note.data.title}</h1>
+        <Content />
+        <p>
+          The system beside this text:{" "}
+          <a href={`${base}work/${note.data.system}/`}>{findSystem(note.data.system).title}</a>
+        </p>
+      </div>
+    </section>
+    {next && next !== note && (
+      <section class="live slide next" id="next" data-system={next.data.system}>
+        <div>
+          <p class="tag">Next</p>
+          <h2>
+            <a href={`${base}notes/${next.id}/`} data-astro-prefetch="viewport">
+              {next.data.title}
+            </a>
+          </h2>
+        </div>
+      </section>
+    )}
+  </Page>
+)}
+
+{!note && (
+  <Page
+    title="Notes: failures you can try yourself"
+    description="Short notes by An Nguyen on queues, retries, failover and real-time 3D. Each comes with an experiment that runs in the page, and with its numbers."
+    picture={notes[0]!.data.system}
+    shows={`the services of the ${systems[0]!.title}`}
+    about={(home) =>
+      listPage(
+        home,
+        "Notes",
+        "notes/",
+        notes.map(({ id, data }) => [data.title, `notes/${id}/`]),
+      )
+    }
+  >
+    <section class="solid list" id="top" data-view="work" data-system={notes[0]!.data.system}>
+      <div class="wrap">
+        <h1>Notes</h1>
+        <ul class="rows">
+          {notes.map(({ id, data }) => (
+            <li data-system={data.system}>
+              <a href={`${base}notes/${id}/`} data-astro-prefetch="viewport">
+                <span>{data.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  </Page>
+)}

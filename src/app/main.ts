@@ -680,8 +680,8 @@ function viewNow(): View {
     tops.findLastIndex((top) => top <= 0),
   );
   const next = Math.min(stops.length - 1, last + 1);
-  // A list is as long as it needs to be, so the camera waits for its last screen.
-  const long = stops[last]!.matches(".list");
+  // Lists and notes are as long as they need to be, so the camera waits for their last screen.
+  const long = stops[last]!.matches(".list, .note");
   const way = Math.min(tops[next]! - tops[last]!, long ? innerHeight : Infinity);
   const blend = way > 0 ? Math.min(1, Math.max(0, 1 - tops[next]! / way)) : 0;
   if (reducedMotion) {
@@ -726,6 +726,7 @@ function follow(): void {
   document.body.classList.toggle("covered", !stopOf(section));
   document.body.classList.toggle("opening", "opening" in section.dataset);
   document.body.classList.toggle("stepping", section.matches(".step"));
+  document.body.classList.toggle("noting", section.matches(".note"));
   focus = section.dataset.focus?.split(" ").filter(Boolean) ?? [];
   document.body.classList.toggle("inside", section.matches(".inside"));
   hall?.focusOn(focus);
@@ -1012,6 +1013,23 @@ document.addEventListener("click", (e) => {
   play({ ...STANDARD, load, down: target ? [nameOf(target.label)] : [] });
   record();
 });
+/** Where the hall stands beside a note. Elsewhere the text covers it. */
+const beside = matchMedia("(min-width: 861px) and (min-height: 480px)");
+// The experiments of a note play next to its text, if there is room for both.
+document.addEventListener(
+  "click",
+  (e) => {
+    const link = (e.target as Element).closest<HTMLAnchorElement>(".note a[href]");
+    if (!link || !current || !beside.matches || !hall || e.metaKey || e.ctrlKey || e.shiftKey)
+      return;
+    const scene = link.pathname === import.meta.env.BASE_URL && readScene(link.hash);
+    if (!scene || (scene.section || systems[0]!.slug) !== current.dataset.system) return;
+    // Before the router sees the click, which would open the home page for it.
+    e.preventDefault();
+    play(scene, 0.8);
+  },
+  true,
+);
 // Another address in the same page. Entries of the router have a state: going back repeats nothing.
 addEventListener("hashchange", () => {
   if (history.state === null) playAddress(0.8);
