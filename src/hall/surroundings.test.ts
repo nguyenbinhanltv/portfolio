@@ -14,7 +14,10 @@ function building(scale: number): HallAssets {
     return geometry.setIndex([0, 1, 2]);
   };
   const parts = Object.fromEntries(
-    ["room", "rig", "floor", "racks", "metal", "plants"].map((name) => [name, shape()]),
+    ["room", "front", "rig", "floor", "racks", "metal", "plants", "props"].map((name) => [
+      name,
+      shape(),
+    ]),
   );
   return {
     parts,
@@ -76,4 +79,19 @@ it("keeps the last one that was left, and forgets those before it", () => {
   expect(surroundings.group.children).toHaveLength(2);
   expect(surroundings.enter("b")).toBe(true);
   expect(all.c.dispose).not.toHaveBeenCalled();
+});
+
+it("leaves out the wall of the entrance while the camera stands behind it", () => {
+  const { surroundings } = world();
+  const room = surroundings.add("hall", building(1));
+  surroundings.enter("hall");
+  const front = room.getObjectByName("front")!;
+  for (const [z, there] of [
+    [15.1, false],
+    [12.6, true],
+    [-15.1, true],
+  ] as const) {
+    surroundings.seenFrom(new THREE.Vector3(0, 2, z));
+    expect(front.visible).toBe(there);
+  }
 });

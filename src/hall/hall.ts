@@ -30,12 +30,13 @@ import type { HallAssets } from "./assets";
 import { Blaze } from "./blaze";
 import { Charge } from "./charge";
 import { Crowd } from "./crowd";
+import { doorInView, lightDoors } from "./doors";
 import { Floor } from "./floor";
 import { Gates } from "./gates";
 import type { FormName } from "./forms/registry";
 import { Relay } from "./forms/relay";
 import { Cutter } from "./forms/cutter";
-import { Orbit } from "./orbit";
+import { Orbit, walkAround } from "./orbit";
 import { Attention, Pace } from "./pace";
 import { Post } from "./post";
 import {
@@ -49,7 +50,7 @@ import {
   type Quality,
 } from "./quality";
 import { Knot, ringOf } from "./knot";
-import { Lamps } from "./lamps";
+import { Lamps, LAMPS } from "./lamps";
 import { lookInto, OPENS } from "./inside";
 import { Iris } from "./iris";
 import { settle, type Name } from "./names";
@@ -1099,6 +1100,8 @@ export class Hall {
       all[i] = now + (goal - now) * (1 - Math.exp(-dt * 5));
     });
     uTower.value += (gathered(this.view, "about") - uTower.value) * ease;
+    lightDoors(uniforms.uDoors.value, doorInView(this.view), this.options.reducedMotion ? 9 : dt);
+    uniforms.uNear.value = Number(this.layout === "wide" && this.quality.softFocus);
     // The camera is not part of what happened.
     this.moveCamera(real);
     this.focusLens(real);
@@ -1190,6 +1193,9 @@ export class Hall {
     for (const light of [u.uCool.value, u.uBeam.value])
       light.addScaledVector(STORMLIGHT, u.uFlash.value);
     const power = this.sky.lamps * smooth(intro, 3, 4.6) * this.flicker(intro);
+    // Lamps run at full power only at night, and there are no stars before that.
+    u.uNight.value = smooth(this.sky.lamps, 0.92, 1);
+    u.uDeep.value = (smooth(intro, 3.4, 4.6) * this.lamps.powered) / LAMPS;
     u.uWarm.value.copy(LAMPLIGHT).multiplyScalar(power);
     u.uForm.value = THREE.MathUtils.clamp((intro - 2) / 2.6, 0, 1);
     // The harder the system works, the more light it throws on the hall.
@@ -1555,7 +1561,8 @@ export class Hall {
         this.arrival = undefined;
     }
     const goal = this.goal();
-    orbit.step(dt, goal);
+    const around = this.layout === "wide";
+    orbit.step(dt, goal, around);
     if (this.options.reducedMotion) {
       rig.jump(goal);
     } else {
@@ -1569,15 +1576,19 @@ export class Hall {
     const open = 1 - smooth(this.intro, 0.2, 4.2);
     const angle = THREE.MathUtils.degToRad(pose.turn + orbit.turn) - mouse.sx * 0.075;
     const { pan, look, shift, lift } = pose;
+    const high = Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6);
+    const at = around
+      ? walkAround(pose, pose.turn + orbit.turn, high)
+      : { back: pose.back, fov: pose.fov, height: high };
     this.stand(
       {
-        back: pose.back * (1 + open * 0.3),
+        back: at.back * (1 + open * 0.3),
         // The lens gives way under the crowd.
-        fov: pose.fov + open * 8 + this.press * 3,
+        fov: at.fov + open * 8 + this.press * 3,
         ...{ pan, look, shift, lift },
       },
       angle,
-      Math.max(0.6, pose.height + orbit.height + mouse.sy * 0.55 + open * 2.6),
+      at.height,
       -mouse.sx * 0.006 - THREE.MathUtils.clamp(rig.turning * LEAN, -0.02, 0.02),
     );
     this.travel = before.distanceTo(camera.position) / dt;
@@ -1605,6 +1616,7 @@ export class Hall {
       this.height,
     );
     camera.updateMatrixWorld();
+    this.surroundings.seenFrom(camera.position);
   }
 
   /** The lights that fall on the words of the page now. */

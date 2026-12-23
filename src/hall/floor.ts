@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import { HALL_FRAGMENT, SURFACE, surfaceVertex } from "./shaders";
 import { seededRandom } from "./random";
+import { SHAFT_GLSL } from "./shaft";
 import type { Uniforms } from "./uniforms";
 import { BASIN, Water, WATER_GLSL } from "./water";
 import { WHIRL_GLSL } from "./whirl";
@@ -11,6 +12,7 @@ ${HALL_FRAGMENT}
 ${SURFACE}
 ${WATER_GLSL}
 ${WHIRL_GLSL}
+${SHAFT_GLSL}
 uniform sampler2D tReflection;
 uniform vec2 uRes;
 uniform vec3 uOther;
@@ -58,6 +60,11 @@ void main() {
   // The bottom of the basin is flat, so the baked light is right as it is.
   vec3 lit = water > .5 ? lightFrom(bakedAt(vL), vP) + struck(vP, up) : relit(bakedAt(vL), up, bumped);
   vec3 c = albedo * (lit + blaze(vP, bumped) + torch(vP, bumped)) + seen * k;
+  // Clear water: the more one looks down into it, the more of the shaft below comes through.
+  if (water > .5 && uDeep > 0. && window < .99 && uWhirl < .99) {
+    float clear = (1. - fresnel) * (1. - window) * (1. - uWhirl);
+    c += shaftBelow(p, refract(-v, normalize(leaning + vec3(n.x, 0., n.y) * 1.5), .75)) * clear;
+  }
   // A slope that turns the mirrored view upward catches the light overhead: the moon in the oculus,
   // and the ring below it in the colour of the system. Calm water turns nothing, so it stays dark.
   float upward = max(reflect(-v, leaning).y - v.y, 0.);

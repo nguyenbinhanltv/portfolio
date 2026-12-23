@@ -32,6 +32,10 @@ def area(group, at, target, size, watts):
 UPLIGHTS = {-63: 1.0, -45: 0.75, -27: 0.22, -9: 0.5, 9: 0.18, 27: 0.55, 45: 0.35, 63: 0.9, 81: 0.6, -81: 0.6}
 
 
+# The same as in build.py.
+PORTALS = (-18, 36, 54, -54)
+
+
 def build():
     scene = bpy.context.scene
     world = bpy.data.worlds.new("night")
@@ -49,10 +53,20 @@ def build():
     for deg, k in UPLIGHTS.items():
         area("warm", polar(12.0, deg, 0.5), polar(12.75, deg, 5), (0.55, 0.12), 120 * k)
     for deg in range(14, 100, 9):              # strip under the gallery
-        if abs(deg - 36) > 8:
+        if min(abs(deg - p) for p in PORTALS) > 8:
             area("warm", polar(12.6, deg, 5.3), polar(13.3, deg, 0), (1.7, 0.06), 22)
-    area("warm", polar(24.5, 36, 3.7), polar(19, 36, 1.0), (2.6, 0.3), 420)
-    area("warm", polar(17.6, 36, 3.75), polar(17.6, 36, 0), (2.6, 0.1), 60)
+    for deg in PORTALS:
+        area("warm", polar(24.5, deg, 3.7), polar(19, deg, 1.0), (2.6, 0.3), 420)
+        area("warm", polar(17.6, deg, 3.75), polar(17.6, deg, 0), (2.6, 0.1), 60)
+    for deg, k in ((135, 0.5), (153, 0.3), (207, 0.45), (225, 0.6)):       # the pillars beside the gate
+        area("warm", polar(13.75, deg, 0.5), polar(14.3, deg, 5), (0.55, 0.12), 120 * k)
+        side = 9 if deg < 180 else -9
+        area("warm", polar(13.7, deg - side, 0.4), polar(14.9, deg - side, 3.4), (1.8, 0.1), 70 * k)
+    for x in (-2.1, 0, 2.1):                                             # and over it
+        area("warm", (x, -13.96, 4.98), (x, -14.4, 0), (0.9, 0.10), 130)
+    # The lamp on the desk and the one on the gallery, see build.py.
+    area("warm", polar(8.6, 94, 1.17), polar(8.6, 94, 0), (0.18, 0.08), 26)
+    area("warm", polar(12.66, 47.5, 6.64), polar(12.66, 47.5, 0), (0.18, 0.08), 30)
 
     glow = bpy.data.materials.new("holo")
     glow.use_nodes = True

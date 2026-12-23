@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { FARTHEST, Orbit, resist } from "./orbit";
+import { FARTHEST, Orbit, resist, walkAround } from "./orbit";
 import { OPENING, poseFor } from "./shots";
 
 const FRAME = 1 / 60;
@@ -44,6 +44,36 @@ describe("orbit", () => {
         expect(at.height + orbit.height).toBeLessThanOrEqual(6.21);
       }
     }
+  });
+
+  it("lets a wide screen walk the whole circle, and takes the short way back", () => {
+    const orbit = new Orbit(false);
+    orbit.grab();
+    let [far, before, jumps] = [0, 0, 0];
+    for (let i = 0; i < 300; i++) {
+      orbit.drag(-0.01, 0);
+      orbit.step(FRAME, shot, true);
+      far = Math.max(far, orbit.turn);
+      const moved = orbit.turn - before;
+      // It may count from the other side, but the camera itself never jumps.
+      jumps = Math.max(jumps, Math.abs(moved - Math.round(moved / 360) * 360));
+      before = orbit.turn;
+    }
+    expect(far).toBeGreaterThan(170);
+    expect(jumps).toBeLessThan(2);
+    expect(Math.abs(orbit.turn)).toBeLessThan(190);
+  });
+
+  it("stays clear of the fins and the plants on that walk", () => {
+    const at = { back: 12.6, fov: 49 };
+    expect(walkAround(at, 0, 1.9)).toEqual({ back: 12.6, fov: 49, height: 1.9 });
+    for (const turn of [90, 180, -90, 270, -200]) {
+      const { back, height } = walkAround(at, turn, 0.8);
+      expect(back).toBeLessThan(10.45);
+      expect(height).toBeGreaterThan(2);
+    }
+    // One that is close to a service already stays there.
+    expect(walkAround({ back: 4, fov: 40 }, 90, 1)).toEqual({ back: 4, fov: 40, height: 1 });
   });
 
   it("glides on when let go, then stays where it stopped", () => {
