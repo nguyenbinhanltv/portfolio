@@ -46,22 +46,6 @@ const first = problems[0]!;
 </Page>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
-  .problems .rows a {
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    padding: 13px 0;
-  }
-  .problems .rows p {
-    flex-basis: 100%;
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 1.45;
-    color: var(--dim);
-    text-wrap: pretty;
-  }
-  .problems .rows .on p {
-    color: var(--soft);
-  }
   @media (min-width: 861px) and (min-height: 480px) {
     /* All of them at once, for whoever looks for one. */
     .problems.solid.list[data-view] {

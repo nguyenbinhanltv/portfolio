@@ -44,6 +44,7 @@ import { holding } from "./holding";
 import { openAhead } from "./ahead";
 import { Finder } from "./finder";
 import type { KnobBar } from "./knob";
+import type { Tour } from "./tour";
 import { ProjectList } from "./list";
 import { litBy } from "./lit";
 import { markOf } from "./mark";
@@ -87,6 +88,7 @@ let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
 let lists: ProjectList[] = [];
 let knob: KnobBar | undefined;
+let tour: Tour | undefined;
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
 let focus: string[] = [];
@@ -403,8 +405,33 @@ function fall(seconds: number): void {
   else if (saved.length > 0) due = { slug, ids: [], saved, seconds: SEEN_FALLING };
 }
 
+/** The tour through an outage, for whoever would rather watch than press. Its code comes with the click. */
+async function guide(): Promise<void> {
+  const { Tour } = await import("./tour");
+  if (tour || !world || !current || !("opening" in current.dataset)) return;
+  const before = { ...controls };
+  hall?.leave();
+  play(STANDARD);
+  tour = new Tour(
+    world,
+    dock,
+    current.firstElementChild!,
+    { controls, setLoad, drop, light: shine },
+    (still) => hall && (hall.halted = still),
+    () => {
+      tour = undefined;
+      setControls(before);
+      // Nobody has to wait for the story to end.
+      for (const { id } of world!.def.nodes) if (canMend(world!.nodes[id]!)) drop(id);
+      shine([]);
+    },
+  );
+}
+byId("watch").addEventListener("click", () => void guide());
+
 /** Plays the scene of the address, if it has one. */
 function playAddress(seconds: number): void {
+  if (location.hash === "#tour") return void guide();
   const scene = readScene(location.hash);
   if (!scene) return;
   if (scene.section) {
@@ -757,6 +784,7 @@ function live(seconds: number): void {
   if (hall?.mending) hasten(world, hall.mending, seconds);
   if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
+  if (!hall || hall.standing) tour?.step(seconds);
   teller.step(controls, seconds);
   twin?.step(controls, seconds);
   if (twin?.over) mirror(undefined);
@@ -894,6 +922,7 @@ function follow(): void {
   if (!section || section === current) return;
   current = section;
   lookAhead();
+  if (!("opening" in section.dataset)) tour?.end();
 
   const slug = section.dataset.system;
   // A list is read like the last sections: no names and no controls next to it.
@@ -920,9 +949,11 @@ function follow(): void {
 }
 
 /** Lights the parts of the system that a section, or a row of a list, speaks of. */
-function lightUp({ dataset }: HTMLElement): void {
-  focus = dataset.focus?.split(" ").filter(Boolean) ?? [];
-  hall?.focusOn(focus);
+const lightUp = ({ dataset }: HTMLElement) =>
+  shine(dataset.focus?.split(" ").filter(Boolean) ?? []);
+function shine(ids: string[]): void {
+  focus = ids;
+  hall?.focusOn(ids);
 }
 
 /** What a list shows for the row in hand. */

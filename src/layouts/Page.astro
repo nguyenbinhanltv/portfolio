@@ -204,6 +204,12 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         />
         <div id="tell">
           <button type="button">Break it</button>
+          <button id="watch" type="button">
+            <svg aria-hidden="true" viewBox="0 0 14 14">
+              <path d="m3 2 9 5-9 5z"></path>
+            </svg>
+            40-second tour
+          </button>
           <span>or click any shape</span>
           <p role="status"></p>
         </div>

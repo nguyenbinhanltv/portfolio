@@ -119,6 +119,15 @@ Whoever has never looked inside a system sees shapes fall and numbers change. Th
 
 The line on the water ("Without the queue 60%") looks for a free place between the names, the words and the controls (`src/app/room.ts`).
 
+## The tour
+
+"40-second tour" beside "Break it" shows an outage to whoever would rather watch than press: a calm
+system, three times the load, the workers fail, what that costs without the queue, and the way back.
+`src/app/tour.ts` holds the stops and their sentences, and is loaded with the click. Nothing in it is
+played back: it drives the same simulation, reads its numbers from there, and `tour.test.ts` checks
+every sentence against it, also for somebody who presses "Next" all the time. It can be paused, and it
+ends with Escape, a scroll, or a hand on the system. [`/#tour`](https://alandev.io.vn/#tour) starts it.
+
 ## Send someone a scene
 
 What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). In the rain, drops gather on the lens as well and run down it (`src/hall/drops.ts`). It can be written by hand too:

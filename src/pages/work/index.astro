@@ -25,11 +25,12 @@ const first = systems[0]!;
     <div class="wrap">
       <WorkHead at="project" />
       <ul class="rows">
-        {systems.map(({ slug, title, tag }) => (
+        {systems.map(({ slug, title, tag, brief }) => (
           <li data-system={slug}>
             <a href={`${base}work/${slug}/`} data-astro-prefetch="viewport">
               <span>{title}</span>
-              <small>{tag}</small>
+              <small class="tool">{tag}</small>
+              <p>{brief}</p>
             </a>
           </li>
         ))}

@@ -332,6 +332,8 @@ export class Hall {
   private arrival: { id: string; seconds: number; next?: Next } | undefined;
   /** How fast time runs in the hall. In slow motion less than 1, and below 0 it runs back. */
   tempo = 1;
+  /** Somebody paused the tour. */
+  halted = false;
   /** The service that hangs in the air, while a hand on the hall makes time stand still. */
   private still: string | undefined;
   private readonly moment = new THREE.Vector3();
@@ -1337,8 +1339,9 @@ export class Hall {
 
     this.options.onFrame(real);
     if (!this.story) {
-      const goal = this.still ? 0 : 1;
-      this.tempo += (goal - this.tempo) * toward(real, this.still ? HALTS : GOES_ON);
+      const stops = this.still || this.halted;
+      const goal = stops ? 0 : 1;
+      this.tempo += (goal - this.tempo) * toward(real, stops ? HALTS : GOES_ON);
       if (Math.abs(goal - this.tempo) < 0.004) this.tempo = goal;
     }
     uniforms.uStill.value = 1 - Math.min(1, Math.abs(this.tempo));
