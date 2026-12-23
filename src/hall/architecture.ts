@@ -46,7 +46,7 @@ attribute vec3 aFrom, aRest0, aRest1;
 attribute vec4 aFacing0, aFacing1;
 attribute vec4 aSeed;
 uniform vec3 uC[${MAX_NODES}], uBefore[${MAX_NODES}], uAfter[${MAX_NODES}];
-uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}];
+uniform vec4 uAside[${MAX_NODES}], uCopy[${MAX_NODES}], uBreak[${MAX_NODES}], uGone[${MAX_NODES}];
 uniform vec2 uSear, uGuest, uPause[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}], uLit[${MAX_NODES}], uCable[${MAX_NODES}], uOpen[${MAX_NODES}], uCharge[${MAX_NODES}];
 uniform vec2 uLost[${MAX_NODES}];
@@ -94,11 +94,15 @@ void main() {
   float e = t * t * (3. - 2. * t);
   float mid = 4. * e * (1. - e);
   float drop = 0.;
+  // One instance is lost: its dots fall, and all others stay. up: how high they are in their layer.
+  float lone = 0., up = 0., whole0 = s.y;
   if (s.w > 1.) {
     // One layer of the stack for every instance.
     float whole = floor(s.w), grow = s.w - whole, size = uTall[k];
     vec2 mine = storey(instanceOf(aSeed.y, whole), s.w);
     vec3 there = vec3(l.x, mine.x * size + l.y * mine.y, l.z);
+    if (!wreck && uGone[k].y > 0. && instanceOf(aSeed.y, whole) == uGone[k].x) lone = uGone[k].y;
+    up = l.y / size + .5;
     if (grow > 0. && instanceOf(aSeed.y, whole + 1.) == whole) {
       // This dot goes over to the new one: through a narrow neck into a drop, which flattens into
       // the next layer.
@@ -111,11 +115,18 @@ void main() {
       drop = smoothstep(0., .25, grow) * smoothstep(1., .6, grow) * over;
       there = mix(there, layer, over);
       there.xz *= 1. - .8 * sin(3.14159 * over);
+      // Autoscaling still takes its share from every instance, from the lost one out of the water.
+      lone *= 1. - over;
     }
     l = there;
   }
+  s.y = max(s.y, lone);
   // A hand puts the shape back into its outline, from the bottom up.
   float mend = 0.;
+  if (lone > 0. && uGone[k].z > 0.) {
+    mend = clamp((uGone[k].z * 1.4 - up - aSeed.x * .1) / .3, 0., 1.);
+    s.y *= 1. - smoothstep(0., .3, mend);
+  }
   if (uMend[k] > 0. && !wreck) {
     float up = (l.y / (uTall[k] > 0. ? uTall[k] : 1.2) + .5) / (1. + .1 * max(s.w - 1., 0.));
     mend = clamp((uMend[k] * 1.4 - up - aSeed.x * .1) / .3, 0., 1.);
@@ -292,6 +303,8 @@ void main() {
     float t = mend * mend * (3. - 2. * mend), u = 1. - t, a = aSeed.y * 6.2832 + t * 5.;
     vec3 neck = c + vec3(cos(a) * .24, -.52 * c.y, sin(a) * .24);
     vec3 under = c + vec3(rd.x * .8, -.62 * max(tall, 1.), rd.z * .8);
+    // Into a gap between two others only from the side, all around.
+    if (lone > 0.) under = c + vec3(l.x * 3.4, l.y - .35, l.z * 3.4);
     vec3 way = ground * (u * u * u) + neck * (3. * u * u * t) + under * (3. * u * t * t) + (c + l) * (t * t * t);
     p = mix(way, p, max(stands, away));
     down = u * u * u;
@@ -303,7 +316,7 @@ void main() {
     vec3 way = ground * (u * u * u) + up * (3. * u * u * t) + rim * (3. * u * t * t) + (now + l) * (t * t * t);
     p = mix(way, p, max(stands, away));
     down = u * u * u;
-  } else if (wreck || uRise[k] >= 1.) {
+  } else if (wreck || lone > 0. || uRise[k] >= 1.) {
     p = mix(p, ground, down * (1. - stands));
   } else {
     // Back up: the dots slide together over the water, and the shape climbs out of it. What is
@@ -325,6 +338,13 @@ void main() {
     }
     p = mix(p, mix(ground, home, together), (1. - stands) * (1. - away));
     down = 1. - together;
+  }
+
+  if (mend > 0. && lone > 0. && whole0 > 0.) {
+    // The rest of the stack has fallen as well, and takes the new one with it.
+    float rest = clamp(whole0 * 1.5 - aSeed.x * .5, 0., 1.);
+    p = mix(p, ground, rest * rest);
+    down = max(down, rest * rest);
   }
 
   // One dot in seven draws the standby: three rings beside the store. As long as it is behind, the
@@ -503,6 +523,7 @@ ${ALONG_GLSL}
 ${STACK}
 ${BALANCE}
 uniform vec4 uN[${MAX_NODES}];
+uniform vec4 uGone[${MAX_NODES}];
 uniform float uTall[${MAX_NODES}];
 uniform vec2 uWho[${MAX_LINKS}]; // the numbers of the nodes at both ends, below 0 for none
 uniform vec3 uEnds[${MAX_LINKS}];
@@ -514,7 +535,7 @@ varying vec4 vC;
 // How far above the middle of this node a call with this lot goes in or out.
 float above(float node, float lot) {
   int i = int(node + .5);
-  return berth(lot, uN[i].w) * uTall[i] * (1. - uN[i].y);
+  return berth(lot, uN[i].w, uGone[i].x, uGone[i].w) * uTall[i] * (1. - uN[i].y);
 }
 void main() {
   int k = int(aLink + .5);

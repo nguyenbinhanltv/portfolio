@@ -19,13 +19,21 @@ const smoothstep = (a: number, b: number, x: number) => {
 /** The number that decides which instance call `n` goes to, 0 to 1. */
 export const lotOf = (n: number): number => (n * NEXT) % 1;
 
+/** The instance that takes this call in place of the one that is lost. Every other gets as many of them. */
+export const stepsIn = (lot: number, lost: number, whole: number): number =>
+  (lost + 1 + Math.floor(((lot * 97.3) % 1) * (whole - 1))) % whole;
+
 /**
  * How far above the middle of one instance alone this call goes in, as a share of its height. `w` is
- * how many there are, with the fraction that the newest one has got. BALANCE does the same.
+ * how many there are, with the fraction that the newest one has got. One of them may be `lost`, and
+ * `shift` is how far its calls have turned to the others. BALANCE does the same.
  */
-export function berth(lot: number, w: number): number {
+export function berth(lot: number, w: number, lost = -1, shift = 0): number {
   const whole = Math.max(1, Math.floor(w + 1e-3));
-  const now = storey(instanceOf(lot, whole), w)[0];
+  const mine = instanceOf(lot, whole);
+  let now = storey(mine, w)[0];
+  if (shift > 0 && mine === lost && whole > 1)
+    now += (storey(stepsIn(lot, lost, whole), w)[0] - now) * shift;
   const grown = w - whole;
   if (grown <= 0 || instanceOf(lot, whole + 1) !== whole) return now;
   return now + (storey(whole, w)[0] - now) * smoothstep(SETTLED, 1, grown);
@@ -37,9 +45,11 @@ export const leaves = (t: number): number => enters(1 - t);
 
 /** Needs STACK. */
 export const BALANCE = /* glsl */ `
-float berth(float lot, float w) {
-  float whole = max(1., floor(w + 1e-3)), grown = w - whole;
-  float now = storey(instanceOf(lot, whole), w).x;
+float berth(float lot, float w, float gone, float shift) {
+  float whole = max(1., floor(w + 1e-3)), grown = w - whole, mine = instanceOf(lot, whole);
+  float now = storey(mine, w).x;
+  if (shift > 0. && mine == gone && whole > 1.)
+    now = mix(now, storey(mod(gone + 1. + floor(fract(lot * 97.3) * (whole - 1.)), whole), w).x, shift);
   if (grown <= 0. || instanceOf(lot, whole + 1.) != whole) return now;
   return mix(now, storey(whole, w).x, smoothstep(${SETTLED}, 1., grown));
 }

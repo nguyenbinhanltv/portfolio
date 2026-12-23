@@ -1,5 +1,5 @@
 import type { SystemNode } from "../content/types";
-import { isOverloaded, type NodeState, type World } from "../sim/engine";
+import { isOverloaded, type NodeState, running, type World } from "../sim/engine";
 
 /** What the numbers of the simulation look like in the hall. */
 
@@ -9,7 +9,7 @@ const QUEUE_FILL = 7.2;
 /** How busy a node looks, 0 to 1. A queue is as full as the work in it: half at 50 jobs, nearly full at 200. */
 export function busyOf(n: SystemNode, s: NodeState): number {
   if (n.kind === "queue") return 1 - Math.exp(-s.queued / QUEUE_FILL);
-  return Math.min(1, s.throughput / (n.capacity * Math.max(1, s.instances)));
+  return Math.min(1, s.throughput / (n.capacity * Math.max(1, running(s))));
 }
 
 /** Whether a service that reads from this queue is down or behind. */

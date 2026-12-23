@@ -53,6 +53,9 @@ export class Twin {
     const [real, own] = [this.real.nodes[id]!, this.world.nodes[id]!];
     // One that was run over by waiting calls has an outage of its own.
     if (own.overrun > 0 || real.overrun > 0) return;
+    // It may have fewer instances, but it loses one as well.
+    own.hurt = own.instances > 1 ? real.hurt : 0;
+    own.which = Math.min(own.instances - 1, real.which);
     own.standby = real.standby;
     own.lost = real.lost;
     // The end of an outage comes with a step of its own.
