@@ -42,6 +42,7 @@ import { LEAD, Tape, type Settings } from "../sim/tape";
 import { keeperOf, Twin } from "../sim/twin";
 import { holding } from "./holding";
 import { openAhead } from "./ahead";
+import { Finder } from "./finder";
 import { KnobBar } from "./knob";
 import { ProjectList } from "./list";
 import { litBy } from "./lit";
@@ -758,6 +759,13 @@ const asked = Number.parseFloat(new URLSearchParams(location.search).get("hour")
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** A finger never hovers, so what a tap would do has to stand there already. */
 const touch = matchMedia("(pointer: coarse)").matches;
+const finder = new Finder(
+  byId<HTMLDialogElement>("finder"),
+  byId<HTMLButtonElement>("find"),
+  byId<HTMLButtonElement>("sound"),
+  touch,
+  () => rest(),
+);
 
 /** The hall takes this long to appear. An outage before that would fall in the dark. */
 const OPENING_SECONDS = reducedMotion ? 1 : 5;
@@ -912,11 +920,18 @@ function setDark(dark: boolean): void {
   readout();
 }
 
-/** Nothing is drawn while solid sections cover the whole screen. */
+/** On a small screen the menu covers everything. */
+const covers = matchMedia("(max-width: 600px), (max-height: 479px)");
+
+/** Nothing is drawn while solid sections or the menu cover the whole screen. */
+function rest(): void {
+  const seen = sections.some((s) => stopOf(s) && s.dataset.seen === "true");
+  if (seen && !(finder.isOpen && covers.matches)) hall?.resume();
+  else hall?.pause();
+}
 const covered = new IntersectionObserver((entries) => {
   for (const e of entries) (e.target as HTMLElement).dataset.seen = String(e.isIntersecting);
-  if (sections.some((s) => stopOf(s) && s.dataset.seen === "true")) hall?.resume();
-  else hall?.pause();
+  rest();
 });
 
 /** Clips load and play only while someone looks at them. With less motion they wait for a click. */

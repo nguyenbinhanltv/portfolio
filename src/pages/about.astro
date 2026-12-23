@@ -1,7 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
-import { credential, profile } from "../content/profile";
+import { facts, profile } from "../content/profile";
 import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
 import { systems } from "../content/systems";
@@ -10,14 +10,6 @@ import Page from "../layouts/Page.astro";
 
 const base = import.meta.env.BASE_URL;
 const projects = featured(await getCollection("lab"));
-const sentence = (list: string[]) => list.join(", ").replace(/^./, (first) => first.toUpperCase());
-const facts: [string, string][] = [
-  ["Now", "Technical manager and tech lead at MetaGRIT, since March 2023"],
-  ["Also", "Co-founder and CTO of OLEQIMA"],
-  ["Based in", `${profile.city}, Vietnam`],
-  ["Certificate", `${credential.name}, IPA Japan`],
-  ["Strengths", sentence(profile.knows)],
-];
 const teams: Record<string, string> = {
   warranty: "Team of 9",
   dashcam: "Team of 7",

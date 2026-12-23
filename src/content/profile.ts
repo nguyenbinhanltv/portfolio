@@ -52,3 +52,14 @@ export const experience: [name: string, when: string, text: string][] = [
   ],
   ["Certificate", "IPA, Japan", `${credential.name}.`],
 ];
+
+const sentence = (list: string[]) => list.join(", ").replace(/^./, (first) => first.toUpperCase());
+
+/** At a glance, on the page about the person. */
+export const facts: [term: string, detail: string][] = [
+  ["Now", "Technical manager and tech lead at MetaGRIT, since March 2023"],
+  ["Also", "Co-founder and CTO of OLEQIMA"],
+  ["Based in", `${profile.city}, Vietnam`],
+  ["Certificate", `${credential.name}, IPA Japan`],
+  ["Strengths", sentence(profile.knows)],
+];

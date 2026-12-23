@@ -1,0 +1,87 @@
+---
+import type { Group } from "../content/places";
+import { profile } from "../content/profile";
+import { TRIES } from "../app/tries";
+
+interface Props {
+  groups: Group[];
+}
+const { groups } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const address = (to: string) => (to.startsWith("#") ? to : `${base}${to}`);
+---
+
+<!--
+  One panel for two jobs: the menu, which phones have no room for, and the search. The browser opens and
+  closes it by itself, so the menu is there before any script is. The rest is in src/app/finder.ts.
+-->
+<dialog
+  id="finder"
+  aria-label="Menu and search"
+  data-base={base}
+  data-ask={profile.links[0]![1]}
+  transition:persist
+>
+  <div>
+    <search>
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M15.4 15.4 20 20" />
+        <circle cx="10.5" cy="10.5" r="6.8" />
+      </svg>
+      <input
+        type="search"
+        placeholder="Search skills and projects"
+        aria-label="Search skills and projects"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="search"
+      />
+      <button
+        class="close"
+        type="button"
+        command="close"
+        commandfor="finder"
+        aria-label="Close"
+        autofocus
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M5.5 5.5l13 13m0-13l-13 13" />
+        </svg>
+      </button>
+    </search>
+    <div class="body">
+      <div class="tries" role="group" aria-label="Examples">
+        {TRIES.map((word) => (
+          <button type="button">{word}</button>
+        ))}
+      </div>
+      <p class="answer" role="status"></p>
+      <ul class="hits" aria-label="Results" hidden></ul>
+      <div class="menu">
+        {groups.map(({ name, to, places }) => (
+          <ul class:list={{ alone: !to }}>
+            {to && (
+              <li>
+                <a class="main" href={address(to)}>
+                  {name}
+                </a>
+              </li>
+            )}
+            {places.map(({ to: there, title, tag }) => (
+              <li>
+                <a class:list={{ main: !to }} href={address(there)}>
+                  <span>{title}</span>
+                  {to && <small>{tag}</small>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+        <button class="hush" type="button" aria-pressed="false" hidden>
+          Sound <small>Off</small>
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
