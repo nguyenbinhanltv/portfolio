@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import type { NodeKind, SystemDef } from "../content/types";
+import { awaited } from "./awaited";
 import { INSIDE, OWN } from "./inside";
 import { IRIS } from "./iris";
 import { HALL, MAX_NODES, RISING, WORKING } from "./shaders";
+import { SHADE_GLSL } from "./shade";
 import { type Layout, nodeScale, NODE_TURN, placeNode } from "./shapes";
 import { STACK } from "./stack";
 import type { Uniforms } from "./uniforms";
@@ -108,7 +110,9 @@ ${HALL}
 ${IRIS}
 ${WORKING}
 ${INSIDE}
+${SHADE_GLSL}
 uniform float uPx;
+uniform vec3 uC[${MAX_NODES}];
 uniform vec2 uSear;
 varying vec3 vP, vN, vAt, vEye;
 varying vec4 vPatch, vState, vBody;
@@ -182,6 +186,8 @@ void main() {
     c += heat * (slit * (1.2 + 4.5 * sear) + glow * .45 * sear + .05 * sear * sear) * mix(.45, 1., front);
   }
 
+  int k = int((vId + .1) / 9.);
+  c *= 1. - .85 * shaded(k, uC[k], vP);
   // Above what it has there is only empty glass.
   float empty = vKept < .98 ? smoothstep(-.03, .03, vLevel - vKept) : 0.;
   c *= mix(.14, 1., vState.w) * (1. - .82 * empty);
@@ -200,41 +206,38 @@ void main() {
 
 /** A smoked glass body inside every cloud of dots, with a level that shows how busy it is. */
 export class Shells {
-  /**
-   * Far sides first, then near sides. The mirrored camera of the floor needs both as well. One mesh with
-   * two sides would do, but then three.js looks its shader up again at every turn, four times a frame.
-   */
-  readonly meshes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor(uniforms: Uniforms) {
-    this.meshes = [THREE.BackSide, THREE.FrontSide].map((side, i) => {
-      const mesh = new THREE.Mesh(
-        new THREE.BufferGeometry(),
-        new THREE.ShaderMaterial({
-          uniforms,
-          vertexShader: vertex,
-          fragmentShader: fragment,
-          transparent: true,
-          depthWrite: false,
-          side,
-          blending: THREE.CustomBlending,
-          blendSrc: THREE.OneFactor,
-          blendDst: THREE.OneMinusSrcAlphaFactor,
-          // Alpha adds up instead, which tells the lens to keep the glass sharp.
-          blendSrcAlpha: THREE.OneFactor,
-          blendDstAlpha: THREE.OneFactor,
-        }),
-      );
-      mesh.frustumCulled = false;
-      // After the solid dots, before the traffic.
-      mesh.renderOrder = 1 + i / 2;
-      return mesh;
-    });
+    this.mesh = new THREE.Mesh(
+      awaited("position", "normal"),
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: vertex,
+        fragmentShader: fragment,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        // Alpha adds up instead, which tells the lens to keep the glass sharp.
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneFactor,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    // After the solid dots, before the traffic.
+    this.mesh.renderOrder = 1;
   }
+}
 
-  show(glass: THREE.BufferGeometry): void {
-    for (const mesh of this.meshes) mesh.geometry = glass;
-  }
+/**
+ * Every triangle inside out, and then every one as it is. Of each pair only one faces the eye, so the
+ * far sides are drawn first and the near sides over them. Two materials would need two shaders for it.
+ */
+export function farThenNear(corners: number): number[] {
+  const near = Array.from({ length: corners }, (_, i) => i);
+  return [...near.map((i) => i - (i % 3) + 2 - (i % 3)), ...near];
 }
 
 /** The glass bodies of a system, one for every instance it may ever have. */
@@ -295,5 +298,6 @@ export function glassFor(def: SystemDef, layout: Layout): THREE.BufferGeometry {
   set("aLevel", level, 1);
   set("aOwner", owner, 1);
   set("aInstance", instance, 1);
+  geometry.setIndex(farThenNear(position.length / 3));
   return geometry;
 }

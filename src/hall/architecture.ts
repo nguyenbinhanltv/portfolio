@@ -26,6 +26,7 @@ import { ALONG_GLSL, HEART_GLSL, WAKES_GLSL } from "./heart";
 import { seededRandom, type Random } from "./random";
 import { instanceOf, STACK, storey } from "./stack";
 import { berthOf, FLIGHT, NEARER } from "./standby";
+import { SHADE_GLSL } from "./shade";
 import { SHOCK_GLSL } from "./shock";
 import { ADDITIVE, list, type Uniforms } from "./uniforms";
 import { WATER_GLSL } from "./water";
@@ -36,6 +37,7 @@ ${HALL}
 ${AIR_GLSL}
 ${WORKING}
 ${RISING}
+${SHADE_GLSL}
 ${STACK}
 ${IRIS}
 const float REACH = ${REACH.toFixed(1)};
@@ -348,6 +350,9 @@ void main() {
   // Wires stay still and fine, or they would look like rope.
   float fine = wire * shown;
   p += vec3(sin(w + spot.y * 4. + aSeed.x * 6.), sin(w * 1.3 + spot.z * 4. + aSeed.y * 6.), sin(w * .7 + spot.x * 4. + aSeed.z * 6.)) * .010 * (1. - fine);
+  // The shape is made of light. Where a hand takes it away, the dots lose their hold and slip.
+  float dark = shaded(k, c, p) * (1. - away) * (1. - down) * f;
+  if (dark > 0.) p += (rd * .36 - vec3(0., .12 + .46 * aSeed.w * aSeed.w, 0.)) * dark * dark * (.75 + .5 * h1(vec2(aSeed.x * 51., floor(uT * 18.))));
   vec2 push = airAt(p);
   p.xy += push * (.6 + .9 * aSeed.w) * (1. - down);
   float moved = length(push);
@@ -446,6 +451,7 @@ void main() {
   }
   // Out of the light a shape stays as a faint outline. Trouble is always lit.
   col *= mix(.14, 1., max(uLit[k], max(s.y, s.z)));
+  col *= 1. - .88 * dark;
   // What never arrived is not broken, only gone from the copy.
   if (lost) {
     vec3 clean = vec3(.70, .86, 1.) * (.5 + 1.6 * aSeed.w);
@@ -623,7 +629,7 @@ export class Architecture {
     this.outline = new Outline(uniforms);
     // Order matters: solid dots, then glass over the far ones, then the traffic.
     packets.renderOrder = this.dust.renderOrder = 2;
-    this.group.add(matter, ...this.shells.meshes, this.outline.mesh, packets, this.dust);
+    this.group.add(matter, this.shells.mesh, this.outline.mesh, packets, this.dust);
   }
 
   /** Puts a form into one of the two places. Its numbers go to the GPU as they are, uncopied. */
@@ -752,8 +758,7 @@ export class Architecture {
     this.to.array = to;
     this.to.needsUpdate = true;
 
-    this.shells.show(glass);
-    this.outline.mesh.geometry = glass;
+    this.shells.mesh.geometry = this.outline.mesh.geometry = glass;
     const centre = new Map(def.nodes.map((n) => [n.id, placeNode(n, layout)]));
     this.def = def;
     this.homes = [...centre.values()];

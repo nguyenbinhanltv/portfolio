@@ -113,6 +113,10 @@ export function createUniforms() {
     uLamps: { value: list(LAMPS, () => new THREE.Vector2(1, 0)) },
     /** 0: the system stands. 1: it has come apart into dust. */
     uAway: { value: 0 },
+    /** A hand in the light: how much it counts for each shape, and the line of sight. See shade.ts. */
+    uShade: { value: list(MAX_NODES, () => 0) },
+    uHandAt: { value: new THREE.Vector3() },
+    uHandWay: { value: new THREE.Vector3(0, 0, -1) },
     /** 1: the dust stands as the form of a project. Only counts where uAway does. */
     uShown: { value: 0 },
     /** Two places for forms: what each does, its glowing part, and the way from one to the other. */

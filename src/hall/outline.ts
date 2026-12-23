@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { type NodeState, outageOf } from "../sim/engine";
+import { awaited } from "./awaited";
 import { OWN } from "./inside";
 import { HALL, MAX_NODES } from "./shaders";
 import { SPLIT, STACK } from "./stack";
@@ -101,14 +102,12 @@ export class Outline {
 
   constructor(uniforms: Uniforms) {
     this.mesh = new THREE.Mesh(
-      new THREE.BufferGeometry(),
+      awaited("position", "normal"),
       new THREE.ShaderMaterial({
         ...ADDITIVE,
         uniforms,
         vertexShader: vertex,
         fragmentShader: fragment,
-        side: THREE.DoubleSide,
-        forceSinglePass: true,
       }),
     );
     this.mesh.frustumCulled = false;
