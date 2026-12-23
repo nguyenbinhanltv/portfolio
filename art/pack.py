@@ -17,7 +17,7 @@ BAKED = np.load(os.path.join(OUT, "baked.npz"))
 GROUPS = ("cool", "warm", "holo")
 PLACE = bpy.context.scene["place"]
 # Pixels of the light of the moon and of the lamps, and as many less for phones.
-SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024)}[PLACE]
+SHARP, SOFT = {"hall": (1536, 1024), "archive": (1024, 1024), "shaft": (512, 1024), "dispatch": (768, 1024), "station": (768, 1024)}[PLACE]
 building, rest, parts, light = bytearray(), bytearray(), {}, {}
 
 

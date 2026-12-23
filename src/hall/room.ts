@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { HallAssets } from "./assets";
 import { CITY_BOXES, CITY_RACKS } from "./city";
+import { STATION_BOXES, STATION_RACKS } from "./station";
 import { createDrips } from "./drips";
 import { edgesOf } from "./edges";
 import {
@@ -381,6 +382,7 @@ const FILES: Look = { boxes: [fileVertex, fileFragment] };
 const LOOKS: Record<string, Look> = {
   archive: FILES,
   dispatch: { racks: CITY_RACKS, boxes: CITY_BOXES },
+  station: { racks: STATION_RACKS, boxes: STATION_BOXES },
 };
 
 /** The layer of what the hall begins with, before the rest of it is ready. */

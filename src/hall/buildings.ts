@@ -4,11 +4,15 @@ import { DOORS } from "./doors";
  * The buildings of this site. Each has its own files in public/hall, see files.ts. The shaft lies under the
  * basin of all others. No system stands there.
  */
-export const PLACES = ["hall", "archive", "dispatch", "shaft"] as const;
+export const PLACES = ["hall", "archive", "dispatch", "station", "shaft"] as const;
 export type PlaceName = (typeof PLACES)[number];
 
 /** The systems that have a room of their own. The others stand in the hall. */
-const ROOMS: Record<string, PlaceName> = { warranty: "archive", dashcam: "dispatch" };
+const ROOMS: Record<string, PlaceName> = {
+  warranty: "archive",
+  dashcam: "dispatch",
+  pinbus: "station",
+};
 
 /** Where the page of a system plays. */
 export const placeOf = (slug: string): PlaceName => ROOMS[slug] ?? "hall";
@@ -34,6 +38,13 @@ export const ROOM: Record<Exclude<PlaceName, "hall" | "shaft">, Room> = {
     ripples: 0.35,
     sharp: [6.5, 20],
     runsOn: ["api", "slot"],
+  },
+  station: {
+    exit: 54,
+    lamps: [0.84, 1, 1.02],
+    ripples: 0.7,
+    sharp: [4, 17],
+    runsOn: ["core"],
   },
 };
 const isRoom = (place: string): place is keyof typeof ROOM => place in ROOM;

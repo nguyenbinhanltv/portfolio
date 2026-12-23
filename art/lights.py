@@ -123,7 +123,25 @@ def dispatch():
         area("warm", at, at - Vector((0, 0, 1)), (0.18, 0.08), 14)
 
 
-PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "shaft": shaft}
+def station():
+    """Dark, except for the cabinets: their small lights glow on the floor together. A few lamps on the walk."""
+    for deg in range(-108, 109, 18):
+        if deg != 54:
+            area("holo", polar(12.95, deg, 2.6), polar(9.0, deg, 0.2), (3.0, 4.2), 30)
+            area("holo", polar(12.95, deg, 7.2), polar(9.0, deg, 4.0), (3.0, 4.2), 16)
+            area("warm", polar(12.70, deg, 4.95), polar(12.9, deg, 0), (1.5, 0.06), 20 if (deg // 18) % 2 else 9)
+    for deg in range(-117, 118, 18):
+        k = (0.8, 0.15, 0.5, 0.1, 0.65)[(deg // 9) % 5]
+        area("warm", polar(12.8, deg, 0.35), polar(13.6, deg, 5), (0.45, 0.12), 80 * k)
+    corridor(54, 3.4)
+    for deg, k in ((144, 0.7), (162, 0.4), (198, 0.5), (216, 0.8)):
+        area("warm", polar(13.0, deg, 0.4), polar(14.6, deg, 5), (0.6, 0.12), 70 * k)
+    area("warm", (0, -13.5, 3.93), (0, -13.7, 0), (1.2, 0.08), 60)
+    # The work lamp in front of the open cabinet, see station.py.
+    area("warm", polar(12.35, -13.4, 1.24), polar(13.3, -14.6, 1.2), (0.24, 0.16), 46)
+
+
+PLACES = {"hall": hall, "archive": archive, "dispatch": dispatch, "station": station, "shaft": shaft}
 
 
 def build():
