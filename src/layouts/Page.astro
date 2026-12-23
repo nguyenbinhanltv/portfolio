@@ -70,7 +70,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
       Skip to content
     </a>
     <nav aria-label="Main">
-      <a class="name" href={base}>
+      <a class="name" href={base} data-astro-prefetch="viewport">
         {profile.name}
       </a>
       <a class="wide" href={`${base}#work`}>

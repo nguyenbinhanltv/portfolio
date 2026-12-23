@@ -61,7 +61,9 @@ const { system, next } = Astro.props;
     <div>
       <p class="tag">Next</p>
       <h2>
-        <a href={`${import.meta.env.BASE_URL}work/${next.slug}/`}>{next.title}</a>
+        <a href={`${import.meta.env.BASE_URL}work/${next.slug}/`} data-astro-prefetch="viewport">
+          {next.title}
+        </a>
       </h2>
     </div>
   </section>

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Drops, DROPS } from "./drops";
 import type { Iris } from "./iris";
 import type { Quality } from "./quality";
 import { AIR_LIGHT } from "./shaders";
@@ -124,6 +125,7 @@ void main() {
 
 const lensFragment = /* glsl */ `
 ${FOCUS}
+${DROPS}
 varying vec2 vU;
 uniform sampler2D tScene, tBloom, tGathered, tSoft;
 uniform vec2 uAirSize, uHalfSize;
@@ -141,6 +143,10 @@ void main() {
   if (uSoft > 0.) {
     vec4 soft = texture2D(tSoft, vU);
     c = mix(c, soft.rgb, smoothstep(0., .3, blurAt(vU)) * free(here.a, vU) * soft.a);
+  }
+  if (uWet > 0) {
+    vec4 drop = dropsAt(vU, uAspect);
+    c = mix(c, drop.rgb, drop.a);
   }
 
   c += texture2D(tBloom, vU).rgb * .15;
@@ -175,12 +181,19 @@ const material = <U extends Record<string, THREE.IUniform>>(uniforms: U, fragmen
 /** Radius of the softest blur, as a share of the picture height. About 8 px at 1620. */
 const REACH = 0.005;
 
+/** Rows of the picture that the drops on the lens show. */
+const GLASS = 192;
+
 /** Light in the air, bloom, soft focus, then one lens pass: fringe, vignette, film curve, grain. */
 export class Post {
   readonly main: THREE.WebGLRenderTarget;
+  /** On the glass, in front of everything. */
+  readonly drops = new Drops();
   private readonly downs;
   private readonly ups;
   private readonly airLight;
+  /** The picture in small, for the drops to show. */
+  private readonly glass;
   private readonly halved = target();
   private readonly blurred = target();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -216,6 +229,9 @@ export class Post {
     this.downs = list(LEVELS, () => lightTarget(compact));
     this.ups = list(LEVELS - 1, () => lightTarget(compact));
     this.airLight = lightTarget(compact);
+    this.glass = lightTarget(compact);
+    this.glass.texture.generateMipmaps = true;
+    this.glass.texture.minFilter = THREE.LinearMipmapLinearFilter;
     this.main = target({
       depthBuffer: true,
       samples: quality.msaa,
@@ -261,6 +277,9 @@ export class Post {
     this.lens = material(
       {
         ...this.focus,
+        ...this.drops.uniforms,
+        tGlass: { value: this.glass.texture },
+        tGlow: { value: this.downs[2]!.texture },
         tScene: { value: this.main.texture },
         tSoft: { value: this.blurred.texture },
         tBloom: { value: this.ups[0]!.texture },
@@ -324,6 +343,8 @@ export class Post {
     const w = Math.max(2, Math.floor(width / 3));
     const h = Math.max(2, Math.floor(height / 3));
     this.airLight.setSize(w, h);
+    this.glass.setSize(Math.max(2, Math.round((GLASS * width) / height)), GLASS);
+    this.drops.uniforms.uFine.value = GLASS / height;
     for (const t of [this.halved, this.blurred]) t.setSize(half(width, 1), half(height, 1));
     this.halve.uniforms.uTexel.value.set(1 / width, 1 / height);
     this.gather.uniforms.uAirSize.value.set(w, h);
@@ -364,6 +385,12 @@ export class Post {
     halved.viewport.set(0, 0, airLight.width + 1, airLight.height + 1);
     this.pass(renderer, gather, halved);
     halved.viewport.set(0, 0, halved.width, halved.height);
+    if (this.drops.uniforms.uWet.value > 0) {
+      down.uniforms.tSource.value = this.main.texture;
+      down.uniforms.uTexel.value.set(0.3 / this.glass.width, 0.3 / this.glass.height);
+      down.uniforms.uFirst.value = 0;
+      this.pass(renderer, down, this.glass);
+    }
     let source = this.main;
     this.downs.forEach((t, i) => {
       down.uniforms.tSource.value = source.texture;

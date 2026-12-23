@@ -26,7 +26,9 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
       <div>
         <p class="tag">{s.tag}</p>
         <h2>
-          <a href={`${base}work/${s.slug}/`}>{s.title}</a>
+          <a href={`${base}work/${s.slug}/`} data-astro-prefetch="viewport">
+            {s.title}
+          </a>
         </h2>
       </div>
     </section>
@@ -38,7 +40,9 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
       <Rows projects={chosen} />
       {more && (
         <p class="actions">
-          <a href={`${base}lab/`}>All projects</a>
+          <a href={`${base}lab/`} data-astro-prefetch="viewport">
+            All projects
+          </a>
         </p>
       )}
     </div>
