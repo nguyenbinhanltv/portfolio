@@ -16,7 +16,7 @@ function workshop(exhibits: Exhibit[]) {
   const orders: Order[] = [];
   const order = vi.fn((o: Order) => void orders.push(o));
   const plinths = new Plinths(uniforms, exhibits, order);
-  const deliver = () => orders.splice(0).forEach((o) => plinths.deliver(cut(o)));
+  const deliver = () => orders.splice(0).forEach((o) => plinths.deliver(cut(FORMS[o.name], o)));
   return { uniforms, order, plinths, deliver };
 }
 const two: Exhibit[] = [
