@@ -1,12 +1,13 @@
 /**
- * Astro asks for a page as soon as the pointer rests on its link. The server wants every page checked
- * again before it is used, so the click would wait for one more trip to it, for the same page. A page
- * that came a moment ago is opened as it is.
+ * Astro asks for a page as soon as its link is on the screen, or the pointer rests on it, and only once.
+ * The server wants every page checked again before it is used, so the click would wait for one more trip
+ * to it, for the same page. A page that came a few minutes ago is opened as it is. If the site was updated
+ * since then, it still belongs to the scripts that are running.
  */
-const FRESH_MS = 60_000;
+const FRESH_MS = 10 * 60_000;
 const PATIENCE_MS = 1500;
 
-/** Whether one of these downloads ended less than a minute ago. */
+/** Whether one of these downloads ended a short while ago. */
 export const isFresh = (
   downloads: readonly Pick<PerformanceResourceTiming, "entryType" | "responseEnd">[],
   now: number,
@@ -31,7 +32,7 @@ async function arrival(address: string): Promise<void> {
 const sheetsOf = (page: Document) =>
   [...page.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute("href"));
 
-/** The page, if it was asked for a moment ago and can take the place of this one without anything else. */
+/** The page, if it was asked for a short while ago and can take the place of this one without anything else. */
 export async function openAhead(to: URL): Promise<Document | undefined> {
   const address = to.origin + to.pathname + to.search;
   const downloads = () => performance.getEntriesByName(address) as PerformanceResourceTiming[];

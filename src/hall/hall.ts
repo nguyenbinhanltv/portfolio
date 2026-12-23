@@ -557,6 +557,7 @@ export class Hall {
     this.hidden = 0;
     // Everything on a drawing is sharp. The next frame sets the lens again.
     uniforms.uIris.value.y = 0;
+    post.drops.uniforms.uWet.value = 0;
     // Everything lies inside, and the centre lines cross in the middle of the system.
     uPlan.value.set(0, 3.2, 0, 60);
     const pose = poseOnPaper(this.world.def.slug, this);
@@ -815,6 +816,7 @@ export class Hall {
     // The camera is not part of what happened.
     this.moveCamera(real);
     this.focusLens(real);
+    this.wetLens(real);
     // Not before the hall stands. On its way there it is dark for other reasons.
     const { def, nodes } = this.world;
     const dead = def.nodes.every((n) => nodes[n.id]!.down > 0);
@@ -1163,6 +1165,13 @@ export class Hall {
       if (this.focus.has(n.id)) middle.add(this.uniforms.uC.value[i]!);
     });
     return leanTo(pose, middle.divideScalar(this.focus.size));
+  }
+
+  /** Close to one service the camera stands in the rain as well. */
+  private wetLens(dt: number): void {
+    const { iris, post, uniforms } = this;
+    const near = this.story || this.quality.rain === 0 ? 0 : smooth(iris.open, 0.4, 0.8);
+    post.drops.step(dt, uniforms.uRain.value * near, this.width / this.height, iris.aim);
   }
 
   /** Close to one service, or to a request, the lens is on that one alone. */
