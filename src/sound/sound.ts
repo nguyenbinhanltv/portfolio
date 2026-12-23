@@ -15,16 +15,18 @@ const THUNDER = 0.55;
 
 /** How loud each signal is on its own, set by measuring them, see README. */
 const LEVEL = {
-  note: 0.0105,
+  note: 0.0095,
   hum: 0.006,
-  water: 0.085,
+  water: 0.05,
   rain: 0.07,
   pour: 0.14,
   wind: 0.17,
-  fire: 0.13,
-  roar: 0.12,
+  fire: 0.22,
+  roar: 0.32,
   drop: 0.05,
-  splash: 0.25,
+  splash: 0.2,
+  /** The note of a service on its way down, and when it is back. */
+  call: 0.07,
   thunder: 0.62,
 };
 
@@ -49,6 +51,7 @@ export class Sound {
   /** How close the lamps of the system are. */
   private readonly near: GainNode;
   private readonly voices: Voice[];
+  private readonly glass: PeriodicWave;
   private readonly humming: { osc: OscillatorNode; gain: GainNode };
   private readonly water: GainNode;
   private readonly rain: GainNode;
@@ -147,10 +150,12 @@ export class Sound {
     this.humming.osc.start();
     this.place(this.humming.gain, 0.4);
 
-    this.tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500, Q: 0.3 });
+    this.tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2600, Q: 0.3 });
     this.place(this.near, 0.6);
     this.tone.connect(this.near);
-    const glass = this.wave([1, 0.32, 0.1, 0.05]);
+    // Small loudspeakers play nothing below 400 Hz. The ear fills in the ground from these overtones.
+    this.glass = this.wave([1, 0.5, 0.42, 0.34, 0.24, 0.17, 0.12, 0.08]);
+    const { glass } = this;
     this.voices = Array.from({ length: MAX_NODES }, () => {
       const gain = new GainNode(ctx, { gain: 0 });
       const pan = new StereoPannerNode(ctx);
@@ -237,15 +242,22 @@ export class Sound {
     this.echo = { place, gain, node };
   }
 
-  /** What has happened since the last look: a fall, lightning, or a dive. */
+  /** What has happened since the last look: a fall, somebody back, lightning, or a dive. */
   private notice(heard: Heard): void {
     const { was } = this;
     if (was) {
       if (heard.since < was.since && heard.since < 1) this.thunder(THUNDER);
       if (was.under < 0.5 && heard.under >= 0.5) this.splash(1.3, 0);
       const same = was.system === heard.system && heard.system !== undefined;
+      // A whole system that comes down is a rumble, and not seven times as loud as one service.
+      const falling = same ? was.up.filter((up, i) => up > 0 && heard.up[i] === 0).length : 0;
+      let fallen = 0;
       for (let i = 0; same && i < heard.services; i++)
-        if (was.up[i]! > 0 && heard.up[i]! === 0) this.splash(1, FALLS, heard.side[i]);
+        if (was.up[i]! > 0 && heard.up[i]! === 0) {
+          this.call(i, heard, "falls");
+          this.splash(1 / Math.sqrt(falling), FALLS + 0.07 * fallen++, heard.side[i]);
+        } else if (was.up[i]! === 0 && heard.up[i]! > 0 && heard.power > 0.5)
+          this.call(i, heard, "returns");
     }
     this.was = {
       system: heard.system,
@@ -275,6 +287,26 @@ export class Sound {
     osc.stop(now + 0.18);
   }
 
+  /** What a service has to say: its note sinks with it into the water, and is struck like a bell once it is back. */
+  private call(i: number, heard: Heard, what: "falls" | "returns"): void {
+    const { ctx } = this;
+    const now = ctx.currentTime;
+    const falls = what === "falls";
+    const note = ROOMS[heard.place].root * CHORD[i % CHORD.length]! * (falls ? 2 : 4);
+    const osc = new OscillatorNode(ctx, { periodicWave: this.glass, frequency: note });
+    const gain = new GainNode(ctx, { gain: 0 });
+    const pan = new StereoPannerNode(ctx, { pan: heard.side[i] ?? 0 });
+    const long = falls ? FALLS + 0.25 : 2.6;
+    osc.frequency.setValueAtTime(note, now);
+    if (falls) osc.frequency.exponentialRampToValueAtTime(note / 3, now + long);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(LEVEL.call * (falls ? 1 : 0.6), now + (falls ? 0.03 : 0.008));
+    gain.gain.exponentialRampToValueAtTime(1e-4, now + long);
+    osc.connect(gain).connect(pan).connect(this.tone);
+    osc.start(now);
+    osc.stop(now + long);
+  }
+
   /** Something heavy meets the water. */
   private splash(size: number, after: number, side = 0): void {
     const { ctx } = this;
@@ -287,7 +319,7 @@ export class Sound {
     filter.frequency.exponentialRampToValueAtTime(320, at + 0.8);
     const gain = new GainNode(ctx, { gain: 0 });
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(LEVEL.splash * 0.42 * size, at + 0.018);
+    gain.gain.linearRampToValueAtTime(LEVEL.splash * 1.1 * size, at + 0.018);
     gain.gain.exponentialRampToValueAtTime(1e-4, at + 1);
     spray.connect(filter).connect(gain).connect(pan);
     // Its weight.
