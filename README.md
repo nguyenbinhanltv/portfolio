@@ -80,6 +80,12 @@ The walls can change while the system stays: basin, lamp ring and system stand s
 
 The hall is silent until somebody presses the loudspeaker in the menu, and only then its code is loaded. `src/sound/rooms.ts` says how each place sounds: its echo, its lowest note, and how much water, wind, hum or fire there is. `src/sound/mix.ts` turns what happens in the hall into levels, and `src/sound/sound.ts` plays them. Every service holds one note of a chord, sinks with it when it falls, and rings when it is back. The numbers in `LEVEL` were set by rendering each scene with an `OfflineAudioContext` and measuring it: about -33 dBFS for the calm hall, -23 for a downpour, and no peak over -3. Measure once more behind a high-pass at 420 Hz, which is about what a phone plays: every note has to stay above the water there, too.
 
+## The menu and the search
+
+One panel does both. On a phone it opens from the two lines in the bar, elsewhere from Search, ⌘K or Ctrl K. `src/content/places.ts` collects what the pages say from the same content they show, so a new project, note or system is in the menu and in the search without another step. `/find.json` holds those words. A visitor loads it, and the code that searches, only on reaching for the panel.
+
+Each result shows the sentence that answers. Other words for the same thing, such as k8s for Kubernetes, are in `ALSO` in `src/app/find.ts`. The words to begin with are in `src/app/tries.ts`, and a test makes sure that each one finds at least three places.
+
 ## Send someone a scene
 
 What a visitor does to a system goes into the address, so copying it shows the same to someone else. Whoever opens an address with an outage starts close to the service it is about, sees it fall, and the camera backs off to the whole system. If a store is about to give way as well, it swings over to that one first. Close to a service the lens opens its iris, so that only this one is sharp (`src/hall/iris.ts`). In the rain, drops gather on the lens as well and run down it (`src/hall/drops.ts`). It can be written by hand too:

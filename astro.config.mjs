@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
+import { bareSystems } from "./scripts/bare-copy.mjs";
 import { bareShaders } from "./scripts/bare-glsl.mjs";
 import { bareThree } from "./scripts/bare-three.mjs";
 import { checkPages } from "./scripts/check-pages.mjs";
@@ -45,7 +46,7 @@ export default defineConfig({
   integrations: [sizeLimit, checkPages],
   vite: {
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
-    plugins: [bareShaders, bareThree],
+    plugins: [bareSystems, bareShaders, bareThree],
     // Lets the thread that cuts the forms load each one from a file of its own.
     worker: { format: "es" },
   },
