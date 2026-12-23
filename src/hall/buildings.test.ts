@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { systems } from "../content/systems";
-import { doorTo, placeOf, PLACES } from "./buildings";
+import { doorTo, placeOf, PLACES, roomOf } from "./buildings";
 import { doorInView, DOORS, lightAt } from "./doors";
 
 it("has one system at most in every room, and the rest in the hall", () => {
@@ -27,4 +27,10 @@ it("lights no door for a project whose room this is", () => {
   expect(doorInView({ ...view, places: ["archive", "hall"] })).toBe(-1);
   expect(doorInView({ ...view, places: ["hall", "hall"] })).toBe(0);
   expect(doorInView({ ...view, blend: 1, places: ["archive", "hall"] })).toBe(1);
+});
+
+it("runs a room on services of its own system, which a visitor can take down", () => {
+  for (const { slug, nodes } of systems)
+    for (const id of roomOf(placeOf(slug)).runsOn)
+      expect(nodes.find((n) => n.id === id)?.kind).toBe("service");
 });

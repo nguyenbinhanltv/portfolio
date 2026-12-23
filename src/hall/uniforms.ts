@@ -137,6 +137,8 @@ export function createUniforms() {
     /** For what moves in the rooms: how busy it is there, 0 to 1, and for how many seconds it has run. */
     uCrowd: { value: 0 },
     uRan: { value: 0 },
+    /** 0 while the services that it runs on are down. */
+    uAlive: { value: 1 },
     /** The colour of the lamps in this building, as a share of those in the hall. */
     uLampTint: { value: new THREE.Vector3(1, 1, 1) },
     /** See `Room` in buildings.ts. */
