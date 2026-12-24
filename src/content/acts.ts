@@ -46,6 +46,9 @@ const follows = systems.map(({ slug, title }) => {
 /** Those that do not depend on the projects of the Lab. */
 export const acts: Act[] = [
   VISIT,
+  act("#card", "My card", "Save An as a contact, or scan the code on the card with a phone.", {
+    room: "surface",
+  }),
   act(
     "#tour",
     "40-second tour",

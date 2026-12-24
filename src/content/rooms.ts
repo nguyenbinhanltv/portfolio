@@ -35,7 +35,7 @@ export const rooms: Room[] = [
     picture: "surface",
     title: "Get in touch",
     to: "#contact",
-    tries: [],
+    tries: triesIn("surface"),
   },
   {
     id: "hall",

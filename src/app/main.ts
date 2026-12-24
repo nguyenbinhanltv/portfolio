@@ -1500,6 +1500,17 @@ document.addEventListener("astro:after-swap", () => {
   // Only after a page change: on the first visit the words are there from the start.
   root.classList.add("arriving");
 });
+/** The card of An, see card.ts. Its links lead to the contact file, for whoever has no scripts. */
+const cardLink = () => document.querySelector<HTMLAnchorElement>("a[data-card]")!.href;
+const openCard = () => void import("./card").then(({ showCard }) => showCard(cardLink()));
+const cardAsked = () => location.hash === "#card" && openCard();
+addEventListener("hashchange", cardAsked);
+document.addEventListener("astro:page-load", cardAsked);
+document.addEventListener("click", (e) => {
+  if (e.metaKey || e.ctrlKey || !(e.target as Element).closest("a[data-card]")) return;
+  e.preventDefault();
+  openCard();
+});
 /** A first message to send comes along shortly before the last section does. */
 const nearEnd = new IntersectionObserver(
   ([end]) =>

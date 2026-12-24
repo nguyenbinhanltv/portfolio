@@ -1,0 +1,177 @@
+/* The card of An over the page, see card.ts. */
+#card {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  overflow: hidden;
+  pointer-events: auto;
+}
+#card::backdrop {
+  background: #06080ac7;
+}
+#card[open] {
+  display: grid;
+  place-items: center;
+}
+#card > div {
+  --wide: min(500px, 100vw - 2 * var(--edge), (100dvh - 116px) * 1.586);
+  width: var(--wide);
+  perspective: 1100px;
+}
+#card .card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 20px;
+  box-sizing: border-box;
+  /* The shape of the cards that people carry. */
+  min-height: calc(var(--wide) / 1.586);
+  padding: 28px;
+  border: 1px solid #ffffff3d;
+  background:
+    radial-gradient(
+      420px circle at calc(50% + 50% * var(--x, -0.5)) calc(50% + 50% * var(--y, -0.8)),
+      #ffffff24,
+      #0000
+    ),
+    repeating-linear-gradient(90deg, #ffffff09 0 1px, #0000 1px 20px),
+    repeating-linear-gradient(#ffffff09 0 1px, #0000 1px 20px),
+    linear-gradient(160deg, #20272c, #0d1114);
+  box-shadow: 0 40px 80px #000c;
+  animation: card 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes card {
+  from {
+    opacity: 0;
+    transform: translateY(120px) rotateX(-38deg);
+  }
+}
+#card .card > div {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+#card .card svg {
+  display: block;
+}
+#card .card > div svg {
+  width: 44px;
+  margin-bottom: auto;
+}
+#card h2 {
+  margin: 24px 0 8px;
+  font-size: 32px;
+  line-height: 1.1;
+}
+#card p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--soft);
+  text-wrap: balance;
+}
+#card p:last-child {
+  color: var(--dim);
+}
+/* The address stands in the corner across from the logo. */
+#card .card > span {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  font-size: 16px;
+  color: var(--soft);
+}
+#card figure {
+  width: 148px;
+  margin: 0;
+}
+#card figure svg {
+  width: 100%;
+  background: var(--ink);
+  fill: var(--bg);
+}
+#card figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--soft);
+}
+#card .actions {
+  /* Above the shadow of the card. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  animation: letter 0.5s 0.25s backwards;
+}
+@keyframes letter {
+  from {
+    opacity: 0;
+  }
+}
+#card .actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  font: inherit;
+  font-size: 17px;
+  text-decoration: none;
+}
+#card .actions button:last-child {
+  width: 48px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid #ffffff3d;
+  background: #07090bcc;
+}
+#card .actions button:last-child:hover {
+  border-color: var(--ink);
+}
+#card .actions svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+@media (max-width: 480px) {
+  #card .card {
+    gap: 12px;
+    padding: 18px;
+  }
+  #card .card > span {
+    top: 18px;
+    right: 18px;
+  }
+  #card h2 {
+    font-size: 26px;
+  }
+  #card p {
+    font-size: 15px;
+  }
+  #card figure {
+    width: 116px;
+  }
+}
+@media (max-width: 350px) {
+  #card h2 {
+    font-size: 21px;
+    white-space: nowrap;
+  }
+  #card figure {
+    width: 100px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #card :is(.card, .actions) {
+    animation: none;
+  }
+}

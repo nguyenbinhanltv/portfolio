@@ -1232,14 +1232,18 @@ main {
   min-height: 44px;
 }
 /* The one thing this page asks for. */
-.links li:first-child a {
-  padding: 0 20px;
+.links li:nth-child(-n + 2) a {
+  padding: 0 18px;
   border: 1px solid var(--ink);
   text-decoration: none;
 }
-.links li:first-child a:hover {
+.links li:first-child a,
+.links li:nth-child(2) a:hover {
   background: var(--ink);
   color: var(--bg);
+}
+.links li:first-child a:hover {
+  background: var(--soft);
 }
 footer {
   margin-top: 64px;
