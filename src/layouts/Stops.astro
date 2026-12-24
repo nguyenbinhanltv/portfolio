@@ -34,7 +34,15 @@ const { list, label = "This project", stops, next } = Astro.props;
       {list.name}
     </a>
   )}
-  <Lines stops={stops} />
+  <div class="here">
+    <Lines stops={stops} />
+    <button class="parts" type="button" aria-expanded="false" aria-label="All parts" hidden>
+      <span>1 of {stops.length}</span>
+      <svg aria-hidden="true" viewBox="0 0 12 8">
+        <path d="m1 7 5-5 5 5" />
+      </svg>
+    </button>
+  </div>
   {next && (
     <a
       class:list={["on", { small: next.inMenu }]}
@@ -54,6 +62,7 @@ const { list, label = "This project", stops, next } = Astro.props;
 </div>
 <script>
   import "../app/through";
+  import "../app/contents";
 </script>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
@@ -114,7 +123,101 @@ const { list, label = "This project", stops, next } = Astro.props;
       margin-top: 14px;
     }
   }
+  .here {
+    display: contents;
+  }
+  #stops .parts {
+    display: none;
+  }
   @media (max-width: 860px), (max-height: 479px) {
+    /* The lines and the count are one button, and it opens the lines as a list. */
+    #stops .here {
+      display: grid;
+      flex: 1;
+      align-items: center;
+    }
+    #stops .here > * {
+      grid-area: 1 / 1;
+    }
+    #stops .here > ol {
+      margin-right: 74px;
+    }
+    #stops .parts:not([hidden]) {
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    #stops .parts svg {
+      width: 12px;
+      height: 8px;
+      transition: rotate 0.2s;
+    }
+    #stops.open .parts svg {
+      rotate: 180deg;
+    }
+    /* A press beside the list closes it. */
+    #stops.open::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: #06080a99;
+    }
+    #stops.open {
+      z-index: 6;
+    }
+    #stops.open .here > ol {
+      position: absolute;
+      right: 0;
+      bottom: 100%;
+      left: 0;
+      display: block;
+      overflow-y: auto;
+      max-height: calc(100svh - 64px);
+      margin: 0;
+      padding: 8px var(--edge);
+      border-top: 1px solid var(--line);
+      background: #07090b;
+    }
+    #stops.open li + li {
+      border-top: 1px solid var(--line);
+    }
+    #stops.open li a {
+      display: flex;
+      gap: 14px;
+      height: 48px;
+      padding: 0;
+    }
+    #stops.open li a::before {
+      width: 14px;
+      height: 3px;
+      background: #ffffff66;
+    }
+    #stops.open li [aria-current]::before {
+      background: var(--hot);
+    }
+    #stops.open li a::after {
+      content: attr(aria-label);
+      position: static;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 17px;
+      color: var(--soft);
+      opacity: 1;
+    }
+    #stops.open li [aria-current]::after {
+      color: var(--ink);
+    }
     #stops {
       position: fixed;
       inset: auto 0 0;
@@ -158,6 +261,11 @@ const { list, label = "This project", stops, next } = Astro.props;
   }
   /* A phone on its side: under the words, away from the system. */
   @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+    /* The whole height, or half of the name in the menu would look out above the list. */
+    #stops.open .here > ol {
+      height: calc(100svh - 44px);
+      max-height: none;
+    }
     #stops {
       right: auto;
       width: calc(36vw + 2 * var(--edge));

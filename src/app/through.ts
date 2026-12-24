@@ -7,7 +7,14 @@ function lead(): void {
   const way = bar?.querySelector<HTMLAnchorElement>("[data-out]");
   if (!bar || !way) return;
   const lines = [...bar.querySelectorAll<HTMLAnchorElement>("li a")];
-  const next = lines[lines.findIndex((a) => a.hasAttribute("aria-current")) + 1];
+  const at = lines.findIndex((a) => a.hasAttribute("aria-current"));
+  const next = lines[at + 1];
+  if (at >= 0) {
+    const count = `${at + 1} of ${lines.length}`;
+    const parts = bar.querySelector(".parts")!;
+    parts.querySelector("span")!.textContent = count;
+    parts.ariaLabel = `All parts, now ${count}: ${lines[at]!.ariaLabel}`;
+  }
   const part = next && !bar.matches(".done") ? next : undefined;
   const { out, title, word } = way.dataset as Record<string, string>;
   way.setAttribute("href", part ? part.hash : out!);

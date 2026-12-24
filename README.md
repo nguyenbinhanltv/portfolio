@@ -188,6 +188,12 @@ Every project page has a table of its parts: what catches the loss of each, and 
 
 Point at a shape in the hall, or tap its name on a phone, and it says what it is made with, what happens when it fails, and what a press does. `src/content/introductions.ts` takes this from the diagram and from the simulation (`src/content/losses.ts`), and `parts.json` brings it to the browser with the first move of a hand. `src/app/meet.ts` shows the card and keeps it off the words of the page. A part in trouble has no card: its name says what is wrong.
 
+## In plain words
+
+Every text about how a project works comes twice: for whoever builds software, and for whoever does not. "In plain words" at its end changes all of them, also on the next project, and `#plain` is the address of it. The plain texts are in `src/content/plain.ts`, one for each step in `systems.ts`; its test turns down names of tools, words of the trade, and numbers that the technical text does not have. `src/app/words.ts` is the switch.
+
+On phones the bar below says "2 of 6" and opens the parts of the page as a list (`src/app/contents.ts`).
+
 ## Pick a tool
 
 `work/` starts with everything that the projects were built with. A press shows which of them used it and what for, puts those first, and lights the parts in the hall. `#tool=redis` is the address of it, also on the page of a project. `src/content/stack.ts` gathers it from the sentences in `src/content/tools.ts`, so there is nothing to keep up to date by hand. `src/app/stack.ts` is the code behind the buttons.

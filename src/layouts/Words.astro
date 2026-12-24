@@ -1,0 +1,59 @@
+---
+import Named from "./Named.astro";
+
+interface Props {
+  /** For whoever builds software, and for everybody else. */
+  text: string;
+  plain: string;
+  /** The names of tools stand out in the first. */
+  named?: boolean;
+}
+const { text, plain, named } = Astro.props;
+---
+
+{/* One text in two languages. The button at its end changes all of them on the page, see app/words.ts. */}
+<span class="trade">{named ? <Named text={text} /> : text}</span>
+<span class="plain">{plain}</span>{" "}
+<button type="button" data-words hidden>
+  In plain words
+</button>
+<script>
+  import "../app/words";
+</script>
+<style is:global>
+  html:not(.plainly) .plain,
+  .plainly .trade {
+    display: none;
+  }
+  [data-words] {
+    /* As high as a finger, in a line of text. */
+    margin: -11px 0;
+    padding: 11px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  [data-words]:hover {
+    text-decoration-thickness: 2px;
+  }
+  /* A sentence about a tool stands here for as long as the tool is pressed, see app/tools.ts. */
+  .lead:has(.told) > :not(.told) {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .changed :is(.plain, .trade) {
+      animation: words 0.35s;
+    }
+    @keyframes words {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+</style>
