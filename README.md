@@ -184,6 +184,10 @@ Every project page has a table of its parts: what catches the loss of each, and 
 - `src/app/parts.ts` is the code behind the rows, the drill, and the button of each step. It asks the page with an event called `break`, and `src/app/main.ts` does it.
 - On upright phones the camera steps back for the table. A section asks for that with `data-view="warranty+table"`.
 
+## Ask a part
+
+Point at a shape in the hall, or tap its name on a phone, and it says what it is made with, what happens when it fails, and what a press does. `src/content/introductions.ts` takes this from the diagram and from the simulation (`src/content/losses.ts`), and `parts.json` brings it to the browser with the first move of a hand. `src/app/meet.ts` shows the card and keeps it off the words of the page. A part in trouble has no card: its name says what is wrong.
+
 ## Pick a tool
 
 `work/` starts with everything that the projects were built with. A press shows which of them used it and what for, puts those first, and lights the parts in the hall. `#tool=redis` is the address of it, also on the page of a project. `src/content/stack.ts` gathers it from the sentences in `src/content/tools.ts`, so there is nothing to keep up to date by hand. `src/app/stack.ts` is the code behind the buttons.

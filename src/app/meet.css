@@ -1,0 +1,49 @@
+/* What a part of the system says about itself, under its name. */
+#meet {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* Over the words of the page, which it steps aside for where it can. */
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(300px, 72vw);
+  padding: 6px 12px 8px;
+  border: 1px solid #ffffff52;
+  background: #07090be6;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--soft);
+  text-wrap: pretty;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#meet.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.16s;
+}
+#meet b {
+  font-weight: 500;
+  color: var(--ink);
+}
+#meet small {
+  font-size: 13px;
+  color: var(--hot);
+}
+@media (min-width: 1600px) and (min-height: 860px) {
+  #meet {
+    max-width: 370px;
+    font-size: 17px;
+  }
+  #meet small {
+    font-size: 15px;
+  }
+}
+@media print {
+  #meet {
+    display: none;
+  }
+}

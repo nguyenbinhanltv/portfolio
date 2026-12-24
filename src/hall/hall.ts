@@ -1172,6 +1172,12 @@ export class Hall {
     return pick([knot, ...this.outlines()], x, y) === "" ? this.world.def.nodes[i]!.id : undefined;
   }
 
+  /** Pixels from the top of the screen to the top of this shape. */
+  topOf(id: string): number {
+    const { y, halfHeight } = this.outlines().find((t) => t.id === id)!;
+    return y - halfHeight;
+  }
+
   /** Where each shape stands on screen. */
   private outlines(): Target[] {
     const perMetre = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));

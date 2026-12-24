@@ -28,7 +28,7 @@ export class Teller {
   ) {
     this.button = bar.querySelector("button")!;
     this.words = bar.querySelector("p")!;
-    if (touch) bar.querySelector("span")!.textContent = "or tap any shape";
+    if (touch) bar.querySelector(":scope > span")!.textContent = "or tap a name";
     this.button.addEventListener("click", () => {
       if (!this.world) return;
       const { breaks } = this.world.def;
