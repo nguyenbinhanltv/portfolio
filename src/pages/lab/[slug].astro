@@ -10,6 +10,7 @@ import Board from "../../layouts/Board.astro";
 import Go from "../../layouts/Go.astro";
 import Facts from "../../layouts/Facts.astro";
 import Page from "../../layouts/Page.astro";
+import Review from "../../layouts/Review.astro";
 import PlayIcon from "../../layouts/PlayIcon.astro";
 import Stops from "../../layouts/Stops.astro";
 import { nameOf } from "../../app/scene";
@@ -105,13 +106,18 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       {(links.length > 0 || draws) && (
         <p class="actions">
           {draws && (
-            <button class="cta" id="pen" type="button">
-              Draw your own
-            </button>
+            <>
+              <button class="cta main" id="judge" type="button">
+                Review sprites
+              </button>
+              <button class="cta" id="pen" type="button">
+                Draw your own
+              </button>
+            </>
           )}
           {links.map(({ label, href }, i) => (
             <>
-              <a class:list={{ cta: i === 0 && !draws }} href={href}>
+              <a class={i === 0 && !draws ? "cta main" : undefined} href={href}>
                 {label === "Play" && <PlayIcon />}
                 {label}
               </a>
@@ -146,6 +152,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
         </div>
       )}
       {draws && <Board />}
+      {draws && <Review />}
       <Facts facts={facts} />
     </div>
   </section>

@@ -44,7 +44,8 @@ export function faultsOf(html, site) {
   const [least, most] = DESCRIPTION;
   if (description.length < least || description.length > most)
     faults.push(`the description has ${description.length} characters`);
-  if (/<img(?![^>]*\salt=)/.test(html)) faults.push("a picture has no alt text");
+  // Astro writes an empty one, for a picture beside the name of the same thing, without "=".
+  if (/<img(?![^>]*\salt[\s=>])/.test(html)) faults.push("a picture has no alt text");
   if (!site) return faults;
 
   const address = once("canonical", all(html, /<link rel="canonical" href="([^"]*)"/g));

@@ -1,0 +1,22 @@
+---
+import { LANTERN, type Mark, SIDE } from "../hall/forms/art";
+
+/** The lantern of Pixel Kiln as a small picture. Pixels of one colour in a row are one line. */
+const COLOURS: Partial<Record<Mark, string>> = { "#": "#eaf0f3", o: "#74828b", "*": "#ffd58a" };
+const ways = Object.entries(COLOURS).map(([mark, colour]) => ({
+  colour,
+  way: [...Array(SIDE).keys()]
+    .flatMap((row) =>
+      [...LANTERN.slice(row * SIDE, (row + 1) * SIDE).matchAll(new RegExp(`\\${mark}+`, "g"))].map(
+        (line) => `M${line.index} ${row}h${line[0].length}v1h-${line[0].length}z`,
+      ),
+    )
+    .join(""),
+}));
+---
+
+<svg class="look" viewBox="-7 -2 30 20" shape-rendering="crispEdges" aria-hidden="true">
+  {ways.map(({ colour, way }) => (
+    <path fill={colour} d={way} />
+  ))}
+</svg>

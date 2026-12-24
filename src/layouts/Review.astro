@@ -1,0 +1,132 @@
+---
+import { SPRITES } from "../content/sprites";
+import { SIDE } from "../hall/forms/art";
+---
+
+{/* Four sprites to approve or to send back. src/app/review.ts opens it, and Board.astro has the shared styles. */}
+<div id="review" role="group" aria-label="Review of sprites" hidden>
+  <div class="paper">
+    <canvas width={SIDE} height={SIDE} role="img"></canvas>
+    <i class="spot" hidden></i>
+  </div>
+  <h2>
+    <span>{SPRITES[0]!.name}</span>
+    <small></small>
+  </h2>
+  <p role="status"></p>
+  <div class="tries">
+    <button type="button" name="ok">
+      Approve
+    </button>
+    <button type="button" name="back">
+      Send back
+    </button>
+    <button class="cta main" type="button" name="next">
+      <span class="go">
+        <span class="to">Next</span>
+        <svg viewBox="0 0 16 10" aria-hidden="true">
+          <path d="M0 5h15M11 1l4 4-4 4"></path>
+        </svg>
+      </span>
+    </button>
+    <button class="cta main" type="button" name="draw">
+      Draw your own
+    </button>
+    <button type="button" name="again">
+      Again
+    </button>
+    <button type="button" name="close" aria-label="Close the review">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M5.5 5.5l13 13m0-13l-13 13"></path>
+      </svg>
+    </button>
+  </div>
+</div>
+<script>
+  import { Review } from "../app/review";
+
+  document.addEventListener("astro:page-load", () => {
+    const panel = document.getElementById("review");
+    const way = document.getElementById("judge");
+    if (panel && way) new Review(panel, way);
+  });
+</script>
+<style>
+  h2 {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    margin: 0;
+    font-size: 18px;
+    font-stretch: 100%;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+  h2 small {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--dim);
+  }
+  /* The answer may be shorter than the question. Nothing moves for it. */
+  #review [role="status"] {
+    min-height: 44px;
+  }
+  [name="close"] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+  }
+  [name="close"] svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  /* The pixel that the check stopped at. */
+  #review .spot {
+    visibility: visible;
+    outline: 3px solid var(--down);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px #000;
+    animation: found 0.5s ease-out;
+  }
+  @keyframes found {
+    from {
+      outline-offset: 16px;
+      opacity: 0;
+    }
+  }
+  .all .paper::after {
+    display: none;
+  }
+  #review .tries .main {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+  /* Phones on their side: name, answer and buttons one below the other, beside the paper. */
+  @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+    #review {
+      grid-template-rows: auto auto 1fr;
+    }
+    #review .paper {
+      grid-row: 1 / 4;
+    }
+    #review [role="status"] {
+      grid-column: 2;
+      min-height: 88px;
+    }
+    #review .tries {
+      display: flex;
+      align-items: end;
+      align-content: end;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #review .spot {
+      animation: none;
+    }
+  }
+</style>

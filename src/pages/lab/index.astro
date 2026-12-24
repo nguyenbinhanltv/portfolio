@@ -10,7 +10,7 @@ const groups = grouped(await getCollection("lab"));
 const all = groups.flatMap(([, projects]) => projects);
 const form = all[0] && formOf(all[0].data);
 /** Pixels under the picture on phones: the title and four projects, see the styles below. */
-const WORDS = 412;
+const WORDS = 444;
 ---
 
 <Page
@@ -67,29 +67,80 @@ const WORDS = 412;
       --top: 22svh;
     }
   }
-  .rows .short {
-    display: none;
+  /* What it looks like, what it is, and what can be done with it at once. */
+  .list .rows > li {
+    gap: 8px;
   }
-  /* The same on a phone: a line for each, and the picture has what is left. */
+  .list .over ~ .rows > li > a:has(.look) {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    align-items: center;
+    gap: 0 16px;
+    padding: 12px 8px 12px 0;
+  }
+  .rows .look {
+    grid-row: 1 / span 2;
+    display: block;
+    width: 90px;
+    height: 60px;
+    background: var(--bg);
+    object-fit: cover;
+    outline: 1px solid var(--line);
+  }
+  .rows > li.on .look {
+    outline-color: var(--ink);
+  }
+  .rows .look ~ span {
+    align-self: end;
+  }
+  .rows .look ~ p {
+    align-self: start;
+  }
+  .rows .play {
+    justify-content: center;
+    padding: 0 14px;
+    border: 1px solid #ffffff52;
+    background: #07090bb3;
+  }
+  .rows .play:is(:hover, :focus-visible) {
+    border-color: var(--ink);
+  }
+  .rows .film {
+    padding: 0 8px;
+    border-color: #0000;
+    background: none;
+  }
+  /* The same on a phone. The picture of the hall has what is left. */
   @media (max-aspect-ratio: 17/20) {
     .solid.list[data-view="lab"][id] {
-      --top: max(100svh - 408px, 188px);
+      --top: max(100svh - 440px, 176px);
       padding-bottom: 40px;
     }
-    .list .over ~ .rows > li > a:first-child {
-      gap: 1px 16px;
-      padding: 10px 0;
+    .list .over ~ .rows > li > a:has(.look) {
+      grid-template-columns: 72px 1fr;
+      gap: 0 12px;
+      padding: 8px 0;
     }
-    .over ~ .rows > li {
-      gap: 14px;
+    .rows .look {
+      width: 72px;
+      height: 52px;
     }
-    .rows .long,
     .over ~ .rows .film {
       display: none;
     }
-    .over ~ .rows .short {
-      display: block;
+    .over ~ .rows p {
       font-size: 15px;
+      line-height: 1.3;
+    }
+  }
+  /* Beside the hall on a phone on its side, and on the narrowest ones, there is only room for words. */
+  @media (max-height: 479px), (max-width: 359px) {
+    .list .over ~ .rows > li > a:has(.look) {
+      grid-template-columns: 1fr;
+    }
+    .rows .look,
+    .over ~ .rows .film {
+      display: none;
     }
   }
 </style>
