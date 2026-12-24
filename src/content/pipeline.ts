@@ -75,7 +75,7 @@ export const stages: Stage[] = [
   },
   {
     name: "Every model is measured",
-    text: "Blender scripts build the models. Each file is compared with a contract: its bones, its clips, its height and how many triangles it may have.",
+    text: "Scripts build the 3D files. Each one is compared with a contract: its bones, its clips, its height and how many triangles it may have.",
     parts: ["models", "bug"],
     proof: [
       { text: "What each model has to be", href: `${SOUL}/blob/main/scripts/assets/contract.json` },
@@ -127,7 +127,8 @@ export const rows: Row[] = [
     game: "Soul Stealer",
     to: "lab/soul-stealer/",
     has: [
-      `${SOUL}/blob/main/scripts/blender/build_assets.py`,
+      // The figure of the ronin starts as a model from Tripo.
+      [`${SOUL}/blob/main/scripts/blender/build_assets.py`, "Mostly"],
       `${SOUL}/blob/main/tests/determinism.test.ts`,
       `${SOUL}/blob/main/tests/bot.ts`,
       `${SOUL}/blob/main/scripts/verify/web.mjs`,
@@ -139,7 +140,7 @@ export const rows: Row[] = [
     to: "lab/against-heaven/",
     has: [
       // The bodies of its people start as models from Tripo.
-      [`${HEAVEN}/tree/main/scripts/blender`, "Partly"],
+      [`${HEAVEN}/tree/main/scripts/blender`, "Mostly"],
       undefined,
       `${HEAVEN}/blob/main/src/game/bot.ts`,
       `${HEAVEN}/tree/main/scripts/verify`,
