@@ -50,10 +50,9 @@ published: false
 # steps:
 #   - name: At most six words
 #     text: At most 35 words.
-
-# Up to three results that a reader can check.
-# proof:
-#   - { text: What holds, href: "https://..." }
+#     # Up to two things that a reader can check: a test, a measurement, the code.
+#     proof:
+#       - { text: "The test: ...", href: "https://..." }
 ---
 `,
 );

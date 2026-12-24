@@ -40,7 +40,9 @@ it("refuses long copy, unknown fields, open links and work without credit", () =
     { to: 2023 },
     { featured: 1 },
     { steps: [{ name: "Fine", text: "Fine.", parts: ["wheels"] }] },
-    { proof: [{ text: "Trust me", href: "http://example.com" }] },
+    ...["http://example.com", "javascript:alert(1)", "/lab/"].map((href) => ({
+      steps: [{ name: "Fine", text: "Fine.", proof: [{ text: "Trust me", href }] }],
+    })),
   ])
     expect(schema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
   expect(schema.safeParse({ ...good, rights: "team", credit: "With Lan" }).success).toBe(true);

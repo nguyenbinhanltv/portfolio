@@ -1,5 +1,5 @@
 /** Reads every finished page the way a search engine does, and stops the build when something is off. */
-import { access, readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -72,6 +72,16 @@ export const linksOf = (html, base) =>
     .filter((href) => href.startsWith(base))
     .map((href) => href.slice(base.length).replace(/[?#].*/, ""));
 
+/**
+ * Pictures for link previews that no page needs, neither for its link nor in place of the hall. Shapes of
+ * the Lab have one before a project uses them.
+ */
+export const unusedIn = (pictures, pages) =>
+  pictures.filter((name) => {
+    const signs = [`share/${name}`, `data-form="${name.replace(/\.\w+$/, "")}"`];
+    return !pages.some((html) => signs.some((sign) => html.includes(sign)));
+  });
+
 export const checkPages = {
   name: "check-pages",
   hooks: {
@@ -84,8 +94,10 @@ export const checkPages = {
       const pages = (await readdir(root, { recursive: true })).filter((f) => f.endsWith(".html"));
       const faults = [];
       const seen = new Map();
+      const texts = [];
       for (const page of pages) {
         const html = await readFile(join(root, page), "utf8");
+        texts.push(html);
         const path = page.replace(/index\.html$/, "");
         for (const fault of faultsOf(html, checkPages.site && checkPages.site + path))
           faults.push(`${page}: ${fault}`);
@@ -99,6 +111,9 @@ export const checkPages = {
       }
       if (faults.length) throw new Error(`Some pages are not ready:\n${faults.join("\n")}`);
       logger.info(`${pages.length} pages are fit for search engines`);
+      const unused = unusedIn(await readdir(join(root, "share")), texts);
+      for (const name of unused) await rm(join(root, "share", name));
+      if (unused.length) logger.info(`left out ${unused.join(", ")}: no page shows them`);
     },
   },
 };

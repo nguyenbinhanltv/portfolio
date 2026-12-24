@@ -64,6 +64,16 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
             text: words(35),
             /** Parts of the form to light. Leave it out to light all of it. */
             parts: z.array(z.string()).default([]),
+            /** What a reader can check for themselves, or try on this page: "#review". */
+            proof: z
+              .array(
+                z.strictObject({
+                  text: words(10),
+                  href: z.union([secure, z.string().regex(/^#[a-z]+$/)]),
+                }),
+              )
+              .max(2)
+              .default([]),
           }),
         )
         .max(4)
@@ -83,11 +93,6 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
           alt: words(20),
         })
         .optional(),
-      /** Results a reader can check for themselves. */
-      proof: z
-        .array(z.strictObject({ text: words(14), href: secure }))
-        .max(3)
-        .default([]),
     })
     .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
     .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")

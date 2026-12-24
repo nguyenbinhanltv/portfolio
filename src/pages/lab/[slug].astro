@@ -30,8 +30,7 @@ interface Props {
   next: CollectionEntry<"lab">;
 }
 const { project, next } = Astro.props;
-const { title, summary, role, status, built, credit, links, steps, pictures, clip, proof } =
-  project.data;
+const { title, summary, role, status, built, credit, links, steps, pictures, clip } = project.data;
 const play = playOf(project.data);
 const facts: [string, string][] = [
   ["Role", role],
@@ -71,7 +70,6 @@ const stops: [id: string, name: string][] = [
   ...steps.map(({ name }): [string, string] => [nameOf(name), name]),
 ];
 if (shown) stops.push(["inside", "Inside"]);
-if (proof.length > 0) stops.push(["proof", "Proof"]);
 ---
 
 <Page
@@ -103,8 +101,13 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
-      {(links.length > 0 || draws) && (
+      {(links.length > 0 || draws || moves) && (
         <p class="actions">
+          {moves && (
+            <button class="cta main" id="poses" type="button" aria-pressed="false">
+              Pose it
+            </button>
+          )}
           {draws && (
             <>
               <button class="cta main" id="judge" type="button">
@@ -117,7 +120,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
           )}
           {links.map(({ label, href }, i) => (
             <>
-              <a class={i === 0 && !draws ? "cta main" : undefined} href={href}>
+              <a class={i === 0 && !draws ? (moves ? "cta" : "cta main") : undefined} href={href}>
                 {label === "Play" && <PlayIcon />}
                 {label}
               </a>
@@ -151,6 +154,25 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
           ))}
         </div>
       )}
+      {moves && (
+        <div id="poser" role="group" aria-label="Pose the figure" hidden>
+          <p role="status" />
+          <div class="tries">
+            <button name="one" type="button">
+              Pose 1
+            </button>
+            <button name="two" type="button">
+              Pose 2
+            </button>
+            <button name="play" type="button">
+              Play
+            </button>
+            <button name="copy" type="button">
+              Copy link
+            </button>
+          </div>
+        </div>
+      )}
       {draws && <Board />}
       {draws && <Review />}
       <Facts facts={facts} />
@@ -180,6 +202,27 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       <div>
         <h2>{step.name}</h2>
         <p>{step.text}</p>
+        {step.proof.length > 0 && (
+          <ul class="backed">
+            {step.proof.map(({ text, href }) => (
+              <li>
+                {/* The router would change the address without telling the tools of this page. */}
+                <a href={href} data-astro-reload={href.startsWith("#")}>
+                  <svg aria-hidden="true" viewBox="0 0 16 16">
+                    <path
+                      d={
+                        href.startsWith("#")
+                          ? "M8 13V3M3.5 7.5 8 3l4.5 4.5"
+                          : "m2.5 8.5 3.5 3.5 7.5-8"
+                      }
+                    />
+                  </svg>
+                  {text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   ))}
@@ -209,28 +252,6 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
                 />
                 {film && <PlayIcon />}
               </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )}
-
-  {proof.length > 0 && (
-    <section
-      class="live step"
-      id="proof"
-      data-view="lab"
-      data-place="workshop"
-      data-form={form}
-      data-project={project.id}
-    >
-      <div>
-        <h2>Proof</h2>
-        <ul class="proof">
-          {proof.map(({ text, href }) => (
-            <li>
-              <a href={href}>{text}</a>
             </li>
           ))}
         </ul>
@@ -399,14 +420,22 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       grid-area: span 1 / span 3;
     }
   }
-  #moves {
+  #moves:not([hidden]) {
     margin-top: 16px;
   }
-  #moves button {
+  #moves[hidden] {
+    display: none;
+  }
+  :is(#moves, #poser) button {
     min-height: 44px;
     padding: 0 16px;
     background: #07090bcc;
     font-size: 17px;
+  }
+  /* Its name changes, and nothing beside it moves. */
+  #poses {
+    min-width: 98px;
+    justify-content: center;
   }
   @media (max-height: 479px) {
     #moves button {
@@ -414,12 +443,42 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       font-size: 16px;
     }
   }
+  /* Four buttons in one row. */
+  @media (max-width: 860px), (max-height: 479px) {
+    #poser button {
+      padding: 0 12px;
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 380px), (max-height: 479px) {
+    #poser .tries {
+      gap: 6px;
+    }
+    #poser button {
+      padding: 0 8px;
+      font-size: 15px;
+    }
+  }
+  /* The smallest phones: the figure and its buttons, without the sentence. */
+  @media (max-width: 600px) and (max-height: 600px) {
+    .lead:has(~ #poser:not([hidden])) {
+      display: none;
+    }
+  }
+  @media (max-width: 359px) {
+    .actions {
+      gap: 14px;
+    }
+    #poses {
+      min-width: 88px;
+    }
+  }
   /* Without a hall there is a photograph, and nobody to move. */
-  :global(body:has(#hall[style*="url"])) #moves {
+  :global(body:has(#hall[style*="url"])) :is(#moves, #poses, #poser) {
     display: none;
   }
   @media (scripting: none) {
-    #moves {
+    :is(#moves, #poses) {
       display: none;
     }
   }

@@ -10,10 +10,15 @@ const metres = (y: number) => (y * STATUE).toFixed(3);
 
 /**
  * Puts one point of the rest pose into the walk, then stands the figure on the water. `uGait` is what
- * another way to move adds to each number, see gaits.ts.
+ * another way to move adds to each number, see gaits.ts. `uPose` are the two poses that a visitor made,
+ * and how much they take the place of the walk, see pose.ts.
  */
 const WALK_GLSL = /* glsl */ `
 uniform float uGait[16];
+uniform float uPose[21];
+float bent(float walked, int bone, float key) {
+  return mix(walked, mix(uPose[bone], uPose[bone + 9], key), uPose[20]);
+}
 void swing(inout vec3 p, inout vec3 n, float joint, float angle) {
   float s = sin(angle), c = cos(angle);
   p.y -= joint;
@@ -21,18 +26,20 @@ void swing(inout vec3 p, inout vec3 n, float joint, float angle) {
   n.yz = vec2(n.y * c + n.z * s, n.z * c - n.y * s);
 }
 void walk(inout vec3 p, inout vec3 n, float bone, float at) {
-  float side = p.x < 0. ? -1. : 1.;
+  float side = p.x < 0. ? -1. : 1., key = .5 - .5 * cos(at);
+  int i = side > 0. ? 0 : 1;
+  // Highest as the legs pass each other.
+  float high = uGait[10] + .12 + (uGait[11] + ${metres(0.018)}) * cos(2. * at) + uGait[12] * sin(2. * at);
   // Left and right are half a stride apart, arms swing against the legs.
   at += side > 0. ? 0. : 3.14159;
   float go = sin(at), lift = max(cos(at), 0.);
   lift *= lift;
-  if (bone > 2.5 && bone < 4.5) swing(p, n, ${metres(0.5)}, uGait[0] - .12 + (uGait[1] - .95) * lift);
-  if (bone > .5 && bone < 4.5) swing(p, n, ${metres(0.92)}, uGait[2] + .04 + (uGait[3] + .44) * go + uGait[4] * lift);
-  if (bone > 6.5) swing(p, n, ${metres(1.13)}, uGait[5] + .42 + (uGait[6] - .22) * go);
-  if (bone > 4.5) swing(p, n, ${metres(1.41)}, uGait[7] + (uGait[8] - .40) * go);
-  if (bone < .5 || bone > 4.5) swing(p, n, ${metres(0.92)}, uGait[9]);
-  // Highest as the legs pass each other.
-  p.y += uGait[10] + .12 + (uGait[11] + ${metres(0.018)}) * cos(2. * at) + uGait[12] * sin(2. * at);
+  if (bone > 2.5 && bone < 4.5) swing(p, n, ${metres(0.5)}, bent(uGait[0] - .12 + (uGait[1] - .95) * lift, 3 + i, key));
+  if (bone > .5 && bone < 4.5) swing(p, n, ${metres(0.92)}, bent(uGait[2] + .04 + (uGait[3] + .44) * go + uGait[4] * lift, 1 + i, key));
+  if (bone > 6.5) swing(p, n, ${metres(1.13)}, bent(uGait[5] + .42 + (uGait[6] - .22) * go, 7 + i, key));
+  if (bone > 4.5) swing(p, n, ${metres(1.41)}, bent(uGait[7] + (uGait[8] - .40) * go, 5 + i, key));
+  if (bone < .5 || bone > 4.5) swing(p, n, ${metres(0.92)}, bent(uGait[9], 0, key));
+  p.y += mix(high, mix(uPose[18], uPose[19], key), uPose[20]);
 }`;
 
 /** How many frames stand behind the walker, how far apart in metres, and how far apart in the step. */
@@ -92,8 +99,9 @@ vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n
       walk(p, n, bone, knob * 6.28319 - copy * ${TRAIL.step});
       p.z += 1. - copy * ${TRAIL.apart};
       if (copy > .5) faint = .8 * pow(.68, copy - 1.);
-      // Walking to the left and toward the visitor, so the frames behind stay apart.
-      yaw(p, n, -1. + .2 * sin(uT * .22));
+      // Walking to the left and toward the visitor, so the frames behind stay apart. Who is being posed
+      // stands still, and more to the side.
+      yaw(p, n, -1. - .3 * uPose[20] + .2 * sin(uT * .22) * (1. - uPose[20]));
       // Bones show through the skin: a little nearer on the same line of sight.
       if (dot(n, n) < .01) p += (cameraPosition - p) * .04;
     }

@@ -89,10 +89,10 @@ export const acts: Act[] = [
     { menu: "Draw your own", room: "workshop" },
   ),
   act(
-    "lab/aaa-studio/#run",
-    "Animate the figure",
-    "Walk, run, sneak or march: choose how the figure moves.",
-    { room: "workshop", short: "Animate" },
+    "lab/aaa-studio/#pose",
+    "Pose the figure",
+    "Drag its hands and feet into two poses, and see the animation between them.",
+    { room: "workshop", short: "Pose" },
   ),
   act(
     `work/${systems[0]!.slug}/#diagram`,

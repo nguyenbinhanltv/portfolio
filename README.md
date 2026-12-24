@@ -135,6 +135,7 @@ what the pages say already, so a new system appears there by itself. It needs a 
 ## Trying the projects of the Lab
 
 - **AAA Studio** stands as a person who walks, runs, sneaks or marches. `src/hall/forms/gaits.ts` holds what each way of moving adds to the walk in the shader; a test checks that the feet meet the ground. `#run` in the address starts with it. A form with `moves: true` gets the buttons.
+- **Pose it** on the same page (`#pose`): a visitor drags the hands, the feet and the head into two poses, and the figure moves between them. `src/hall/forms/pose.ts` bends the joints and finds the ground, the shader in `motion.ts` does the same sums for every dot, and a test compares the two. `src/app/pose.ts` has the grips. `#pose=` with eighteen characters is a movement that somebody made.
 - **Pictures** open over the whole screen, see `src/app/viewer.ts`. Without a script their links lead to the files.
 
 ## One page about the person
@@ -307,7 +308,8 @@ How much it shows depends on how much you write:
 | -------------------------------------- | -------------------------------------------------------------------- |
 | Title, summary, links                  | A line in the list that opens in place                               |
 | and `steps`                            | A page of its own, told step by step                                 |
-| and `pictures`, `clip`, `proof`        | What it looks like when it runs, and results they can check          |
+| and `proof` in a step                  | A test, a measurement or the code, right under what it proves        |
+| and `pictures`, `clip`                 | What it looks like when it runs                                      |
 | and `look`                             | Its picture in the list, while there is neither a clip nor a picture |
 | and `featured: 1` to `3` (needs steps) | A place on the home page                                             |
 
@@ -342,4 +344,4 @@ Link to an experiment as in `[Stop the workers](/#load=6&down=workers)`, see "Se
 ## Not done yet
 
 - AAA Studio has no pictures or clip of the real editor yet.
-- Pixel Kiln has no source link or proof yet.
+- Pixel Kiln has no source link yet.

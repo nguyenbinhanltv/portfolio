@@ -185,6 +185,8 @@ export function createUniforms() {
     uKnob: { value: new THREE.Vector2() },
     /** How the walking person moves, as what is added to a walk. The last one is the pace. */
     uGait: { value: new Float32Array(16) },
+    /** Two poses that a visitor made for that person, see forms/pose.ts. */
+    uPose: { value: new Float32Array(21) },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },
