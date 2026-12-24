@@ -13,6 +13,22 @@ const make = <K extends keyof HTMLElementTagNameMap>(name: K, ...inside: (Node |
 const written = (pieces: Piece[]) =>
   pieces.map(([text, asked]) => (asked ? make("mark", text) : text));
 
+/** Pages of this site are written down below the first one. */
+const addressOf = (to: string, base: string) => (to === "#contact" ? to : base + to);
+/** Goes where something starts. On the page that is open already, the router would only change the address. */
+function starts(link: HTMLAnchorElement): void {
+  link.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || link.pathname !== location.pathname) return;
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: "instant" });
+    // The page has to notice first that it stands at its top again.
+    setTimeout(() => {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      location.hash = link.hash;
+    }, 60);
+  });
+}
+
 const LIT = "asked";
 /** Below this share of the screen a phone has its bar. */
 const LOW = 0.86;
@@ -62,6 +78,22 @@ export class Search {
     this.menu = dialog.querySelector(".menu")!;
     this.answer = dialog.querySelector(".answer")!;
     this.tries = [...dialog.querySelectorAll<HTMLButtonElement>(".tries button")];
+    this.menu.append(this.offer());
+  }
+
+  /** What there is to do, last in the menu, so that nothing above it moves when it comes. */
+  private offer(): HTMLElement {
+    const links = this.places.flatMap(({ menu, to }) => {
+      if (!menu) return [];
+      const link = make("a", menu);
+      link.href = addressOf(to, this.dialog.dataset.base!);
+      starts(link);
+      return [make("li", link)];
+    });
+    const list = make("ul", ...links);
+    list.className = "do";
+    list.ariaLabel = "Try it";
+    return list;
   }
 
   look(typed: string): void {
@@ -86,14 +118,19 @@ export class Search {
     this.dialog.querySelector(".body")!.scrollTop = 0;
   }
 
-  private row({ to, title, tag, where, line }: Found): HTMLElement {
+  private row({ place, to, title, tag, where, line }: Found): HTMLElement {
     const link = make(
       "a",
       make("span", ...written(title)),
       make("small", ...written(tag)),
       make("p", ...(where.length ? [make("b", ...written(where)), " "] : []), ...written(line)),
     );
-    link.href = to.startsWith("#") ? to : `${this.dialog.dataset.base}${to}`;
+    link.href = addressOf(to, this.dialog.dataset.base!);
+    if (place.act && link.hash) {
+      link.className = "act";
+      starts(link);
+      return make("li", link);
+    }
     const words = [...where, ...line].flatMap(([text, asked]) => (asked ? [text] : []));
     link.addEventListener("click", (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;

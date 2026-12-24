@@ -84,6 +84,8 @@ The hall is silent until somebody presses the loudspeaker in the menu, and only 
 
 One panel does both. On a phone it opens from the two lines in the bar, elsewhere from Search, ⌘K or Ctrl K. `src/content/places.ts` collects what the pages say from the same content they show, so a new project, note or system is in the menu and in the search without another step. `/find.json` holds those words. A visitor loads it, and the code that searches, only on reaching for the panel.
 
+What can be done on the site, such as the tour, a clip or the drawing board, is listed in `src/content/acts.ts`. The search shows those with "Try it", and the menu has the ones with a `menu` name in its last row. A clip or a Play link of a project gets there by itself.
+
 Each result shows the sentence that answers. Other words for the same thing, such as k8s for Kubernetes, are in `ALSO` in `src/app/find.ts`. The words to begin with are in `src/app/tries.ts`, and a test makes sure that each one finds at least three places.
 
 ## Project pages: how far, and where next
@@ -114,6 +116,8 @@ brings the summary back.
 ## The map
 
 `/map/` shows the building in one picture, with every room, the project in it and something to try. `src/content/rooms.ts` lists the rooms. What there is to try in a project comes from its `scenario`, so the link starts the same drill as the button on its page. A new place in `src/hall/buildings.ts` needs an entry there and a cell in `src/pages/map.astro`; a test asks for the first. Rooms that somebody was in on this visit say "Seen" (`src/app/map.ts`). Nothing is stored for that.
+
+"60-second visit" goes through six of the rooms by itself, and `/map/#visit` starts it for whoever gets that address. It opens the real pages one after the other (`src/app/visit.ts`) and hides their words, so "Stay here", Escape or scrolling leaves the visitor on the page of that room. What it says comes from the projects (`src/content/visit.ts`); a test holds it to the 60 seconds. Something only breaks once the room is there.
 
 ## The work, by problem
 

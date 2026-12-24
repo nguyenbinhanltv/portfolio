@@ -95,7 +95,12 @@ class Viewer {
   }
 }
 
+/** `#watch` comes from the list of projects or the search, which may be open on this page already. */
+let asked: (() => void) | undefined;
+addEventListener("hashchange", () => asked?.());
+
 document.addEventListener("astro:page-load", () => {
+  asked = undefined;
   const dialog = document.querySelector<HTMLDialogElement>("#viewer");
   if (!dialog) return;
   const large = [...document.querySelectorAll<HTMLAnchorElement>(".frames a")];
@@ -111,11 +116,13 @@ document.addEventListener("astro:page-load", () => {
         viewer.open(i);
       }),
     );
-  // `#watch` comes from the list of projects. Going back leads there again, not to the open clip.
-  if (location.hash === "#watch" && large[0]?.matches(".film")) {
+  asked = () => {
+    if (location.hash !== "#watch" || !large[0]?.matches(".film")) return;
+    // Going back leads to where that was, not to the open clip.
     history.replaceState(history.state, "", location.pathname);
     // Closing gives the focus back to the button that would have opened it.
     links(".watch")[0]?.focus({ preventScroll: true });
     viewer.open(0);
-  }
+  };
+  asked();
 });

@@ -1,6 +1,7 @@
 /** The rooms of the building: what is in each, and what there is to try. The map is made from it. */
 import { nameOf, STANDARD, writeScene } from "../app/scene";
 import { placeOf, type PlaceName } from "../hall/buildings";
+import { acts } from "./acts";
 import { profile, storeys, SUMMARY } from "./profile";
 import { systems } from "./systems";
 
@@ -23,6 +24,10 @@ const NAMES: Partial<Record<PlaceName, string>> = {
   vault: "Vault",
 };
 
+/** What starts something there. */
+const triesIn = (id: PlaceName): Room["tries"] =>
+  acts.flatMap(({ room, short, title, to }) => (room === id ? [[short ?? title, to]] : []));
+
 export const rooms: Room[] = [
   {
     id: "surface",
@@ -38,10 +43,7 @@ export const rooms: Room[] = [
     picture: "home",
     title: "Front page",
     to: "",
-    tries: [
-      ["40-second tour", "#tour"],
-      ["3-hit challenge", "#challenge"],
-    ],
+    tries: triesIn("hall"),
   },
   ...systems.map(({ slug, title, scenario, nodes }): Room => {
     const { action, load, drop } = scenario;
@@ -63,10 +65,7 @@ export const rooms: Room[] = [
     picture: "lab",
     title: "Lab: games and tools",
     to: "lab/",
-    tries: [
-      ["Draw your own", "lab/pixel-kiln/#draw"],
-      ["Play a game", "lab/soul-stealer/"],
-    ],
+    tries: [...triesIn("workshop"), ["Watch a game", "lab/soul-stealer/#watch"]],
   },
   {
     id: "shaft",

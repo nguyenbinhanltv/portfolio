@@ -50,3 +50,29 @@
   background: none;
   color: var(--hot);
 }
+/* Something starts there. */
+.hits .act small {
+  color: var(--hot);
+}
+.menu .do {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.menu .do a {
+  color: var(--hot);
+  font-size: 16px;
+  text-decoration: underline 1px #ffd58a80;
+  text-underline-offset: 5px;
+}
+.menu .do a:is(:hover, :focus-visible) {
+  text-decoration: underline 2px;
+}
+@media (max-width: 600px) {
+  .menu .do {
+    gap: 0 18px;
+  }
+}

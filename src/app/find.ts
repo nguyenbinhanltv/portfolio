@@ -69,6 +69,23 @@ const ALSO: Record<string, string[]> = {
   hiring: ["contact"],
   cv: ["strengths"],
   resume: ["strengths"],
+  video: ["watch", "clip"],
+  videos: ["watch", "clip"],
+  movie: ["watch"],
+  trailer: ["watch"],
+  demo: ["watch", "tour", "visit"],
+  guide: ["visit", "tour"],
+  guided: ["visit", "tour"],
+  walkthrough: ["visit", "tour"],
+  animation: ["animate"],
+  animations: ["animate"],
+  paint: ["draw"],
+  sketch: ["draw"],
+  versus: ["compare"],
+  vs: ["compare"],
+  failover: ["standby"],
+  replica: ["standby"],
+  redundancy: ["standby"],
 };
 /** Names of languages that are words of their own as well. The word is not what somebody looks for. */
 const INSTEAD: Record<string, string> = { go: "golang", r: "rlang", c: "clang" };
@@ -84,6 +101,8 @@ const FACTS: Record<string, number> = {
   "": SUMMARY,
   "Built with": BUILT,
   Role: ROLE,
+  // A row of a table. It counts less than any sentence, and is there for what only the table knows.
+  "What if it fails?": 5,
   Strengths: 10,
 };
 /** A sentence about what it was used for says more than a list with its name, so that is only shown without one. */

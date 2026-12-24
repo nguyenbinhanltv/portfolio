@@ -165,6 +165,10 @@ document.addEventListener("click", ({ target }) => {
   if (on && !hash) history.replaceState(history.state, "", HASH);
   if (!on && hash === HASH) history.replaceState(history.state, "", pathname + search);
 });
+// The search leads here too, also from this page.
+addEventListener("hashchange", () => {
+  if (location.hash === HASH && !on) show((on = true));
+});
 document.addEventListener("astro:after-swap", () => show(on, true));
 document.addEventListener("astro:page-load", () => {
   drawings.unshift(...JSON.parse(document.getElementById("drawings")?.textContent ?? "[]"));
