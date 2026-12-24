@@ -111,6 +111,8 @@ export class Teller {
     };
     this.words.replaceChildren();
     if (!line) return;
+    // On phones the controls come in now, see the home page.
+    this.bar.classList.add("told");
     add("span", line.text);
     const known = this.bar.matches(".learned") && line.next?.includes("shape");
     if (line.next && !known) add("small", line.next);

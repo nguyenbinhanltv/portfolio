@@ -276,9 +276,25 @@ export async function drawSheet(
   return sheet;
 }
 
+/** Where a sheet lies. Most visitors never ask for one, so it comes with this file, and so do its styles. */
+function paper(): HTMLDialogElement {
+  const known = document.querySelector<HTMLDialogElement>("#sheet");
+  if (known) return known;
+  const dialog = document.createElement("dialog");
+  dialog.id = "sheet";
+  dialog.ariaLabel = "Blueprint of the system";
+  dialog.innerHTML = `<style>${css}</style>
+<img alt="The hall and the system as a drawing with a title block" />
+<div><a download>Save</a><form method="dialog"><button>Close</button></form></div>`;
+  // A click beside the sheet closes it, as people expect.
+  dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+  // The stage stays when the page changes.
+  document.getElementById("stage")!.append(dialog);
+  return dialog;
+}
+
 /** Shows a sheet over the page, to look at, save or close. */
 export async function showSheet(
-  dialog: HTMLDialogElement,
   drawn: Promise<HTMLCanvasElement | undefined>,
   name: string,
   ready: Promise<unknown>,
@@ -292,6 +308,7 @@ export async function showSheet(
   ]);
   if (!file) return;
   const url = URL.createObjectURL(file);
+  const dialog = paper();
   const picture = dialog.querySelector("img")!;
   picture.src = url;
   picture.width = sheet.width;
@@ -300,9 +317,6 @@ export async function showSheet(
   save.href = url;
   save.download = `${name}.jpg`;
   await picture.decode().catch(() => undefined);
-  // The styles come with this file: most visitors never ask for a sheet.
-  if (!dialog.querySelector("style"))
-    dialog.append(Object.assign(document.createElement("style"), { textContent: css }));
   dialog.showModal();
   dialog.addEventListener(
     "close",
