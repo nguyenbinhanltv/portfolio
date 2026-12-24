@@ -7,6 +7,7 @@ import drawing from "../../art/mark.svg?raw";
 import font from "../fonts/archivo.woff2?url";
 import "../styles/site.css";
 import { profile } from "../content/profile";
+import { VCARD } from "../content/vcard";
 import { published } from "../content/note";
 import { written, type Home } from "../content/schema";
 import { LIFT } from "../app/mark";
@@ -284,10 +285,19 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         <div class="wrap">
           <h2>Hiring an architect?</h2>
           <ul class="links">
-            {profile.links.map(([label, href]) => (
-              <li>
-                <a href={href}>{label}</a>
-              </li>
+            {profile.links.map(([label, href], i) => (
+              <>
+                <li>
+                  <a href={href}>{label}</a>
+                </li>
+                {i === 0 && (
+                  <li>
+                    <a href={base + VCARD} download="An-Nguyen.vcf" data-card>
+                      My card
+                    </a>
+                  </li>
+                )}
+              </>
             ))}
           </ul>
           <footer>

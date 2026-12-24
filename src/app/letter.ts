@@ -102,7 +102,7 @@ export class Letter {
   private constructor(links: Element) {
     const { field, note } = this;
     this.link = links.querySelector("a")!;
-    this.link.textContent = "Continue on LinkedIn";
+    this.link.textContent = "Copy, open LinkedIn";
     this.link.target = "_blank";
     this.link.rel = "noopener";
     this.link.addEventListener("click", () => this.copy());
@@ -211,14 +211,14 @@ export class Letter {
       button.setAttribute("aria-pressed", String(value === this.timed(text)));
     for (const [button, when] of this.times)
       button.setAttribute("aria-pressed", String(value.includes(when)));
-    this.say(value.trim() ? "Change what you like. The button copies it." : "");
+    this.say(value.trim() ? "Change what you like, then paste it on LinkedIn." : "");
     // Whoever hires for a role can see first how well it fits.
     const role = this.choices.find(([, { name }]) => name === ROLE)![1];
     const link = document.createElement("a");
     link.href = `${import.meta.env.BASE_URL}work/match/`;
     link.textContent = "match the role first";
     if (value === this.timed(role.text) && link.pathname !== location.pathname)
-      this.note.replaceChildren("The button copies it. Or ", link, ".");
+      this.note.replaceChildren("Paste it on LinkedIn. Or ", link, ".");
   }
   private say(text: string, done = false): void {
     this.note.textContent = text;

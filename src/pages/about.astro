@@ -2,10 +2,11 @@
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
 import { sideOf } from "../content/compare";
-import { facts, more, profile, storeys as parts, SUMMARY } from "../content/profile";
+import { facts, more, profile, runs, storeys as parts, SUMMARY } from "../content/profile";
 import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
 import { systems } from "../content/systems";
+import { VCARD } from "../content/vcard";
 import Facts from "../layouts/Facts.astro";
 import Page from "../layouts/Page.astro";
 import Stops from "../layouts/Stops.astro";
@@ -42,8 +43,11 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
         when a part of them fails.
       </p>
       <p class="actions">
-        <a class="cta" href={base + SUMMARY} data-astro-prefetch="viewport">
+        <a class="cta main" href={base + SUMMARY} data-astro-prefetch="viewport">
           One-page summary
+        </a>
+        <a class="cta" href={base + VCARD} download="An-Nguyen.vcf" data-card>
+          My card
         </a>
         <a href={`${base}work/match/`}>Match a role</a>
       </p>
@@ -93,9 +97,17 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
       <h2>{parts.runs}</h2>
       <p>
         On Kubernetes: AWS EKS, Google GKE, Azure, and a cluster that my team built and runs itself
-        on plain servers. Changes arrive through GitOps with ArgoCD, and Grafana or CloudWatch keeps
-        watch.
+        on plain servers.
       </p>
+      <ul class="proof pairs">
+        {systems.map(({ slug, title }) => (
+          <li>
+            <a href={`${base}work/${slug}/`}>{title}</a>
+            <small>{runs[slug]![0]}</small>
+            <p>{runs[slug]![1]}</p>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 
@@ -163,12 +175,19 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
     body .work[data-view="storey-1"] {
       padding-top: max(36svh, 100svh - 520px);
     }
+    /* All three ways on in one line. */
+    .work[data-view="storey-1"] .actions {
+      gap: 0 8px;
+    }
+    .work[data-view="storey-1"] .actions .cta {
+      padding: 0 13px;
+    }
     .work[data-view="storey-1"] .facts {
       gap: 4px 12px;
       font-size: 15px;
     }
-    /* These two are tall, and the lit alcove is right behind them. */
-    main .step:is([data-view="storey-2"], [data-view="storey-6"]) > div {
+    /* These are tall, and the lit alcove is right behind them. */
+    main .step:is([data-view="storey-2"], [data-view="storey-4"], [data-view="storey-6"]) > div {
       margin: 0 calc(-1 * var(--edge));
       padding: 36px var(--edge) 0;
       background: linear-gradient(#06080a00, #06080ad9 72px);

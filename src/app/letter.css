@@ -85,7 +85,7 @@
   color: var(--hot);
 }
 #letter + .links {
-  gap: 8px 24px;
+  gap: 8px 20px;
   margin-top: 14px;
   font-size: 18px;
 }
@@ -148,11 +148,22 @@
     gap: 8px 14px;
     font-size: 16px;
   }
-  #letter + .links li:first-child a {
+  #letter + .links li:nth-child(-n + 2) a {
     padding: 0 12px;
   }
 }
 @media (max-width: 360px) {
+  /* The two buttons fill a row, so the other links need one more. */
+  #letter {
+    margin-top: 10px;
+  }
+  #letter + .links {
+    gap: 2px 14px;
+    margin-top: 8px;
+  }
+  #letter ~ footer {
+    margin-top: 6px;
+  }
   #letter .tries button {
     padding: 0 9px;
   }

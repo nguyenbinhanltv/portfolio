@@ -51,6 +51,14 @@ export const credential = {
   by: "Information-technology Promotion Agency, Japan",
 };
 
+/** Where each platform runs, and how it gets there. The page of each project says the same. */
+export const runs: Record<string, [where: string, how: string]> = {
+  warranty: ["AWS EKS", "ArgoCD, CloudWatch"],
+  dashcam: ["Own cluster", "Sakura VPS, ArgoCD, Grafana"],
+  pinbus: ["AWS EKS", "Cabinets report over 4G and MQTT"],
+  vitachain: ["AWS EKS", "Bitbucket Pipelines, ArgoCD"],
+};
+
 export const experience: [name: string, when: string, text: string][] = [
   [
     "MetaGRIT",
