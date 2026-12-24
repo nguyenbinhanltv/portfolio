@@ -136,6 +136,7 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
         tag: "Since 2020",
         quiet: true,
         says: career.flatMap((job): Place["says"] => [
+          [job.name, `${job.role}, ${job.when}`, idOf(job)],
           [job.name, job.text, idOf(job)],
           ...(job.built ? [["Built with", job.built, idOf(job)] as Place["says"][number]] : []),
         ]),

@@ -40,7 +40,7 @@ export const career: Stage[] = [
     when: "June 2022 to February 2023",
     short: "2022 to 2023",
     role: "Senior full-stack engineer",
-    text: "In the core team of 8, I worked on the platform behind the cabinets, the payments, and the apps for riders, partners and field engineers.",
+    text: "In the core team of 8, I worked on the platform behind the cabinets, the payments, and the portals for riders, partners and field engineers.",
     projects: ["pinbus"],
   },
   {
