@@ -1,11 +1,10 @@
 ---
-import { LOSSES } from "../content/places";
 import type { SystemPage } from "../content/types";
 
 interface Props {
   system: SystemPage;
 }
-const { slug, scenario } = Astro.props.system;
+const { scenario } = Astro.props.system;
 ---
 
 <div class="scenario" id="drill">
@@ -27,10 +26,6 @@ const { slug, scenario } = Astro.props.system;
     <h2>{scenario.name}</h2>
     <p>{scenario.text}</p>
   </div>
-  <p class="ways">
-    <a href={`#${LOSSES}`}>What if it fails?</a>
-    <a href={`${import.meta.env.BASE_URL}work/compare/#${slug}`}>Compare projects</a>
-  </p>
 </div>
 <script>
   import "../app/diagram";
@@ -74,21 +69,16 @@ const { slug, scenario } = Astro.props.system;
   .scenario p {
     color: var(--soft);
   }
-  .scenario .ways {
+  .work .ways {
     display: flex;
     flex-wrap: wrap;
     gap: 0 24px;
-    margin-top: 6px;
+    margin-top: 10px;
   }
   .ways a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  .work .scenario + .facts {
-    margin-top: 10px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
   }
   /* A phone on its side: both buttons in the narrow column. */
   @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
@@ -118,6 +108,20 @@ const { slug, scenario } = Astro.props.system;
     }
     .work[data-system] .scenario {
       margin-top: 14px;
+    }
+    /* Side by side also on narrow phones: below, the second one would be under the bar. */
+    .work .scenario .actions {
+      flex-wrap: nowrap;
+    }
+    .work .scenario button {
+      padding: 0 min(18px, 3.6vw);
+      white-space: nowrap;
+    }
+  }
+  /* Tall phones have room for what the project was built with, see TOOLS in shots.ts. */
+  @media (max-width: 860px) and (max-aspect-ratio: 17/20) and (min-height: 761px) {
+    body .work[data-system] {
+      padding-top: calc(100svh - 372px);
     }
   }
 </style>

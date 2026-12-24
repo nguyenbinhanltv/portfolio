@@ -1,0 +1,116 @@
+---
+import { BUILT, toolsOf } from "../content/tools";
+import type { SystemPage } from "../content/types";
+import { FACTS } from "../content/places";
+
+interface Props {
+  system: SystemPage;
+  facts: [term: string, detail: string][];
+}
+const { system, facts } = Astro.props;
+---
+
+{/* The facts of a project. What it was built with can be pressed: the hall then lights where that is used. */}
+<dl class="facts" id={FACTS}>
+  {facts.map(([term, detail]) => (
+    <>
+      <dt>{term}</dt>
+      {term === BUILT ? (
+        <dd class="tools">
+          {toolsOf(system).map(({ name, nodes, line }) => (
+            <button
+              type="button"
+              aria-pressed="false"
+              data-nodes={nodes.join(" ")}
+              data-line={line}
+            >
+              {name}
+            </button>
+          ))}
+        </dd>
+      ) : (
+        <dd>{detail}</dd>
+      )}
+    </>
+  ))}
+</dl>
+<script>
+  import "../app/tools";
+</script>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .work .facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 18px;
+    margin-top: 20px;
+  }
+  .facts dt {
+    color: var(--dim);
+  }
+  .facts .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    /* On small laptops the first part of the system stands right beside. */
+    max-width: 26vw;
+  }
+  .facts .tools button {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid #ffffff3d;
+    background: #07090b80;
+    flex: none;
+    font-size: 15px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .facts .tools button:hover {
+    border-color: var(--ink);
+  }
+  .facts .tools button[aria-pressed="true"] {
+    border-color: var(--hot);
+    color: var(--hot);
+  }
+  /* The name of the tool in its sentence. */
+  .lead b {
+    font-weight: inherit;
+    color: var(--hot);
+  }
+  .facts:has(.tools) dt:nth-last-of-type(1) {
+    line-height: 32px;
+  }
+  @media (pointer: coarse) {
+    .facts .tools button {
+      /* Clear of the bar. */
+      scroll-margin-bottom: 72px;
+      min-height: 44px;
+      padding: 0 13px;
+    }
+  }
+  /* Upright phones: one row right under the buttons, which goes on beyond the edge. */
+  @media (max-width: 860px) and (max-aspect-ratio: 17/20) {
+    .work[data-system] .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 10px;
+    }
+    .work[data-system] .tools {
+      order: -1;
+      flex-wrap: nowrap;
+      width: calc(100% + 2 * var(--edge));
+      flex: none;
+      max-width: none;
+      margin: 0 calc(-1 * var(--edge));
+      padding: 0 var(--edge);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    /* The row says it by itself. Readers of the page still hear the word. */
+    .work[data-system] .facts dt:nth-last-of-type(1) {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+</style>

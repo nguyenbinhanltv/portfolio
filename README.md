@@ -89,13 +89,27 @@ Each result shows the sentence that answers. Other words for the same thing, suc
 ## Project pages: how far, and where next
 
 The bar in `src/layouts/Stops.astro` stands on every project page, for Work and Lab. It has one line for
-each part of the page, a link to the next project, and on phones one back to the list. Each part has an
+each part of the page, the way on, and on phones a link back to the list. The way on is `src/app/through.ts`:
+"Next" leads to the next part, and after the last one to the next project. Without scripts it is a plain link to
+the next project. Each part has an
 address of its own, made from its heading, for example `work/warranty/#heavy-work-leaves-the-request`.
 Change a heading and its address changes too.
 
 The About page has the same bar, with its own parts and a way to the work.
 
 The lines themselves are `src/layouts/Lines.astro`, and the front page has them too: one for each of its sections, with "Next" leading further down. On phones they are only a thin row along the upper edge there.
+
+## What a project was built with
+
+On a project page each tool under "Built with" is a button. A press lights the parts of the system that use it,
+in the hall and in the diagram, and a sentence with its name takes the place of the summary. Another press
+brings the summary back.
+
+- `src/content/tools.ts` says which parts use a tool, and has the sentence. The order comes from the facts in
+  `src/content/systems.ts`.
+- `src/content/tools.test.ts` fails if a tool of the facts has no sentence, if a sentence does not name it, or
+  if the diagram gives a part another tool than this file does.
+- `src/app/tools.ts` and `src/layouts/Tools.astro` are loaded by project pages only.
 
 ## The map
 

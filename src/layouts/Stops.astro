@@ -12,14 +12,19 @@ interface Props {
   next?: {
     title: string;
     href: string;
-    /** Wide screens have a link to it right beside, so only phones need this one. It is not called "Next". */
+    /** What the way there is called, once every part has been read. */
+    word: string;
+    /** Wide screens have a link to it right beside, so only phones need this one. */
     inMenu?: boolean;
   };
 }
 const { list, label = "This project", stops, next } = Astro.props;
 ---
 
-{/* How long a project page is, where the reader stands, and the way out. Thumbs reach it on phones. */}
+{/*
+  How long a page is, where the reader stands, and the way on: through its parts, and then to the next page
+  (through.ts). Thumbs reach it on phones.
+*/}
 <div id="stops" role="navigation" aria-label={label}>
   {list && (
     <a class="back" href={list.href}>
@@ -34,23 +39,48 @@ const { list, label = "This project", stops, next } = Astro.props;
     <a
       class:list={["on", { small: next.inMenu }]}
       href={next.href}
-      aria-label={next.inMenu ? undefined : `Next: ${next.title}`}
+      data-out={next.href}
+      data-title={next.title}
+      data-word={next.word}
+      aria-label={next.title ? `${next.word}: ${next.title}` : next.word}
     >
-      {next.inMenu ? (
-        next.title
-      ) : (
-        <span>
-          Next<span class="title">: {next.title}</span>
-        </span>
-      )}
+      <span class="word">{next.word}</span>
+      <span class="title">{next.title && `: ${next.title}`}</span>
       <svg aria-hidden="true" viewBox="0 0 16 10">
         <path d="M0 5h15M11 1l4 4-4 4"></path>
       </svg>
     </a>
   )}
 </div>
+<script>
+  import "../app/through";
+</script>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  #stops .on {
+    gap: 0;
+    min-width: 0;
+  }
+  #stops .on svg {
+    flex: none;
+    margin-left: 8px;
+    transition: rotate 0.2s;
+  }
+  #stops .down svg {
+    rotate: 90deg;
+  }
+  /* Names of parts are longer than there is room beside the menu. */
+  #stops .title {
+    overflow: hidden;
+    max-width: 14em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (min-width: 1440px) {
+    #stops .title {
+      max-width: 22em;
+    }
+  }
   /* The search leads here. On phones they come up right under the picture, elsewhere they are in sight. */
   #facts,
   #drill {
@@ -62,7 +92,7 @@ const { list, label = "This project", stops, next } = Astro.props;
   }
   @media (min-width: 861px) and (min-height: 480px) {
     .back,
-    #stops .small {
+    #stops .small:not(.down) {
       display: none !important;
     }
   }
