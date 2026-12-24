@@ -58,11 +58,15 @@ it("cuts each form once, and only when somebody comes near", () => {
 
 it("makes every form small enough for its plinth", () => {
   const all = Object.keys(FORMS).map((form) => ({ slug: form, form: form as Exhibit["form"] }));
-  const { plinths, deliver } = workshop(all);
-  expect([...plinths.places()]).toEqual([]);
-  plinths.prepare();
-  deliver();
-  const places = [...plinths.places()];
+  // There are more forms than plinths.
+  const stood = [all.slice(0, 8), all.slice(8)].map((some) => {
+    const { plinths, deliver } = workshop(some);
+    expect([...plinths.places()]).toEqual([]);
+    plinths.prepare();
+    deliver();
+    return [...plinths.places()];
+  });
+  const places = stood.flat();
   expect(places.map((p) => p.slug)).toEqual(Object.keys(FORMS));
   for (const { tall, wide } of places) {
     expect(tall).toBeLessThan(2.4);

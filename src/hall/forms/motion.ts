@@ -1,4 +1,5 @@
 import { HAND, LASH, SHOULDER } from "./loop";
+import { FALLS, NUMBERS, THEIRS } from "./stops";
 import { BONES_PER_PART, MAX_PARTS, MOTIONS } from "./types";
 
 /** A 1.8 m person stands as a 4.9 m statue of light. */
@@ -144,6 +145,40 @@ void refined(inout vec3 p, inout vec3 n, inout float part, float bone, float kno
   if (drawn < .5) part = 0.;
 }`;
 
+/**
+ * A box on a belt through four checks. `uShip`: where the box is, its tilt, and whether a bug rides on it.
+ * Then how far each gate is down, and how bright each lamp is: below zero it says no. Then how much is
+ * there of the version that players have, how high they jump, whether they have a bug, and the box itself.
+ */
+const SHIP_GLSL = /* glsl */ `
+uniform vec4 uShip[${NUMBERS / 4}];
+void shipped(inout vec3 p, inout float part, float bone, out float faint) {
+  vec4 it = uShip[0], end = uShip[3];
+  bool bug = bone > 11.5;
+  faint = 1.;
+  if (bug || abs(bone - 1.) < .5) {
+    float s = sin(it.z), c = cos(it.z);
+    p.y -= 1.;
+    p.xy = vec2(p.x * c - p.y * s, p.x * s + p.y * c) * end.w + it.xy;
+    faint = bug ? it.w : end.w;
+  } else if (bone > 10.5) {
+    p.y += end.y * (.6 + .4 * sin(p.x * 9.));
+    if (end.z > .5) part = 6.;
+  } else if (bone > 9.5) {
+    p = mix(vec3(${vec2(THEIRS)}, 0.), p, end.x);
+    p.y += .05 * sin(uT * 1.6);
+    faint = end.x;
+  } else if (bone > 5.5) {
+    float lit = uShip[2][int(bone - 5.5)];
+    faint = .14 + abs(lit);
+    if (lit < 0.) part = 6.;
+  } else if (bone > 1.5) {
+    int i = int(bone - 1.5);
+    p.y -= uShip[1][i] * ${FALLS.toFixed(2)};
+    if (uShip[2][i] < 0.) part = 6.;
+  }
+}`;
+
 const is = (motion: (typeof MOTIONS)[number]) => `abs(motion - ${MOTIONS.indexOf(motion)}.) < .5`;
 
 /**
@@ -160,6 +195,7 @@ ${WALK_GLSL}
 ${PIXEL_GLSL}
 ${WHIP_GLSL}
 ${REFINE_GLSL}
+${SHIP_GLSL}
 vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n, out float part, out float faint) {
   part = floor((facing.w + .5) / ${BONES_PER_PART}.);
   float bone = facing.w - part * ${BONES_PER_PART}.;
@@ -194,6 +230,9 @@ vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n
     yaw(p, n, .24 + .12 * sin(uT * .3));
   } else if (${is("whip")}) {
     whipped(p, bone, faint);
+  } else if (${is("ship")}) {
+    shipped(p, part, bone, faint);
+    yaw(p, n, -.12 + .06 * sin(uT * .24));
   } else if (${is("refine")}) {
     refined(p, n, part, bone, knob, faint);
     yaw(p, n, .16 + .14 * sin(uT * .3));

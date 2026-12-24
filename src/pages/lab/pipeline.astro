@@ -1,0 +1,293 @@
+---
+import { columns, rows, says, stages } from "../../content/pipeline";
+import { listPage } from "../../content/schema";
+import { nameOf } from "../../app/scene";
+import Page from "../../layouts/Page.astro";
+import Stops from "../../layouts/Stops.astro";
+
+const base = import.meta.env.BASE_URL;
+/** Pixels under the picture on phones: the title, four lines, the buttons and what they say. */
+const WORDS = 400;
+const stops: [id: string, name: string][] = [
+  ["top", "Overview"],
+  ...stages.map(({ name }): [string, string] => [nameOf(name), name]),
+  ["games", "Game by game"],
+];
+---
+
+<Page
+  title="From script to player: how my games ship"
+  description="How a change to one of An Nguyen's browser games reaches its players: four checks, a dry run and Argo CD. Ship a bug and see which check stops it."
+  picture="gates"
+  place="workshop"
+  about={(home) =>
+    listPage(
+      home,
+      "From script to player",
+      "lab/pipeline/",
+      rows.map(({ game, to }) => [game, to]),
+    )
+  }
+>
+  <Stops
+    slot="stops"
+    list={{ name: "Lab", href: `${base}lab/` }}
+    label="This page"
+    stops={stops}
+    next={{ word: "Next project", title: "Soul Stealer", href: `${base}lab/soul-stealer/` }}
+  />
+  <section
+    class="live work pipeline"
+    id="top"
+    data-view="lab"
+    data-place="workshop"
+    data-form="gates"
+    data-words={WORDS}
+  >
+    <div>
+      <h1>From script to player</h1>
+      <p class="lead">
+        How Soul Stealer ships. Every change passes four checks, and a version that fails one never
+        reaches a player.
+      </p>
+      <p class="actions">
+        <button class="cta main" id="ship" type="button">
+          Ship a bug
+        </button>
+        <button class="cta" id="good" type="button">
+          Ship it
+        </button>
+        <button class="cta" id="skip" type="button" aria-pressed="false">
+          Skip checks
+        </button>
+      </p>
+      <p id="said" role="status">
+        {says.idle}
+      </p>
+    </div>
+  </section>
+
+  {stages.map(({ name, text, parts, proof }) => (
+    <section
+      class="live step"
+      id={nameOf(name)}
+      data-view="lab"
+      data-place="workshop"
+      data-form="gates"
+      data-parts={parts.join(" ")}
+    >
+      <div>
+        <h2>{name}</h2>
+        <p>{text}</p>
+        <ul class="backed">
+          {proof.map(({ text, href }) => (
+            <li>
+              <a href={href}>
+                <svg aria-hidden="true" viewBox="0 0 16 16">
+                  <path d="m2.5 8.5 3.5 3.5 7.5-8" />
+                </svg>
+                {text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  <section
+    class="live step inside games"
+    id="games"
+    data-view="lab"
+    data-place="workshop"
+    data-form="gates"
+  >
+    <div>
+      <h2>Game by game</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Game</th>
+            {columns.map((name) => (
+              <th scope="col">{name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows
+            .map(({ game, to, has }) => ({
+              game,
+              to,
+              cells: has.map((cell) => [cell ?? []].flat()),
+            }))
+            .map(({ game, to, cells }) => (
+              <tr>
+                <th scope="row">
+                  <a href={base + to}>{game}</a>
+                </th>
+                {cells.map(([href, word], i) => (
+                  <td data-name={columns[i]}>
+                    {href ? (
+                      <a href={href} aria-label={`${columns[i]}: the file in ${game}`}>
+                        {word ?? "Yes"}
+                      </a>
+                    ) : (
+                      "Not yet"
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+        </tbody>
+      </table>
+      <p class="actions">
+        <a href={`${base}lab/`}>All projects</a>
+        <a href={`${base}work/`}>Platforms I built for work</a>
+      </p>
+    </div>
+  </section>
+</Page>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .pipeline .actions .cta {
+    justify-content: center;
+    text-decoration: none;
+  }
+  /* Its name changes, and nothing beside it moves. */
+  .pipeline #good {
+    min-width: 104px;
+  }
+  .pipeline #skip[aria-pressed="true"] {
+    border-color: var(--hot);
+    color: var(--hot);
+  }
+  /* Room for two lines, so that nothing moves when the words change. */
+  main .pipeline #said {
+    min-height: 2.9em;
+    max-width: 30em;
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.45;
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+  /* The hall steps back behind the table. */
+  .inside #hall {
+    filter: brightness(0.35);
+  }
+  .games table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .games :is(th, td) {
+    padding: 4px 14px 4px 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+    vertical-align: middle;
+    color: var(--dim);
+  }
+  .games thead th {
+    padding-bottom: 8px;
+    font-size: 15px;
+    vertical-align: bottom;
+  }
+  .games table a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    text-underline-offset: 4px;
+    pointer-events: auto;
+  }
+  .live.games > div {
+    max-width: min(700px, 50vw);
+  }
+  /* Three buttons in one row. */
+  @media (max-width: 480px) {
+    .pipeline .actions {
+      gap: 8px;
+    }
+    .pipeline .actions .cta {
+      padding: 0 11px;
+      font-size: 16px;
+    }
+    .pipeline #good {
+      min-width: 88px;
+    }
+  }
+  @media (max-aspect-ratio: 17/20) {
+    .pipeline.work[data-view][data-words] {
+      padding-top: calc(100svh - 388px);
+    }
+  }
+  @media (max-width: 860px), (max-height: 479px) {
+    .live.games > div {
+      width: 100%;
+      max-width: none;
+    }
+  }
+  /* A phone on its side: one row there, too, and what they say above the bar. */
+  @media (max-height: 479px) {
+    .pipeline .actions {
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .pipeline .actions .cta {
+      padding: 0 9px;
+      font-size: 15px;
+    }
+    .pipeline #good {
+      min-width: 74px;
+    }
+    main .pipeline #said {
+      margin-top: 8px;
+      font-size: 16px;
+      line-height: 1.35;
+    }
+  }
+  @media (max-width: 600px) {
+    /* One game after another, each with its five answers. */
+    .games :is(table, tbody) {
+      display: block;
+    }
+    .games thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .games tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      margin-bottom: 14px;
+    }
+    .games tbody th {
+      grid-column: 1 / -1;
+      font-size: 19px;
+      color: var(--ink);
+    }
+    .games td {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 34px;
+      padding: 0;
+    }
+    .games td::before {
+      content: attr(data-name);
+      color: var(--soft);
+    }
+  }
+  /* Without a hall there is a photograph, and nothing to send. */
+  body:has(#hall[style*="url"]) .pipeline :is(.actions, #said) {
+    display: none;
+  }
+  @media (scripting: none) {
+    .pipeline :is(.actions, #said) {
+      display: none;
+    }
+  }
+</style>

@@ -28,6 +28,7 @@ export const LOAD: Record<FormName, () => Promise<Form>> = {
   storm: async () => (await import("./storm")).storm,
   whip: async () => (await import("./whip")).whip,
   sprite: async () => (await import("./sprite")).sprite,
+  gates: async () => (await import("./gates")).gates,
   gauge: async () => (await import("./gauge")).gauge,
   level: async () => (await import("./level")).level,
   screens: async () => (await import("./screens")).screens,

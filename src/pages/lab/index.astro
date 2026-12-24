@@ -40,7 +40,10 @@ const WORDS = 444;
     <div class="wrap">
       <ListHead
         title="Lab"
-        ways={groups.map(([name]) => ({ name, href: `#${name.toLowerCase()}` }))}
+        ways={[
+          ...groups.map(([name]) => ({ name, href: `#${name.toLowerCase()}` })),
+          { name: "How games ship", href: `${import.meta.env.BASE_URL}lab/pipeline/` },
+        ]}
       />
       {groups.map(([heading, projects]) => (
         <>

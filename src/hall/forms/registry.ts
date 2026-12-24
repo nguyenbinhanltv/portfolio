@@ -1,4 +1,5 @@
 import { blades } from "./blades";
+import { gates } from "./gates";
 import { gauge } from "./gauge";
 import { lattice } from "./lattice";
 import { level } from "./level";
@@ -18,6 +19,7 @@ export const FORMS = {
   storm,
   whip,
   sprite,
+  gates,
   gauge,
   level,
   screens,

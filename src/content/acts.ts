@@ -7,6 +7,7 @@ import { journeys } from "./follow";
 import { LOSSES, type Place, placesOf } from "./places";
 import { lossesOf } from "./losses";
 import type { Note } from "./note";
+import { stages } from "./pipeline";
 import { problemPlaces, problems } from "./problems";
 import { type Entry, playOf } from "./project";
 import { systems } from "./systems";
@@ -103,6 +104,12 @@ export const acts: Act[] = [
     { room: "workshop", short: "Pose" },
   ),
   act(
+    "lab/pipeline/#bug",
+    "Ship a bug",
+    "Sends a faulty version of a game to its players, through the four checks that stop it.",
+    { room: "workshop" },
+  ),
+  act(
     `work/${systems[0]!.slug}/#diagram`,
     "Live architecture diagram",
     "Every platform has one: boxes and lines that move with the load, and what each part is made with.",
@@ -134,6 +141,12 @@ export function actsOf(projects: Entry[]): Act[] {
 
 /** Pages that help to choose. They have no place in the menu. */
 const helpers: Place[] = [
+  {
+    to: "lab/pipeline/",
+    title: "From script to player",
+    tag: "Lab",
+    says: stages.map(({ name, text }): [string, string] => [name, text]),
+  },
   {
     to: "work/match/",
     title: "Match a role",

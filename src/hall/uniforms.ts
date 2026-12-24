@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { atRest } from "./forms/loop";
+import { LIES, START } from "./forms/stops";
 import { allParts } from "./forms/motion";
 import { DOORS, IDLE } from "./doors";
 import { LAMPS } from "./lamps";
@@ -190,6 +191,8 @@ export function createUniforms() {
     uPose: { value: new Float32Array(21) },
     /** The whip of another form, and what it does to the robot, see forms/motion.ts. */
     uLash: { value: Float32Array.from([...atRest(), 0, 0, 9, 0, 0, 0, 0, 0]) },
+    /** A version of a game on its way through four checks, see SHIP_GLSL in forms/motion.ts. */
+    uShip: { value: Float32Array.from([START, LIES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]) },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },
