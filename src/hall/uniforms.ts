@@ -183,6 +183,8 @@ export function createUniforms() {
     uEmber: { value: new THREE.Vector2(-1, -1) },
     /** What the visitor turned, for each of the two places. */
     uKnob: { value: new THREE.Vector2() },
+    /** How the walking person moves, as what is added to a walk. The last one is the pace. */
+    uGait: { value: new Float32Array(16) },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },

@@ -228,14 +228,12 @@ nav [aria-current] {
   }
 }
 .cta,
-.scenario button,
 #tell button {
   padding: 0 18px;
   border: 1px solid var(--ink);
   background: none;
 }
 .cta:active,
-.scenario button:active,
 #tell button:active {
   background: var(--ink);
   color: var(--bg);
@@ -244,7 +242,6 @@ nav [aria-current] {
 /* A finger leaves the hover behind on what it touched last. */
 @media (hover: hover) {
   .cta:hover,
-  .scenario button:hover,
   #tell button:hover {
     background: var(--ink);
     color: var(--bg);
@@ -1380,7 +1377,7 @@ main::after {
   body:not(.opening) #tell {
     translate: 0 calc(var(--tall) - 7px);
   }
-  .choosing #tell {
+  .choosing:not(.reading) #tell {
     visibility: visible;
   }
   @media (max-width: 480px) {

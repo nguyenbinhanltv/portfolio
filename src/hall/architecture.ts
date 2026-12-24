@@ -719,6 +719,7 @@ export class Architecture {
   /** Moves what can be turned on both forms. `held` is the stop a visitor chose for the one in view. */
   turn(dt: number, held: number | undefined): void {
     const { value } = this.uniforms.uKnob;
+    dt *= 1 + this.uniforms.uGait.value[15]!;
     value.set(turn(value.x, this.knobs[0], held, dt), turn(value.y, this.knobs[1], held, dt));
   }
 

@@ -114,6 +114,11 @@ finds problems too. `src/content/problems.test.ts` fails if an answer says somet
 what the pages say already, so a new system appears there by itself. It needs a "Role" fact that ends in
 "team of 7", and "Since" or "When". `src/content/compare.test.ts` checks this.
 
+## Trying the projects of the Lab
+
+- **AAA Studio** stands as a person who walks, runs, sneaks or marches. `src/hall/forms/gaits.ts` holds what each way of moving adds to the walk in the shader; a test checks that the feet meet the ground. `#run` in the address starts with it. A form with `moves: true` gets the buttons.
+- **Pictures** open over the whole screen, see `src/app/viewer.ts`. Without a script their links lead to the files.
+
 ## One page about the person
 
 `/about/summary/` has the role, the projects, own projects and strengths on one sheet, for the file of somebody who hires. "Print or PDF" fits it on one side of A4 or Letter, "Copy as text" gives the same as plain text, and phones can share it. The search finds it under "CV" and "resume".

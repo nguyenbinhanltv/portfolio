@@ -220,5 +220,6 @@ export const walker: Form = {
   parts: PARTS,
   motion: "walk",
   knob: { label: "Frame", stops: Array.from({ length: 24 }, (_, i) => String(i + 1)), plays: 3 },
+  moves: true,
   sample,
 };

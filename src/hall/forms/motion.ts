@@ -8,25 +8,31 @@ export const PIXEL_FOOT = 0.25;
 
 const metres = (y: number) => (y * STATUE).toFixed(3);
 
-/** Puts one point of the rest pose into the walk, then stands the figure on the water. */
+/**
+ * Puts one point of the rest pose into the walk, then stands the figure on the water. `uGait` is what
+ * another way to move adds to each number, see gaits.ts.
+ */
 const WALK_GLSL = /* glsl */ `
-void swing(inout vec3 p, inout vec3 n, vec3 joint, float angle) {
+uniform float uGait[16];
+void swing(inout vec3 p, inout vec3 n, float joint, float angle) {
   float s = sin(angle), c = cos(angle);
-  p -= joint;
-  p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s) + joint;
-  n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
+  p.y -= joint;
+  p.yz = vec2(p.y * c + p.z * s + joint, p.z * c - p.y * s);
+  n.yz = vec2(n.y * c + n.z * s, n.z * c - n.y * s);
 }
 void walk(inout vec3 p, inout vec3 n, float bone, float at) {
   float side = p.x < 0. ? -1. : 1.;
   // Left and right are half a stride apart, arms swing against the legs.
   at += side > 0. ? 0. : 3.14159;
-  float hip = .44 * sin(at), lift = max(cos(at), 0.);
-  if (bone > 2.5 && bone < 4.5) swing(p, n, vec3(0., ${metres(0.5)}, 0.), -.12 - .95 * lift * lift);
-  if (bone > .5 && bone < 4.5) swing(p, n, vec3(0., ${metres(0.92)}, 0.), hip + .04);
-  if (bone > 6.5) swing(p, n, vec3(0., ${metres(1.13)}, 0.), .42 - .22 * sin(at));
-  if (bone > 4.5) swing(p, n, vec3(0., ${metres(1.41)}, 0.), -.40 * sin(at));
+  float go = sin(at), lift = max(cos(at), 0.);
+  lift *= lift;
+  if (bone > 2.5 && bone < 4.5) swing(p, n, ${metres(0.5)}, uGait[0] - .12 + (uGait[1] - .95) * lift);
+  if (bone > .5 && bone < 4.5) swing(p, n, ${metres(0.92)}, uGait[2] + .04 + (uGait[3] + .44) * go + uGait[4] * lift);
+  if (bone > 6.5) swing(p, n, ${metres(1.13)}, uGait[5] + .42 + (uGait[6] - .22) * go);
+  if (bone > 4.5) swing(p, n, ${metres(1.41)}, uGait[7] + (uGait[8] - .40) * go);
+  if (bone < .5 || bone > 4.5) swing(p, n, ${metres(0.92)}, uGait[9]);
   // Highest as the legs pass each other.
-  p.y += .12 + ${metres(0.018)} * cos(2. * at);
+  p.y += uGait[10] + .12 + (uGait[11] + ${metres(0.018)}) * cos(2. * at) + uGait[12] * sin(2. * at);
 }`;
 
 /** How many frames stand behind the walker, how far apart in metres, and how far apart in the step. */

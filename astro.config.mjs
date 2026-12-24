@@ -39,12 +39,16 @@ async function hallVersion() {
   return hash.digest("hex").slice(0, 10);
 }
 
+/** Scripts of pages are called `Page.astro_astro_type_script_index_0_lang`, and every page repeats it. */
+const short = ({ name }) => `_astro/${name.replace(/\.astro_.*/, "")}.[hash].js`;
+
 export default defineConfig({
   site: url?.origin,
   base: url ? url.pathname.replace(/\/*$/, "/") : "/",
   build: { inlineStylesheets: "auto" },
   integrations: [sizeLimit, checkPages],
   vite: {
+    environments: { client: { build: { rolldownOptions: { output: { entryFileNames: short } } } } },
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
     plugins: [bareSystems, bareShaders, bareThree],
     // Lets the thread that cuts the forms load each one from a file of its own.
