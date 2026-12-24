@@ -3,7 +3,7 @@ import { nameOf } from "../app/scene";
 import factsPart from "../layouts/Facts.astro?raw";
 import drillPart from "../layouts/Scenario.astro?raw";
 import { DRILL, FACTS, placesOf } from "./places";
-import { experience, facts, storeys } from "./profile";
+import { experience, facts, more, storeys } from "./profile";
 import { systems } from "./systems";
 
 const project = (id: string, published: boolean, steps = 1) =>
@@ -38,7 +38,12 @@ describe("the places of the site", () => {
     expect(groups.map((g) => g.name)).toEqual(["Work", "Lab", "An Nguyen"]);
     expect(groups[0]!.places.map((p) => p.to)).toEqual(systems.map((s) => `work/${s.slug}/`));
     expect(groups[1]!.places.map((p) => p.title).sort()).toEqual(["one", "small"]);
-    expect(groups[2]!.places.map((p) => p.to)).toEqual(["map/", "about/", "#contact"]);
+    expect(groups[2]!.places.map((p) => p.to)).toEqual([
+      "map/",
+      "about/",
+      "about/summary/",
+      "#contact",
+    ]);
   });
 
   it("lead to the list where a project has no page of its own", () => {
@@ -54,7 +59,9 @@ describe("the places of the site", () => {
         expect(said).toContain(text);
     }
     const about = all.find((p) => p.to === "about/")!.says;
-    expect(about.map(([where, text]) => [where, text])).toEqual(expect.arrayContaining(facts));
+    expect(about.map(([where, text]) => [where, text])).toEqual(
+      expect.arrayContaining([...facts, ...more]),
+    );
     expect(about.map(([, text]) => text)).toEqual(
       expect.arrayContaining(experience.map((e) => e[2])),
     );

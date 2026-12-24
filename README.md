@@ -114,6 +114,13 @@ finds problems too. `src/content/problems.test.ts` fails if an answer says somet
 what the pages say already, so a new system appears there by itself. It needs a "Role" fact that ends in
 "team of 7", and "Since" or "When". `src/content/compare.test.ts` checks this.
 
+## One page about the person
+
+`/about/summary/` has the role, the projects, own projects and strengths on one sheet, for the file of somebody who hires. "Print or PDF" fits it on one side of A4 or Letter, "Copy as text" gives the same as plain text, and phones can share it. The search finds it under "CV" and "resume".
+
+- `src/content/summary.ts` makes it from the content of the other pages, so there is nothing to keep up to date. The tests check that it says nothing else, and that no email address or phone number is in it.
+- `src/styles/paper.css` is what every printed page has in common. Give the section the class `paper`.
+
 ## The diagram
 
 "See the diagram" on a project page turns the hall into a plain drawing: boxes, lines, what each part is made with, and which lines a visitor waits for. The boxes are the same buttons that name the shapes in the hall, so a press does the same in both, and the boxes say how the running system is doing. Without WebGL the page starts with it. `/work/warranty/#diagram` opens it.

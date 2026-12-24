@@ -1,7 +1,8 @@
 ---
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
-import { facts, profile, storeys as parts } from "../content/profile";
+import { sideOf } from "../content/compare";
+import { facts, more, profile, storeys as parts, SUMMARY } from "../content/profile";
 import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
 import { systems } from "../content/systems";
@@ -12,12 +13,7 @@ import { nameOf } from "../app/scene";
 
 const base = import.meta.env.BASE_URL;
 const projects = featured(await getCollection("lab"));
-const teams: Record<string, string> = {
-  warranty: "Team of 9",
-  dashcam: "Team of 7",
-  pinbus: "Core team of 8",
-  vitachain: "Team of 8",
-};
+const certificate = more.filter(([term]) => term === "Certificate" || term === "Strengths");
 ---
 
 <Page
@@ -45,6 +41,12 @@ const teams: Record<string, string> = {
         I am a solution architect and tech lead. I design enterprise platforms that keep working
         when a part of them fails.
       </p>
+      <p class="actions">
+        <a class="cta" href={base + SUMMARY} data-astro-prefetch="viewport">
+          One-page summary
+        </a>
+        <a href={`${base}work/match/`}>Match a role</a>
+      </p>
       <Facts facts={facts} />
     </div>
   </section>
@@ -54,14 +56,18 @@ const teams: Record<string, string> = {
       <h2>{parts.built}</h2>
       <p>Mostly platforms for Japanese enterprise clients. I lead three of these four teams.</p>
       <ul class="proof pairs">
-        {systems.map(({ slug, title }) => (
-          <li>
-            <a href={`${base}work/${slug}/`} data-astro-prefetch="viewport">
-              {title}
-            </a>
-            <small>{teams[slug]}</small>
-          </li>
-        ))}
+        {systems
+          .map((system) => ({ ...system, ...sideOf(system) }))
+          .map(({ slug, title, brief, when }) => (
+            <li>
+              <a href={`${base}work/${slug}/`} data-astro-prefetch="viewport">
+                {title}
+              </a>
+              <small>{when}</small>
+              {/* The first sentence of it is the part I have. */}
+              <p>{brief.slice(0, brief.indexOf(". "))}</p>
+            </li>
+          ))}
       </ul>
     </div>
   </section>
@@ -97,8 +103,9 @@ const teams: Record<string, string> = {
     <div>
       <h2>{parts.own}</h2>
       <p>
-        OLEQIMA is a Vietnamese food brand that sells at home and exports. As its CTO I look after
-        the store, the wholesale CRM and the factory ERP.
+        OLEQIMA is a Vietnamese food brand that sells at home and exports. As its co-founder and CTO
+        I look after the store, the wholesale CRM and the factory ERP. On GitHub and X my name is{" "}
+        {profile.alsoKnownAs}.
       </p>
       <ul class="proof pairs">
         {projects.map(({ id, data }) => (
@@ -118,9 +125,16 @@ const teams: Record<string, string> = {
       <h2>{parts.fit}</h2>
       <p>
         As a solution architect or tech lead, on a platform where many services have to work
-        together and an outage costs real money. LinkedIn is the place to write to me. On GitHub and
-        X my name is {profile.alsoKnownAs}.
+        together and an outage costs real money.
       </p>
+      <dl class="facts">
+        {certificate.map(([term, detail]) => (
+          <>
+            <dt>{term}</dt>
+            <dd>{detail}</dd>
+          </>
+        ))}
+      </dl>
       <a class="cta" href={`${base}work/match/`}>
         Match a role
       </a>
@@ -130,6 +144,9 @@ const teams: Record<string, string> = {
 <style is:global>
   .facts dd {
     text-wrap: pretty;
+  }
+  .work .actions .cta {
+    text-decoration: none;
   }
   .step > div > a.cta {
     display: inline-flex;
@@ -144,7 +161,17 @@ const teams: Record<string, string> = {
    */
   @media (max-width: 860px) and (max-aspect-ratio: 17/20) {
     body .work[data-view="storey-1"] {
-      padding-top: max(40svh, 100svh - 470px);
+      padding-top: max(36svh, 100svh - 520px);
+    }
+    .work[data-view="storey-1"] .facts {
+      gap: 4px 12px;
+      font-size: 15px;
+    }
+    /* These two are tall, and the lit alcove is right behind them. */
+    main .step:is([data-view="storey-2"], [data-view="storey-6"]) > div {
+      margin: 0 calc(-1 * var(--edge));
+      padding: 36px var(--edge) 0;
+      background: linear-gradient(#06080a00, #06080ad9 72px);
     }
   }
   /* In low windows the heading stands close to the menu, so the shade of the menu ends sooner. */
@@ -168,12 +195,40 @@ const teams: Record<string, string> = {
 <style is:global>
   .pairs li {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 18px;
+    gap: 0 16px;
   }
   .pairs small {
     font-size: 15px;
-    color: var(--dim);
+    color: var(--soft);
     white-space: nowrap;
+  }
+  /* Stops.astro names the paragraphs of low windows with an id. */
+  body:has(#stops) main .step .pairs p {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  /* Short rows on phones: the name, and below it the part and the time. */
+  @media (max-width: 860px) and (max-aspect-ratio: 17/20), (max-height: 479px) {
+    .step .pairs li:has(p) {
+      padding: 4px 0 8px;
+    }
+    .step .pairs li:has(p) a {
+      width: 100%;
+    }
+    .step .pairs li:has(p) small {
+      order: 1;
+      font-size: 14px;
+      line-height: 22px;
+    }
+    body:has(#stops) main .step .pairs p {
+      width: auto;
+      font-size: 14px;
+      line-height: 22px;
+    }
   }
 </style>

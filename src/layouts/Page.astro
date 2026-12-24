@@ -120,7 +120,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     </a>
     <nav aria-label="Main">
       <a class="name" href={base} data-astro-prefetch="viewport">
-        <span id="mark" style={lift} set:html={mark} transition:persist />
+        <span id="mark" style={lift} set:html={mark} transition:persist="mark" />
         {profile.name}
       </a>
       <slot name="stops" />
@@ -148,7 +148,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         commandfor="finder"
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        transition:persist
+        transition:persist="find"
       >
         <svg class="glass" aria-hidden="true" viewBox="0 0 24 24">
           <path d="M15.4 15.4 20 20" />
@@ -168,7 +168,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         aria-pressed="false"
         title="Sound"
         disabled
-        transition:persist
+        transition:persist="sound"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M3.5 9.5v5h3.6l4.4 3.7V5.8L7.1 9.5z" />
@@ -184,7 +184,7 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
 
     <Finder groups={placesOf(projects, allNotes)} />
 
-    <div id="stage" data-exhibits={JSON.stringify(exhibits)} transition:persist>
+    <div id="stage" data-exhibits={JSON.stringify(exhibits)} transition:persist="stage">
       <canvas id="hall" aria-hidden="true"></canvas>
       <div id="labels" role="group" aria-label="Services you can take down"></div>
       <button id="other" type="button" hidden aria-description="Compares both systems at the water">

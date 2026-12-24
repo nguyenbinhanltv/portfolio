@@ -31,7 +31,10 @@ export const profile = {
   ] as [label: string, href: string][],
 };
 
-/** The parts of the page about him, and the storeys of the shaft it goes down, from the top. */
+/** The person and the work on one page, see src/pages/about/summary.astro. */
+export const SUMMARY = "about/summary/";
+
+/** The parts of the page about the person, and the storeys of the shaft it goes down, from the top. */
 export const storeys = {
   built: "What I have built",
   failure: "How I design for failure",
@@ -69,13 +72,15 @@ export const experience: [name: string, when: string, text: string][] = [
 
 const sentence = (list: string[]) => list.join(", ").replace(/^./, (first) => first.toUpperCase());
 
-/** At a glance, on the page about the person. */
+/** At a glance, on the page about the person: what somebody who hires asks first. */
 export const facts: [term: string, detail: string][] = [
-  // What somebody who hires asks first. On phones these four fit the first screen.
   ["Now", "Technical manager and tech lead at MetaGRIT, since March 2023"],
   ["Experience", years],
   ["Teams", "Up to 9 engineers, for 100,000+ users"],
   ["Based in", `${profile.city}, Vietnam`],
+];
+/** What comes after it, further down that page and on the summary. */
+export const more: [term: string, detail: string][] = [
   ["Also", "Co-founder and CTO of OLEQIMA"],
   ["Certificate", `${credential.name}, IPA Japan`],
   ["Strengths", sentence(profile.knows)],

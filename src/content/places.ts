@@ -4,7 +4,7 @@
  */
 import { nameOf } from "../app/scene";
 import { type Note, published } from "./note";
-import { experience, facts, profile, storeys } from "./profile";
+import { experience, facts, more, profile, storeys, SUMMARY } from "./profile";
 import { type Entry, grouped } from "./project";
 import { systems } from "./systems";
 
@@ -16,6 +16,8 @@ export interface Place {
   tag: string;
   /** What the page says, each line with the words above it there, and the name of that part of the page. */
   says: [where: string, text: string, at?: string][];
+  /** Found by the search, but not in the menu, which has to fit the screen of a phone. */
+  quiet?: true;
 }
 /** The parts of a page that have the same name on all of them, see Facts.astro, Scenario.astro and Losses.astro. */
 export const [FACTS, DRILL, LOSSES] = ["facts", "drill", "what-if"];
@@ -30,7 +32,10 @@ const STOREY: Record<string, string> = {
   MetaGRIT: nameOf(storeys.built),
   OLEQIMA: nameOf(storeys.own),
   Clouds: nameOf(storeys.runs),
+  Also: nameOf(storeys.own),
 };
+/** Where the page about the person says what is not on its first screen. */
+const REST = nameOf(storeys.fit);
 /** What a place belongs to, with the address of the full list if there is one. */
 export interface Group {
   name: string;
@@ -107,11 +112,28 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
         says: [
           ["", profile.summary],
           ...facts.map(inFacts),
+          ...more.map(([term, detail]): Place["says"][number] => [
+            term,
+            detail,
+            STOREY[term] ?? REST,
+          ]),
           ...experience.map(([name, , text]): Place["says"][number] => [
             name,
             text,
-            STOREY[name] ?? FACTS,
+            STOREY[name] ?? REST,
           ]),
+        ],
+      },
+      {
+        to: SUMMARY,
+        title: "One-page summary",
+        tag: "Print or PDF",
+        quiet: true,
+        says: [
+          [
+            "",
+            "Role, experience, projects and strengths on one page, as a CV or resume has them. To print, save as PDF or copy.",
+          ],
         ],
       },
       {

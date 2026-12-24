@@ -9,10 +9,5 @@ it("says no number at a glance that the experience does not say", () => {
 });
 
 it("begins with what somebody who hires asks first", () => {
-  expect(facts.slice(0, 4).map(([term]) => term)).toEqual([
-    "Now",
-    "Experience",
-    "Teams",
-    "Based in",
-  ]);
+  expect(facts.map(([term]) => term)).toEqual(["Now", "Experience", "Teams", "Based in"]);
 });

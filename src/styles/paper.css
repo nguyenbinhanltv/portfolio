@@ -1,0 +1,48 @@
+/*
+ * What is printed: black on white, one section and nothing around it. No rule for a screen counts on
+ * paper, so these win over all of them. The page says how its own words stand.
+ */
+@media print {
+  @page {
+    margin: 13mm 15mm;
+  }
+  html:has(.paper),
+  html:has(.paper) body {
+    background: #fff;
+    color: #111;
+    color-scheme: light;
+  }
+  body:has(.paper) > :not(main),
+  main:has(.paper) > :not(.paper) {
+    display: none !important;
+  }
+  main:has(.paper) > .paper {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+  .paper .wrap {
+    width: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  html:has(.paper) main::before,
+  html:has(.paper) main::after,
+  main > .paper::before,
+  main > .paper::after,
+  main .paper .wrap::before {
+    content: none !important;
+  }
+  .paper :is(p, li, a, span, small, mark, h1, h2, h3, dt, dd) {
+    color: #111 !important;
+    opacity: 1 !important;
+    text-decoration: none !important;
+    text-shadow: none !important;
+  }
+  .paper :is(small, dt) {
+    color: #555 !important;
+  }
+}

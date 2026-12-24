@@ -1,7 +1,7 @@
 /** The rooms of the building: what is in each, and what there is to try. The map is made from it. */
 import { nameOf, STANDARD, writeScene } from "../app/scene";
 import { placeOf, type PlaceName } from "../hall/buildings";
-import { profile, storeys } from "./profile";
+import { profile, storeys, SUMMARY } from "./profile";
 import { systems } from "./systems";
 
 export interface Room {
@@ -80,6 +80,7 @@ export const rooms: Room[] = [
 
 /** For people who hire. These have no room of their own. */
 export const desk: Room["tries"] = [
+  ["One-page summary", SUMMARY],
   ["Match a role", "work/match/"],
   ["Compare projects", "work/compare/"],
   ["Problems solved", "work/problems/"],
