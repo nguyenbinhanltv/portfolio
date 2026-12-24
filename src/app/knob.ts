@@ -87,3 +87,9 @@ export class KnobBar {
     this.input.setAttribute("aria-valuetext", (this.output.textContent = stops[stop]!));
   }
 }
+
+// The search leads to a way of moving, also from the page that has them.
+addEventListener("hashchange", () => {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("#moves button"))
+    if (location.hash === `#${button.textContent!.trim().toLowerCase()}`) button.click();
+});

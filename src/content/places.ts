@@ -18,6 +18,10 @@ export interface Place {
   says: [where: string, text: string, at?: string][];
   /** Found by the search, but not in the menu, which has to fit the screen of a phone. */
   quiet?: true;
+  /** Something starts there, see acts.ts. */
+  act?: true;
+  /** The name on its button in the menu, for those that have one there. */
+  menu?: string;
 }
 /** The parts of a page that have the same name on all of them, see Facts.astro, Scenario.astro and Losses.astro. */
 export const [FACTS, DRILL, LOSSES] = ["facts", "drill", "what-if"];

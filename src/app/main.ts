@@ -331,7 +331,7 @@ async function print(): Promise<void> {
     await showSheet(drawSheet(hall, facts, !touch), nameOf(title), hall.develop());
   } catch (error) {
     // The GPU went away while it drew. The hall comes back by itself, and so does the button.
-    console.warn("No blueprint this time.", error);
+    console.warn("The blueprint did not arrive.", error);
   } finally {
     printButton.disabled = false;
   }
@@ -1112,7 +1112,7 @@ async function roofFirst(section: HTMLElement): Promise<HallAssets | undefined> 
     await roof.whole;
     return roof;
   } catch (error) {
-    console.warn("The visit begins in the hall.", error);
+    console.warn("The roof did not arrive.", error);
     return undefined;
   }
 }

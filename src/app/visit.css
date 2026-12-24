@@ -1,0 +1,142 @@
+/* Loaded with the visit. The page is there, but its words wait until somebody stays. */
+.visiting :is(main, #stops, #dock, #tell, #other, #change) {
+  visibility: hidden !important;
+}
+/* At once: the words of the next page would show for the time of the change. */
+.visiting main {
+  transition: none;
+}
+#visit {
+  --shade: color-mix(in srgb, var(--bg) 88%, transparent);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(100%, 940px);
+  padding: 88px var(--edge) 32px;
+  /* Dark under the words only: the names of the parts go on to the right. */
+  background: radial-gradient(100% 100% at 0 100%, var(--shade) 35%, transparent);
+  pointer-events: none;
+}
+#visit :is(p, .bar) {
+  max-width: 620px;
+}
+#visit .words > * {
+  display: block;
+  text-shadow: 0 0 12px var(--bg);
+  animation: said 0.5s backwards;
+}
+#visit small {
+  font-size: 15px;
+  color: var(--soft);
+}
+#visit strong {
+  margin: 4px 0 8px;
+  font-size: 40px;
+  font-stretch: 125%;
+  font-weight: 300;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+#visit p {
+  min-height: 3em;
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+@keyframes said {
+  from {
+    opacity: 0;
+  }
+}
+#visit .bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 16px;
+  pointer-events: auto;
+}
+#visit ol {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  margin: 0 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#visit li {
+  flex: 1;
+  height: 3px;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+#visit i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+#visit button:not(.cta) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+#visit .cta {
+  min-height: 44px;
+  margin-left: 8px;
+  color: var(--ink);
+}
+#visit svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+@media (hover: hover) {
+  #visit button:not(.cta):hover {
+    color: var(--hot);
+  }
+  #visit .cta:hover {
+    color: var(--bg);
+  }
+}
+@media (max-width: 860px), (max-height: 479px) {
+  #visit {
+    padding-bottom: 20px;
+    background: linear-gradient(transparent, var(--shade) 40%);
+  }
+  #visit strong {
+    font-size: 28px;
+  }
+  #visit p {
+    font-size: 17px;
+  }
+}
+/* Without the hall the diagram stands there, and its key would be behind the title. */
+@media (min-width: 481px) {
+  .visiting #flat > p {
+    visibility: hidden;
+  }
+}
+/* On a phone held sideways the system stands beside the words. */
+@media (min-width: 481px) and (max-height: 479px) {
+  #visit {
+    background: linear-gradient(90deg, var(--shade) 20%, transparent 60%);
+  }
+  #visit :is(.words, .bar) {
+    max-width: min(360px, 42vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #visit .words > * {
+    animation: none;
+  }
+}

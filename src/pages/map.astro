@@ -1,11 +1,15 @@
 ---
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
+import { getCollection } from "astro:content";
 import { PICTURES } from "../content/pictures";
 import { desk, rooms } from "../content/rooms";
 import { listPage } from "../content/schema";
+import { VISIT } from "../content/acts";
+import { stopsOf } from "../content/visit";
 import type { PlaceName } from "../hall/buildings";
 import Page from "../layouts/Page.astro";
+import PlayIcon from "../layouts/PlayIcon.astro";
 
 const base = import.meta.env.BASE_URL;
 const address = (to: string) => (to.startsWith("#") && to === "#contact" ? to : base + to);
@@ -19,6 +23,7 @@ const SIZES: Partial<Record<PlaceName, string>> = {
   shaft: "(max-width: 860px) 94vw, 42vw",
   workshop: "(max-width: 860px) 94vw, 28vw",
 };
+const stops = stopsOf(await getCollection("lab"));
 const pictureOf = (name: string) => files[`../../public/share/${name}.jpg`]!.default;
 ---
 
@@ -42,6 +47,10 @@ const pictureOf = (name: string) => files[`../../public/share/${name}.jpg`]!.def
         <p id="seen" role="status">
           Every project has a room.
         </p>
+        <button class="cta visit" type="button" data-base={base} data-stops={JSON.stringify(stops)}>
+          <PlayIcon />
+          {VISIT.title}
+        </button>
       </div>
       <ul>
         {rooms.map(({ id, name, picture, title, to, tries }) => (
@@ -103,10 +112,22 @@ const pictureOf = (name: string) => files[`../../public/share/${name}.jpg`]!.def
   .map .head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
     gap: 0 24px;
     margin-bottom: 12px;
+  }
+  .map .visit {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-left: auto;
+  }
+  /* It needs its script. */
+  @media (scripting: none) {
+    .map .visit {
+      display: none;
+    }
   }
   .map .head p {
     color: var(--soft);
@@ -286,6 +307,11 @@ const pictureOf = (name: string) => files[`../../public/share/${name}.jpg`]!.def
   @media (max-width: 860px) {
     .map.solid[data-view] {
       padding-top: 76px;
+    }
+    /* The button stands beside the title, and the sentence below both. */
+    .map .head p {
+      order: 1;
+      width: 100%;
     }
     .map ul {
       --gap: 10px;

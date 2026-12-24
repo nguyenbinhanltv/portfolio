@@ -465,7 +465,7 @@ export class Hall {
     this.floor = new Floor(this.uniforms, options.assets);
     this.surroundings = new Surroundings(this.uniforms, this.floor);
     this.surroundings.add(options.place, options.assets);
-    this.surroundings.enter(options.place);
+    this.settle(options.place);
     this.prepared.add(options.place);
     this.workshop = new Workshop(this.uniforms, reducedMotion);
     this.plinths = new Plinths(this.uniforms, options.exhibits, (o) => this.cutter.order(o));
@@ -712,10 +712,16 @@ export class Hall {
     if (place === "shaft" || place === "surface") this.leave();
     // On its way up from the shaft the camera comes through the hall.
     if (place === "surface" && this.below) this.surroundings.under("hall");
-    this.surroundings.enter(place);
+    this.settle(place);
     this.uniforms.uWell.value = Number(this.below);
     if (this.warm) this.showSystem();
     this.tidy();
+  }
+
+  private settle(place: PlaceName): void {
+    this.surroundings.enter(place);
+    // For the visit, which waits for a room before anything happens there.
+    this.options.canvas.dataset.in = place;
   }
 
   private showSystem(): void {
