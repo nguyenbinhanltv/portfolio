@@ -98,7 +98,7 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
         .array(z.strictObject({ file: picture, alt: words(20) }))
         .max(4)
         .default([]),
-      /** How it looks in the list when there is neither a clip nor a picture. */
+      /** How it looks in the list, if its clip and its first picture say too little there. */
       look: picture.optional(),
       /** A few silent seconds of it: a small MP4 beside this file, or the address of a larger one. */
       clip: z
@@ -153,13 +153,19 @@ export const inShort = (project: Pick<Project, "summary" | "search">): string =>
 
 /** What stands beside its name in the list. */
 export const lookOf = ({ clip, pictures, look }: Pick<Project, "clip" | "pictures" | "look">) =>
-  clip?.poster ?? pictures[0]?.file ?? look;
+  look ?? clip?.poster ?? pictures[0]?.file;
 
 /** Where it can be played at once, if it can. */
 export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>
   links.find(({ label }) => label === "Play")?.href;
 
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
+
+/** Where its code is, if everyone can read it: "owner/name". */
+export const repoOf = ({ links }: Pick<Project, "links">): string | undefined =>
+  links
+    .map(({ href }) => /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)$/.exec(href)?.[1])
+    .find(Boolean);
 
 /** The published projects that were made with this one. */
 export const madeWith = <T extends Entry>(entries: T[], id: string): T[] =>

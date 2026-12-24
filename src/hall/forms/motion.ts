@@ -1,3 +1,4 @@
+import { HAND, LASH, SHOULDER } from "./loop";
 import { BONES_PER_PART, MAX_PARTS, MOTIONS } from "./types";
 
 /** A 1.8 m person stands as a 4.9 m statue of light. */
@@ -67,6 +68,82 @@ vec3 pixelled(vec3 p, float part, float bone, float size) {
   return p + loose * vec3(-.3 - 1.1 * h, (g - .5 * smoothstep(0., 1.6, cell.y * edge)) * 1.9 + .12 * sin(uT * .9 + h * 20.), (h - .5) * 2.);
 }`;
 
+const vec2 = ([x, y]: readonly [number, number]) => `vec2(${x.toFixed(3)}, ${y.toFixed(3)})`;
+/**
+ * The rope of the whip, two points to a vector, see loop.ts. Then how high the robot has jumped, what
+ * it has typed, seconds since the last crack, and how much of the shock is left. Then where that was.
+ */
+const WHIP_GLSL = /* glsl */ `
+uniform vec4 uLash[${LASH / 2 + 2}];
+vec2 lash(int i) {
+  vec4 two = uLash[i / 2];
+  return i % 2 == 0 ? two.xy : two.zw;
+}
+void whipped(inout vec3 p, float bone, out float faint) {
+  vec4 it = uLash[${LASH / 2}];
+  faint = 1.;
+  if (bone > 5.5) {
+    // Sparks fly from where it cracked.
+    p = vec3(uLash[${LASH / 2 + 1}].xy, .3) + (p - vec3(0., 2., 0.)) * (.35 + 2.6 * it.z);
+    faint = smoothstep(.42, .06, it.z);
+  } else if (bone > 3.5) {
+    // One hand after the other on the keys, or both in the air.
+    float beat = sin(uT * 8. + it.y + (bone > 4.5 ? 3.14159 : 0.));
+    p.y += it.x + .09 * max(beat, 0.) * (1. - it.w) + 1.05 * it.w;
+    p.x += (bone > 4.5 ? .42 : -.42) * it.w;
+  } else if (bone > 2.5) {
+    p.y += it.x + .012 * sin(uT * 8. + it.y);
+  } else if (bone > 1.5) {
+    // A curve through the middles between the points, so it has no corners.
+    float s = p.x * ${LASH - 2}., i = min(floor(s), ${LASH - 3}.), f = s - i;
+    int k = int(i);
+    vec2 at = .5 * (1. - f) * (1. - f) * lash(k) + (.5 + f - f * f) * lash(k + 1) + .5 * f * f * lash(k + 2);
+    p = vec3(at, .26) + vec3(0., p.y - .1, p.z);
+  } else if (bone > .5) {
+    vec2 way = ${vec2(HAND)} - ${vec2(SHOULDER)};
+    p.xy += (lash(0) - ${vec2(HAND)}) * clamp(dot(p.xy - ${vec2(SHOULDER)}, way) / dot(way, way), 0., 1.);
+  }
+}`;
+
+/** Size of a pixel of the sprite, and how high its feet are. */
+export const SPRITE = { cell: 0.062, foot: 0.32 };
+/** The pose card, limb by limb: a line in pixels from the middle and the feet, and how thick it is. */
+const CARD: readonly (readonly [x0: number, y0: number, x1: number, y1: number, thick: number])[] =
+  [
+    [0.5, 54, 0.5, 54.5, 8],
+    [0, 43, 0, 30, 5.2],
+    [-6.4, 42.5, -8.6, 25, 2.5],
+    [6.6, 42, 8.4, 25, 2.2],
+    [-3.2, 26, -5.4, 3, 2.9],
+    [3.2, 26, 5.6, 5, 2.7],
+  ];
+const REFINE_GLSL = /* glsl */ `
+void refined(inout vec3 p, inout vec3 n, inout float part, float bone, float knob, out float faint) {
+  // Two steps: from the card to the picture, and from there to pixels.
+  float drawn = smoothstep(0., 1., knob * 2.), exact = smoothstep(0., 1., knob * 2. - 1.);
+  if (part > 1.5) {
+    faint = part > 2.5 ? exact : 1. - drawn;
+    return;
+  }
+  faint = 1.;
+  vec2 q = vec2(p.x, p.y - ${SPRITE.foot}) / ${SPRITE.cell}, id = floor(q);
+  // What a model draws only looks like pixels: no two are the same size, and none is where it should be.
+  vec2 loose = id + .5 + (q - id - .5) * 1.5 + .5 * vec2(sin(id.y * .9 + id.x * .4), cos(id.x * 1.1 - id.y * .35));
+  // The machine draws a body without clothes, and pulls the paint into it.
+  vec4 line = vec4(0.);
+  float thick = 1.;
+  ${CARD.map(([x0, y0, x1, y1, r], i) => `if (abs(bone - ${i}.) < .5) { line = vec4(${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(", ")}); thick = ${r.toFixed(1)}; }`).join("\n  ")}
+  vec2 way = line.zw - line.xy, on = line.xy + way * clamp(dot(q - line.xy, way) / dot(way, way), 0., 1.);
+  vec2 off = q - on;
+  vec2 posing = on + off * min(1., thick / max(length(off), .01));
+  p.xy = mix(mix(posing, loose, drawn), q, exact) * ${SPRITE.cell} + vec2(0., ${SPRITE.foot});
+  p.z = mix(p.z * 2., p.z, drawn);
+  // Grey all over, and the arm and the leg in front are lighter.
+  float up = bone > 1.5 && mod(bone, 2.) < .5 ? .75 : bone > 1.5 ? -.2 : .2;
+  n = normalize(mix(vec3(0., up, sqrt(1. - up * up)), n, drawn));
+  if (drawn < .5) part = 0.;
+}`;
+
 const is = (motion: (typeof MOTIONS)[number]) => `abs(motion - ${MOTIONS.indexOf(motion)}.) < .5`;
 
 /**
@@ -81,6 +158,8 @@ void yaw(inout vec3 p, inout vec3 n, float angle) {
 }
 ${WALK_GLSL}
 ${PIXEL_GLSL}
+${WHIP_GLSL}
+${REFINE_GLSL}
 vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n, out float part, out float faint) {
   part = floor((facing.w + .5) / ${BONES_PER_PART}.);
   float bone = facing.w - part * ${BONES_PER_PART}.;
@@ -113,6 +192,11 @@ vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n
     // What a drawing has no use for lies on the water.
     if (bone > 3.5) faint = .14;
     yaw(p, n, .24 + .12 * sin(uT * .3));
+  } else if (${is("whip")}) {
+    whipped(p, bone, faint);
+  } else if (${is("refine")}) {
+    refined(p, n, part, bone, knob, faint);
+    yaw(p, n, .16 + .14 * sin(uT * .3));
   } else {
     // Blocks bob one after another up the path. What stands on top floats on its own.
     p.y += part > .5 ? .13 * sin(uT * 1.7) : .09 * sin(uT * .9 - bone * .6);

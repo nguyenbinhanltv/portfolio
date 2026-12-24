@@ -1225,6 +1225,12 @@ export class Hall {
     this.held = stop;
   }
 
+  /** Lays the whip where a visitor swung it, see forms/lash.ts. Drawers open when it cracks. */
+  swing(lash: ArrayLike<number>, cracked: boolean): void {
+    this.uniforms.uLash.value.set(lash);
+    if (cracked) this.workshop.make(false);
+  }
+
   /** Where that knob stands, 0 to 1. */
   get knob(): number {
     return this.uniforms.uKnob.value.getComponent(Math.round(this.relay.swap));
@@ -2328,6 +2334,8 @@ export class Hall {
   }
 
   private point(e: PointerEvent): void {
+    // A hand that holds a part of the figure does not blow the rest away.
+    if ((e.target as Element).closest?.("#grips")) return this.air.release();
     this.mouse.x = (e.clientX / this.width) * 2 - 1;
     this.mouse.y = 1 - (e.clientY / this.height) * 2;
     this.pointer.set(this.mouse.x, this.mouse.y);

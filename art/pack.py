@@ -62,7 +62,7 @@ if PLACE == "hall":
     leaf = pixels(os.path.join(OUT, "leaves.png"))
     # Even on sharp screens the leaves never show more than half of the drawn size.
     webp("leaves", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 1024)
-    webp("leaves-small", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 70, 512)
+    webp("leaves-small", np.concatenate([leaf[..., 0], leaf[..., 1]], 1), 50, 512)
 
 
 def steps(a):

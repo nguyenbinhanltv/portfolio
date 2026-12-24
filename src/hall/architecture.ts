@@ -393,7 +393,8 @@ void main() {
   float left = clamp((1.1 / (grown * sqrt(grown)) - fract(aSeed.x * 37. + aSeed.y * 11.)) * 10., 0., 1.);
   float soft = min(disc / .05, 1.);
   gl_PointSize = max(1.2, (bead + disc) * left * uPx / -mv.z);
-  if (left < .02) gl_Position = vec4(2., 2., 2., 1.);
+  // Dots without light would still cover what is behind them.
+  if (left < .02 || faint < .03) gl_Position = vec4(2., 2., 2., 1.);
 
   if (away > .97 && fract(aSeed.z * 57.) > mix(.08, .8, smoothstep(0., .3, stands))) gl_Position = vec4(2., 2., 2., 1.);
 

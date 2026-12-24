@@ -1215,6 +1215,11 @@ function mount(): void {
       knob = new KnobBar(bar, () => hall);
       showKnob();
     });
+  const whip = document.getElementById("whip");
+  if (whip)
+    void import("./whip").then(({ Whip }) => {
+      if (whip.isConnected) new Whip(whip, () => hall);
+    });
   // A reload can land below the work, where no section names a system. The last one passed stands.
   const passed = sections.filter(
     (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,

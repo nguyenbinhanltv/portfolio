@@ -2,7 +2,7 @@ import type { Random } from "../random";
 import type { Knob } from "./knob";
 
 /** How the dots of a form move. The shader knows each by its place in this list. */
-export const MOTIONS = ["turn", "sway", "walk", "assemble", "climb"] as const;
+export const MOTIONS = ["turn", "sway", "walk", "assemble", "climb", "whip", "refine"] as const;
 
 /** Parts share one byte with the bones, so there is room for eight of each sixteen. */
 export const MAX_PARTS = 8;
@@ -22,6 +22,8 @@ export interface FormInfo {
   draws?: true;
   /** Whether visitors can choose how it moves, see gaits.ts. */
   moves?: true;
+  /** Whether visitors can take a whip in their hand, see lash.ts. */
+  cracks?: true;
 }
 
 /** One way to arrange the dust. Every project in the Lab stands as one of these. */

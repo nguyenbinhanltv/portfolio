@@ -15,6 +15,8 @@ const FIGURES: Record<FormName, string> = {
   pixels: "a lantern made of pixels",
   blades: "a swordsman with a fan of five blades at his back",
   storm: "a seal with three planted weapons and a bolt of lightning",
+  whip: "a developer with a long whip, and a robot that types at its desk",
+  sprite: "a pixel character on a pose card",
   gauge: "a round gauge",
   lattice: "a lattice of points",
   level: "the steps of a game level",

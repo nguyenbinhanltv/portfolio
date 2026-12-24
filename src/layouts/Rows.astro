@@ -5,6 +5,7 @@ import { FORMS } from "../hall/forms/registry";
 import type { FormInfo } from "../hall/forms/types";
 import PlayIcon from "./PlayIcon.astro";
 import { formOf, inShort, lookOf, playOf } from "../content/project";
+import { updated } from "../content/updated";
 import Pixels from "./Pixels.astro";
 
 interface Props {
@@ -13,12 +14,13 @@ interface Props {
   first?: boolean;
 }
 const { projects, first } = Astro.props;
+const days = await Promise.all(projects.map(({ data }) => updated(data)));
 ---
 
 <ul class="rows shown">
-  {projects.map(({ id, data }) => {
+  {projects.map(({ id, data }, i) => {
     const play = playOf(data);
-    const { draws, moves }: FormInfo = FORMS[formOf(data)];
+    const { draws, moves, cracks }: FormInfo = FORMS[formOf(data)];
     const look = lookOf(data);
     const page = `${import.meta.env.BASE_URL}lab/${id}/`;
     return (
@@ -37,8 +39,12 @@ const { projects, first } = Astro.props;
             ) : (
               draws && <Pixels />
             )}
-            <span>{data.title}</span>
-            {!(play || draws || moves) && <small>{data.tag}</small>}
+            <span>
+              {data.title}
+              {days[i] && <i>Updated {days[i]}</i>}
+            </span>
+            {/* Beside a picture the sentence says it. */}
+            {!(look || play || draws || moves) && <small>{data.tag}</small>}
             <p>{inShort(data)}</p>
           </a>
         ) : (
@@ -93,6 +99,14 @@ const { projects, first } = Astro.props;
             Pose
           </a>
         )}
+        {cracks && (
+          <a class="play" href={`${page}#crack`} aria-label={`Crack the whip of ${data.title}`}>
+            <svg class="play-icon line" aria-hidden="true" viewBox="0 0 14 14">
+              <path d="M1.5 12.5C2 4 8 3 9 6.500S4.500 9.500 6 6s5-4.500 6.500-4.500" />
+            </svg>
+            Crack
+          </a>
+        )}
       </li>
     );
   })}
@@ -135,6 +149,65 @@ const { projects, first } = Astro.props;
   }
   .shown .look ~ p {
     align-self: start;
+  }
+  .shown i {
+    display: none;
+    margin-left: 6px;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 400;
+    white-space: nowrap;
+    color: var(--dim);
+  }
+  .shown .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  /* The full list is dense, so that a laptop shows all of it at once. */
+  @media (min-width: 861px) and (min-height: 480px) {
+    .list .shown > li {
+      min-height: 54px;
+    }
+    .list .rows.shown > li > a:first-child:has(.look) {
+      grid-template-columns: 66px 1fr;
+      padding: 4px 8px 4px 0;
+      font-size: 17px;
+      line-height: 1.25;
+    }
+    .list .shown .look {
+      width: 66px;
+      height: 44px;
+    }
+    .list .rows.shown a > p {
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .list .shown .play {
+      min-height: 40px;
+    }
+  }
+  /* When there is room, it also says which ones are alive. */
+  @media (min-width: 1100px) {
+    .list .shown i {
+      display: inline;
+    }
+  }
+  @media (min-width: 1200px) and (min-height: 860px) {
+    .list .shown > li {
+      min-height: 68px;
+    }
+    .list .rows.shown > li > a:first-child:has(.look) {
+      grid-template-columns: 78px 1fr;
+      font-size: 18px;
+    }
+    .list .shown .look {
+      width: 78px;
+      height: 52px;
+    }
+    .list .rows.shown a > p {
+      font-size: 15px;
+    }
   }
   .shown .play {
     justify-content: center;
