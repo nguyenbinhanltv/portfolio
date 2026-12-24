@@ -1,19 +1,15 @@
 /** What a project was built with: a press lights the parts that use it, and says how in place of the summary. */
+import { lit, toolIn } from "./used";
 
 const pressed = () => document.querySelector<HTMLElement>('.tools [aria-pressed="true"]');
 /** The summary, while a sentence about a tool stands in its place. */
 let summary: { lead: HTMLElement; text: string } | undefined;
 
-/** The sentence, with the name of the tool lit in it. */
 function tell(lead: HTMLElement, { dataset, textContent }: HTMLElement): void {
   const line = dataset.line!;
   const name = textContent!.trim();
   // "self-hosted Kubernetes" is only "Kubernetes" in a sentence.
-  const said = line.includes(name) ? name : name.split(" ").at(-1)!;
-  const at = line.indexOf(said);
-  const lit = document.createElement("b");
-  lit.textContent = said;
-  lead.replaceChildren(line.slice(0, at), lit, line.slice(at + said.length));
+  lead.replaceChildren(...lit(line, line.includes(name) ? name : name.split(" ").at(-1)!));
 }
 
 function choose(button: HTMLElement | null): void {
@@ -46,4 +42,11 @@ document.addEventListener("click", (e) => {
   else if (target.closest("[data-break]")) choose(null);
 });
 
-export {};
+/** The list of the work leads here with the tool that was pressed there. */
+function read(): void {
+  const asked = toolIn(location.hash);
+  const button = asked && document.querySelector<HTMLElement>(`.tools [data-tool="${asked}"]`);
+  if (button && button !== pressed()) choose(button);
+}
+document.addEventListener("astro:page-load", read);
+addEventListener("hashchange", read);

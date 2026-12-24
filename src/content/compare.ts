@@ -26,7 +26,8 @@ const CLUSTERS: Record<string, string> = {
   EKS: "AWS EKS",
   "self-hosted Kubernetes": "self-hosted",
 };
-const toolOf = (name: string): Tool =>
+/** Every cluster is Kubernetes, wherever it stands. */
+export const toolOf = (name: string): Tool =>
   CLUSTERS[name] ? { name: "Kubernetes", kind: CLUSTERS[name] } : { name };
 
 const capital = (text: string) => text.replace(/^./, (first) => first.toUpperCase());
