@@ -190,6 +190,12 @@ starts with "Somebody made 412 claims fail".
 
 ## Trying the projects of the Lab
 
+On a computer, Play opens a game over the page (`src/app/arcade.ts`). The hall stops drawing and its sound rests
+until the visitor comes back. It works for games on an address beside this site, such as
+`soul-stealer.alandev.io.vn`, whose server names `https://alandev.io.vn` in `frame-ancestors`. A game can close
+the frame itself with `parent.postMessage("leave-game", "https://alandev.io.vn")`. On phones and small windows
+Play leads to the address of the game.
+
 - **AAA Studio** stands as a person who walks, runs, sneaks or marches. `src/hall/forms/gaits.ts` holds what each way of moving adds to the walk in the shader; a test checks that the feet meet the ground. `#run` in the address starts with it. A form with `moves: true` gets the buttons.
 - **Pose it** on the same page (`#pose`): a visitor drags the hands, the feet and the head into two poses, and the figure moves between them. `src/hall/forms/pose.ts` bends the joints and finds the ground, the shader in `motion.ts` does the same sums for every dot, and a test compares the two. `src/app/pose.ts` has the grips. `#pose=` with eighteen characters is a movement that somebody made.
 - **From script to player** (`/lab/pipeline/`) sends a version of a game through its four checks: "Ship a bug" (`#bug`) sends one that fails a check, another one each time, and "Skip checks" (`#skip`) shows what the checks are for. `src/app/shipping.ts` is what happens, second by second, and `src/content/pipeline.ts` holds the words, the links to the proof and the table of games.

@@ -21,10 +21,13 @@ export class Sounding {
     button.addEventListener("click", () => void this.turn(!this.on));
     // A tab in the background is quiet.
     document.addEventListener("visibilitychange", () => {
-      if (!this.on) return;
-      if (document.hidden) void this.ctx?.suspend();
-      else void this.ctx?.resume();
+      this.hush(document.hidden);
     });
+  }
+
+  /** While something else sounds, or nobody listens. */
+  hush(quiet: boolean): void {
+    if (this.on) void (quiet ? this.ctx?.suspend() : this.ctx?.resume());
   }
 
   /** There is a hall to listen to. */

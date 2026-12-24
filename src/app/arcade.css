@@ -1,0 +1,70 @@
+/* A game over the whole page, under a bar that leads back. */
+#arcade {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #050709;
+  color: var(--ink);
+  overflow: hidden;
+  pointer-events: auto;
+}
+#arcade[open] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+html:has(#arcade[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+#arcade > div {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 6px var(--edge);
+}
+#arcade b {
+  flex: 1;
+  font-weight: 500;
+}
+#arcade > p,
+#arcade iframe {
+  grid-area: 2 / 1;
+}
+#arcade > p {
+  place-self: center;
+  color: var(--soft);
+}
+#arcade iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+#arcade :is(a, button) {
+  min-height: 44px;
+  font-size: 16px;
+}
+#arcade a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--soft);
+  text-underline-offset: 4px;
+}
+#arcade button:not(.cta) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+#arcade :is(a, button):hover {
+  color: var(--ink);
+}
+#arcade .cta {
+  padding: 0 16px;
+}
