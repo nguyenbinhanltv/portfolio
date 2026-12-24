@@ -38,6 +38,8 @@ describe("what there is to do", () => {
       challenge: "3-hit challenge",
       animation: "Animate the figure",
       diagram: "Live architecture diagram",
+      follow: "Follow a claim",
+      "follow booking": "Follow a booking",
       video: "Watch First",
       watch: "Watch First",
       play: "Play First",

@@ -2,7 +2,8 @@
  * What there is to do on this site, not only to read. The search leads there, the menu offers the first of
  * them, and the map says in which room they are. All of these addresses start something on arrival.
  */
-import type { PlaceName } from "../hall/buildings";
+import { type PlaceName, placeOf } from "../hall/buildings";
+import { journeys } from "./follow";
 import { LOSSES, type Place, placesOf } from "./places";
 import { lossesOf } from "./losses";
 import type { Note } from "./note";
@@ -30,6 +31,17 @@ export const VISIT = act(
   "Goes through the building by itself: four platforms and what fails in each, the workshop and the shaft.",
   { menu: "60-second visit" },
 );
+
+/** One piece of work, on its way through the system of a project. */
+const follows = systems.map(({ slug, title }) => {
+  const { name, stages } = journeys[slug]!;
+  return act(
+    `work/${slug}/#follow`,
+    name,
+    `${title}: from part to part in ${stages.length} steps, with a sentence for each.`,
+    { room: placeOf(slug) },
+  );
+});
 
 /** Those that do not depend on the projects of the Lab. */
 export const acts: Act[] = [
@@ -67,6 +79,7 @@ export const acts: Act[] = [
     "Live architecture diagram",
     "Every platform has one: boxes and lines that move with the load, and what each part is made with.",
   ),
+  ...follows,
 ];
 
 /** What the projects of the Lab add: games to play, and to watch. */

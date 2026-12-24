@@ -1,14 +1,19 @@
 ---
+import { journeys } from "../content/follow";
 import type { SystemPage } from "../content/types";
+import Go from "./Go.astro";
 
 interface Props {
   system: SystemPage;
 }
-const { scenario } = Astro.props.system;
+const { scenario, slug } = Astro.props.system;
 ---
 
 <div class="scenario" id="drill">
   <div class="actions">
+    <button class="cta main" type="button" data-follow>
+      <Go text={journeys[slug]!.name} />
+    </button>
     <button
       class="cta"
       type="button"
@@ -16,9 +21,6 @@ const { scenario } = Astro.props.system;
       data-load={scenario.load}
     >
       {scenario.action}
-    </button>
-    <button class="cta" type="button" data-flat>
-      See the diagram
     </button>
   </div>
   {/* The hall tells what the drill shows while it runs. This is for a search that leads here. */}
@@ -80,11 +82,56 @@ const { scenario } = Astro.props.system;
     align-items: center;
     min-height: 44px;
   }
-  /* A phone on its side: both buttons in the narrow column. */
+  .work .ways button {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+  }
+  @media (max-width: 860px), (max-height: 479px) {
+    .work .ways button {
+      display: none;
+    }
+  }
+  /* A phone on its side: name, role, summary and both buttons between the menu and the bar. */
   @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
-    .work .scenario button {
-      padding: 0 10px;
+    body:has(#stops) .live.work {
+      justify-content: flex-start;
+      padding-top: 76px;
+    }
+    body.drilling:has(.work) nav::before {
+      inset: 0 auto -6px 0;
+    }
+    .live.work h1 {
+      font-size: 22px;
+    }
+    .live.work .part {
+      margin-top: 4px;
       font-size: 15px;
+      line-height: 1.35;
+    }
+    .live.work .part + .lead {
+      margin-top: 4px;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .live.work .scenario {
+      margin-top: 12px;
+    }
+    .work .scenario .actions {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    .work .scenario button {
+      padding: 0 min(8px, 1.1vw);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .scenario .go svg {
+      display: none;
     }
   }
   /* Upright phones: name, part, summary and the button fit the first screen, and shots.ts fits the system above. */
@@ -116,6 +163,32 @@ const { scenario } = Astro.props.system;
     .work .scenario button {
       padding: 0 min(18px, 3.6vw);
       white-space: nowrap;
+    }
+  }
+  /* On the narrowest phones the buttons come before the summary, or they would be under the bar. */
+  @media (max-width: 359px) and (max-aspect-ratio: 17/20) {
+    .work[data-system] > div {
+      display: flex;
+      flex-direction: column;
+    }
+    .work[data-system] > div > .lead {
+      order: 1;
+    }
+    .work[data-system] .scenario button {
+      padding: 0 8px;
+      font-size: 15px;
+    }
+    .scenario .go svg {
+      display: none;
+    }
+    .work[data-system] > div > :is(.facts, .ways) {
+      order: 2;
+    }
+  }
+  /* On small laptops the first part of the system stands where the longest lines would end. */
+  @media (min-width: 861px) and (max-width: 1240px) and (min-height: 480px) {
+    .work[data-system] .lead {
+      max-width: 34vw;
     }
   }
   /* Tall phones have room for what the project was built with, see TOOLS in shots.ts. */

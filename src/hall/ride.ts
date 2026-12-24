@@ -222,6 +222,27 @@ export class Ride {
   }
 }
 
+/** Seconds until it leaves, so that the eye is there first. */
+const WAITS = 0.45;
+
+/** Work that goes over a few parts and stays in the last. Unlike a ride it is only a light, and never fails. */
+export class Carried {
+  private gone = -WAITS / TRAVEL;
+
+  constructor(readonly way: readonly string[]) {}
+
+  step(dt: number): void {
+    this.gone = Math.min(this.way.length - 1, this.gone + dt / TRAVEL);
+  }
+
+  at<P extends Point>(out: P, placeOf: (id: string) => Point): P {
+    const done = Math.max(0, this.gone);
+    const leg = Math.min(Math.floor(done), Math.max(0, this.way.length - 2));
+    const from = this.way[leg]!;
+    return along(out, placeOf(from), placeOf(this.way[leg + 1] ?? from), smooth(done - leg));
+  }
+}
+
 /** In metres: how far the eye stays behind, above and in front of the request, and looks ahead. */
 const SEAT: Record<Layout, { behind: number; above: number; front: number; ahead: number }> = {
   wide: { behind: 1.5, above: 0.45, front: 4.7, ahead: 0.35 },

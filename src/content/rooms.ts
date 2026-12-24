@@ -55,8 +55,11 @@ export const rooms: Room[] = [
       picture: slug,
       title,
       to,
-      // The drill of its page, which starts on arrival.
-      tries: [[action, to + writeScene({ ...STANDARD, load, down: falls })]],
+      // The way through its system, and the drill of its page. Both start on arrival.
+      tries: [
+        ...triesIn(placeOf(slug)),
+        [action, to + writeScene({ ...STANDARD, load, down: falls })],
+      ],
     };
   }),
   {

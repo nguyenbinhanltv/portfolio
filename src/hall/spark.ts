@@ -8,7 +8,7 @@ const RATE = 60;
 
 const vertexShader = /* glsl */ `
 attribute float aAge;
-uniform float uPx, uT, uOn;
+uniform float uPx, uT, uOn, uSize;
 uniform vec3 uTint;
 varying vec4 vC;
 void main() {
@@ -18,7 +18,7 @@ void main() {
   vec4 mv = viewMatrix * vec4(position + stray * .11 * aAge, 1.);
   gl_Position = projectionMatrix * mv;
   bool head = aAge == 0.;
-  gl_PointSize = max(1.5, (head ? .19 : .085 * young + .02) * uPx / -mv.z);
+  gl_PointSize = max(1.5, (head ? .19 : .085 * young + .02) * uSize * uPx / -mv.z);
   vC = vec4(mix(uTint, vec3(1.), .55 * young * young), uOn * (head ? 3.2 : 1.5 * young * young));
 }`;
 
@@ -27,6 +27,7 @@ export class Spark {
   readonly mesh: THREE.Points;
   private readonly place = new THREE.BufferAttribute(new Float32Array(TAIL * 3), 3);
   private readonly on = { value: 0 };
+  private readonly scale = { value: 1 };
   private owed = 0;
 
   constructor(uniforms: Uniforms, tint: THREE.Vector3) {
@@ -34,10 +35,20 @@ export class Spark {
     this.mesh = points(
       { position: this.place, aAge: new THREE.BufferAttribute(age, 1) },
       vertexShader,
-      { uPx: uniforms.uPx, uT: uniforms.uT, uOn: this.on, uTint: { value: tint } },
+      {
+        uPx: uniforms.uPx,
+        uT: uniforms.uT,
+        uOn: this.on,
+        uSize: this.scale,
+        uTint: { value: tint },
+      },
     );
     this.mesh.renderOrder = 3;
     this.mesh.visible = false;
+  }
+
+  set size(size: number) {
+    this.scale.value = size;
   }
 
   /** `at` is where the request is now, or nothing when none is followed. */

@@ -66,7 +66,7 @@ import { Heart } from "./heart";
 import { Whirl } from "./whirl";
 import { Workshop } from "./workshop";
 import { neighbours, pick, type Target } from "./pick";
-import { along, Ride, rideAlong } from "./ride";
+import { along, Carried, Ride, rideAlong } from "./ride";
 import { Passage } from "./passage";
 import { roomOf, type PlaceName } from "./buildings";
 import { busyShops } from "./city";
@@ -310,6 +310,8 @@ export class Hall {
   private near: ReadonlySet<string> = new Set();
   /** The request the camera follows, if any. */
   riding: Ride | undefined;
+  /** Work that the page speaks of. It waits where the sentence is, and the camera stays. */
+  private carried: Carried | undefined;
   /** How many requests have been followed so far. */
   private rides = 0;
   /** The service that the visitor looks into, if any. */
@@ -863,6 +865,11 @@ export class Hall {
     this.comparing = false;
     this.riding = new Ride(this.world, from);
     this.rides++;
+  }
+
+  /** Lets a light go over these parts, one after the other, and stay in the last one. */
+  carry(way: string[] | undefined): void {
+    this.carried = way && new Carried(way);
   }
 
   /** Goes close to a service and opens its glass, until `leave`. There is nothing in what is down. */
@@ -1623,10 +1630,21 @@ export class Hall {
     const answer = riding?.answerAt(this.reply, this.place, this.above);
     this.host(dt);
     this.spark.step(dt, at);
-    this.answer.step(dt, answer);
+    const work = this.riding ? undefined : this.carriedTo(dt);
+    this.answer.size = work ? 1.8 : 1;
+    this.answer.step(dt, answer ?? work);
     // While the answer leaves, the camera turns toward it, but keeps the request in the picture.
     this.gaze.copy(this.packet);
     if (answer) this.gaze.lerp(answer, 0.5);
+  }
+
+  /** Where the work is that the page speaks of. Another system may stand there already. */
+  private carriedTo(dt: number): THREE.Vector3 | undefined {
+    const { carried, world } = this;
+    if (!carried || this.options.reducedMotion) return undefined;
+    if (!carried.way.every((id) => world.nodes[id])) return undefined;
+    carried.step(dt);
+    return carried.at(this.reply, this.place);
   }
 
   private gather(dt: number): void {
