@@ -25,6 +25,12 @@ export const STATUS = {
   archived: "Archived",
 } as const;
 
+/** Where to read what each licence allows. */
+export const LICENCES = {
+  MIT: "https://opensource.org/license/mit",
+  "AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
+} as const;
+
 const secure = z.url({ protocol: /^https$/ });
 
 /** `picture` is the image rule of Astro, which finds the file next to the text. */
@@ -52,6 +58,15 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
       /** Whose work it is. Anything but `own` must credit the others. */
       rights: z.enum(["own", "team", "reuse"]),
       credit: words(15).optional(),
+      licence: z
+        .enum(Object.keys(LICENCES) as [keyof typeof LICENCES, ...(keyof typeof LICENCES)[]])
+        .optional(),
+      /** Another project of the Lab that helped to make this one, and what it made. */
+      madeWith: z.strictObject({ project: z.string(), what: words(4) }).optional(),
+      /** Megabytes that "Play" downloads. Whoever pays for them is told first. */
+      loads: z.number().int().positive().optional(),
+      /** The game only plays on a phone that lies on its side. */
+      sideways: z.boolean().default(false),
       links: z
         .array(z.strictObject({ label: words(2), href: secure }))
         .max(3)
@@ -96,6 +111,10 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
     })
     .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
     .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")
+    .refine(
+      (p) => !p.links.some(({ label }) => label === "Play") || p.loads,
+      "say in `loads` how many megabytes Play downloads",
+    )
     .refine((p) => !p.to || p.to > p.from, "to must be a later year than from")
     .superRefine((p, issue) => {
       const form = formOf(p);
@@ -141,6 +160,10 @@ export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>
   links.find(({ label }) => label === "Play")?.href;
 
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
+
+/** The published projects that were made with this one. */
+export const madeWith = <T extends Entry>(entries: T[], id: string): T[] =>
+  entries.filter(({ data }) => data.published && data.madeWith?.project === id);
 
 /** Every published project under its heading, newest first. Empty headings are left out. */
 export function grouped<T extends Entry>(entries: T[]): [heading: string, projects: T[]][] {

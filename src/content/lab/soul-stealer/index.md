@@ -12,6 +12,9 @@ form: blades
 featured: 3
 published: true
 rights: own
+licence: MIT
+loads: 10
+madeWith: { project: aaa-studio, what: the hero }
 links:
   - { label: Play, href: "https://soul-stealer.alandev.io.vn/" }
   - { label: Source, href: "https://github.com/nguyenbinhanltv/soul-stealer-rpg" }
@@ -33,7 +36,7 @@ steps:
           href: "https://github.com/nguyenbinhanltv/soul-stealer-rpg/blob/main/tests/chaos.test.ts",
         }
   - name: No sound is downloaded
-    text: The game makes 35 effects and instruments while it loads. Souls climb the scale of the season, so hits and music never clash.
+    text: The game makes 44 effects and instruments while it loads. Souls climb the scale of the season, so hits and music never clash.
     parts: [souls]
     proof:
       - {
@@ -54,8 +57,8 @@ steps:
         }
 pictures:
   - {
-      file: ./volley.jpg,
-      alt: "The ronin throws his blades at a crowd that climbs out of a lantern pond.",
+      file: ./title.jpg,
+      alt: "The title screen. In the game its name is Vietnamese: Hồn Kiếm, soul sword.",
     }
   - {
       file: ./warden.jpg,
@@ -63,7 +66,7 @@ pictures:
     }
   - {
       file: ./winter.jpg,
-      alt: "The same pond in winter, under ice, while the blades fly back to the ronin.",
+      alt: "The pond in winter, under ice, while the blades fly back to the ronin.",
     }
 clip:
   src: ./play.mp4

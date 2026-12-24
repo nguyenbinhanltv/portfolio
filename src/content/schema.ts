@@ -5,7 +5,7 @@
 import { CAREER } from "./career";
 import { credential, education, experience, profile } from "./profile";
 import type { Note } from "./note";
-import type { Project } from "./project";
+import { LICENCES, type Project } from "./project";
 import type { SystemPage } from "./types";
 
 type Thing = Record<string, unknown> & { "@type": string };
@@ -122,6 +122,7 @@ export function projectPage(home: Home, slug: string, project: Project, picture:
       dateCreated: String(project.from),
       inLanguage: "en",
       ...(code && { codeRepository: code.href }),
+      ...(project.licence && { license: LICENCES[project.licence] }),
       creator: { "@id": id(home, "person") },
     },
     author(home),
