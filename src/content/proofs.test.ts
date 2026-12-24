@@ -32,7 +32,16 @@ it("counts the projects, and leads to the step that tells most", () => {
     "work/warranty/#heavy-work-leaves-the-request",
   ]);
   expect(of("CQRS").found.to).toBe("work/warranty/#writes-and-reads-apart");
-  expect(of("Technical leadership").places).toBe(4);
+  // Three projects, the page about me and the career.
+  expect(of("Technical leadership").places).toBe(5);
+});
+
+it("takes what no project shows from the jobs before them", () => {
+  expect(of("Python").found.to).toBe("about/career/#first-job");
+  expect(of("Odoo").found.to).toBe("about/career/#first-job");
+  expect(of("Ionic").found.to).toBe("about/career/#inotek");
+  // Riders of the power bank network rent in the browser. That is no app for phones.
+  expect(of("Mobile apps").found.to).not.toContain("pinbus");
 });
 
 it("does not claim what the site does not say", () => {

@@ -66,6 +66,9 @@ describe("the places of the site", () => {
     expect(about.map(([, text]) => text)).toEqual(
       expect.arrayContaining(experience.map((e) => e[2])),
     );
+    const jobs = all.find((p) => p.to === "about/career/")!.says.map(([, text]) => text);
+    for (const { role, when, text } of career)
+      expect(jobs).toEqual(expect.arrayContaining([`${role}, ${when}`, text]));
     for (const place of all) for (const [, text] of place.says) expect(text).toBeTruthy();
   });
 
