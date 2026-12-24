@@ -70,7 +70,15 @@ export class Teller {
 
   /** Fetches the words. */
   prepare(): void {
-    this.code ??= import("./story");
+    this.code ??= Promise.all([import("./story"), import("./after.css?inline")]).then(
+      ([story, { default: css }]) => {
+        const style = document.createElement("style");
+        style.textContent = css;
+        // Not in the head, which another page replaces.
+        this.bar.closest("#stage")!.append(style);
+        return story;
+      },
+    );
     this.code.then(
       ({ Story }) => {
         if (this.Story) return;

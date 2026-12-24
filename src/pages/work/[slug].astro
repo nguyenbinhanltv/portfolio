@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { published } from "../../content/note";
+import { drawingOf } from "../../content/diagram";
 import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
 import type { SystemPage } from "../../content/types";
@@ -125,6 +126,12 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
   >
     <Intro system={next} go="Next project" />
   </section>
+  <script
+    is:inline
+    type="application/json"
+    id="drawings"
+    set:html={JSON.stringify([drawingOf(system), drawingOf(next)])}
+  />
 </Page>
 <style is:global>
   /* Decisions come with the stories of the person who made them. */

@@ -114,6 +114,14 @@ finds problems too. `src/content/problems.test.ts` fails if an answer says somet
 what the pages say already, so a new system appears there by itself. It needs a "Role" fact that ends in
 "team of 7", and "Since" or "When". `src/content/compare.test.ts` checks this.
 
+## The diagram
+
+"See the diagram" on a project page turns the hall into a plain drawing: boxes, lines, what each part is made with, and which lines a visitor waits for. The boxes are the same buttons that name the shapes in the hall, so a press does the same in both, and the boxes say how the running system is doing. Without WebGL the page starts with it. `/work/warranty/#diagram` opens it.
+
+- `src/content/diagram.ts` holds a cell for every part, for wide and for upright screens, and how the lines turn. A new system needs an entry. `with` says what a part is made with, in words that stand on its page.
+- `src/app/wires.ts` picks the arrangement that fits and draws the lines, without a page. The tests in `src/content/diagram.test.ts` go through five sizes and fail if a line runs through a box or crosses another line.
+- `src/app/diagram.ts` and `diagram.css` lay it over the hall. Only project pages load them.
+
 ## Break it, and what the hall says
 
 Whoever has never looked inside a system sees shapes fall and numbers change. The button over the controls breaks something for them, and the words beside it tell what happens, who notices, and how it ended: "Workers are down. Claims still go through, and jobs wait in the queue." Then the button says "Bring it back". The same words follow a click on a shape, the controls, and the connections behind a queue.
@@ -199,7 +207,7 @@ Services go by the names on their labels, in lower case with hyphens. `?hour=18`
 
 ## Add a system
 
-Add an entry to `src/content/systems.ts`. On the home page it shows `tag`, the one technical word over the title, and `brief`, one line with the role, the size of the team and the scale. `work` is what goes through the system, in the plural ("claims"), and `breaks` is what the button breaks. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. It also names what its button breaks, `breaks`, and what that button says, `action`. The table "What if it fails?" is measured, not written: `src/content/losses.ts` takes down every part once while the site is built. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one.
+Add an entry to `src/content/systems.ts`. On the home page it shows `tag`, the one technical word over the title, and `brief`, one line with the role, the size of the team and the scale. `work` is what goes through the system, in the plural ("claims"), and `breaks` is what the button breaks. The rest of the copy shows on the project page. `steps` walk through the architecture, and each step names the nodes the hall lights while it is read. It also names what its button breaks, `breaks`, and what that button says, `action`. The table "What if it fails?" is measured, not written: `src/content/losses.ts` takes down every part once while the site is built. List nodes upstream first, let `entry` shares add up to 1, and stay within 8 nodes and 10 links. The page, the 3D shape and most tests follow from that entry. Give it a camera position in `src/hall/shots.ts` too, or it gets the opening one. Give it a drawing in `src/content/diagram.ts` as well, or the tests fail.
 
 `decisions` is empty for every project on purpose. The section appears on a project page once real decisions are written there.
 

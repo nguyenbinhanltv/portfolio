@@ -695,29 +695,6 @@ html:has(#finder[open]) {
   padding: 6px 0 0;
   border-top: 1px solid var(--line);
 }
-/*
- * While an outage plays again, the line above the controls is its timeline: bright up to the moment
- * that is shown, red where something was down. It can be dragged.
- */
-.dock #timeline {
-  position: absolute;
-  top: -28px;
-  left: 0;
-  width: 100%;
-  height: 56px;
-  background: linear-gradient(
-      90deg,
-      var(--ink) min(var(--from), var(--fill)),
-      var(--down) 0 min(var(--to), var(--fill)),
-      var(--ink) 0 var(--fill),
-      #0000 0 max(var(--from), var(--fill)),
-      color-mix(in srgb, var(--down) 55%, #0000) 0 max(var(--to), var(--fill)),
-      #0000 0
-    )
-    center / 100% 1px no-repeat;
-  cursor: ew-resize;
-  touch-action: none;
-}
 /* The controls keep their full height where the two meet. */
 .dock > label,
 .extras {
@@ -960,72 +937,9 @@ main {
   pointer-events: none;
 }
 /* Up close, names come down as far as the controls. */
-/* What the water says: which system it shows, and how that one is doing. */
+/* The rest of it comes with after.css. */
 #other {
   position: fixed;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  background: radial-gradient(closest-side, #06080a94, #06080a62 55%, #06080a00);
-  font-size: 14px;
-  text-decoration: underline #fff6;
-  text-underline-offset: 5px;
-  text-shadow:
-    0 0 3px #000,
-    0 0 6px #000c;
-  white-space: nowrap;
-}
-#other:hover {
-  text-decoration-color: currentColor;
-}
-#other b {
-  font-weight: 500;
-}
-#other span:last-child b {
-  color: var(--down);
-}
-#other span:first-child {
-  display: none;
-}
-/* Down at the water the two stand on both sides of it, each number the mirror image of the other. */
-.comparing #other {
-  left: var(--edge);
-  display: grid;
-  gap: 20px;
-  padding: 0;
-  background: none;
-  text-align: left;
-  text-decoration: none;
-}
-.comparing #other span {
-  display: grid;
-  line-height: 1.2;
-}
-.comparing #other b {
-  font-size: clamp(26px, 3.4vw, 60px);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-.comparing #other span:first-child b {
-  order: -1;
-}
-/* The picture goes on behind the controls. */
-.comparing .dock::before {
-  content: "";
-  position: absolute;
-  inset: -34px calc(-1 * var(--edge)) -10px;
-  z-index: -1;
-  background: linear-gradient(#06080a00, #06080ac8 60%);
-}
-.reading #other,
-.dark #other,
-.still #other,
-#other[hidden] {
-  display: none;
 }
 .riding #labels {
   mask-image: linear-gradient(0deg, #0000 100px, #000 150px);
@@ -1124,20 +1038,8 @@ main {
 .slide > div:hover .go svg {
   translate: 5px 0;
 }
-.step p {
-  max-width: 400px;
-  margin-top: 16px;
-  color: var(--soft);
-}
 #hall {
   transition: filter 0.6s;
-}
-.proof {
-  margin-top: 16px;
-}
-.proof li {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
 }
 .lead {
   margin-top: 20px;
@@ -1350,12 +1252,6 @@ main::before {
     width: 68vw;
     background: linear-gradient(90deg, #06080ae0 10%, #06080ab8 52%, #06080a00);
   }
-  /* Project pages keep text beside the system all the way. */
-  main:has(.work)::before {
-    width: 52vw;
-    background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
-    opacity: 1;
-  }
   /* The walls of the shaft are close and lit, so its words need more shade. */
   main:has([data-place="shaft"])::before {
     width: 62vw;
@@ -1415,9 +1311,6 @@ main::before {
   #labels button {
     font-size: 17px;
   }
-  #other {
-    font-size: 17px;
-  }
   #labels small,
   .metrics span {
     font-size: 15px;
@@ -1450,34 +1343,9 @@ main::after {
   .slide {
     padding-bottom: 86px;
   }
-  /* The system gets the top of the screen, then the text slides over it. */
-  .work {
-    min-height: 150svh;
-    padding-top: 62svh;
-    padding-bottom: 0;
-  }
-  .work > div {
-    max-width: none;
-    margin: 0 calc(-1 * var(--edge));
-    padding: 20px var(--edge) 28px;
-    background: #07090bf0;
-    pointer-events: auto;
-  }
-  /* A project's words start right under its picture, which shots.ts fits above them. */
-  .work[data-view] {
-    justify-content: flex-start;
-    min-height: 0;
-    padding-top: calc(100svh - 280px);
-  }
-  /* Steps stand under the system, like the titles on the home page. */
-  .step,
   .live[data-dark] {
     justify-content: flex-end;
     padding-bottom: 32px;
-  }
-  .stepping main::before {
-    background: linear-gradient(0deg, #06080af2 22%, #06080a00 46%);
-    opacity: 1;
   }
   #labels button {
     padding: 4px;
@@ -1551,20 +1419,6 @@ main::after {
   }
   body:not(.opening, .choosing) #tell button {
     display: none;
-  }
-  /* Right under the words, where it takes no room from the picture. Its place stays when it goes. */
-  #knob {
-    position: relative;
-    inset: auto;
-    margin: 0 var(--edge);
-  }
-  #knob[hidden] {
-    display: flex !important;
-    visibility: hidden;
-  }
-  #knob [type="range"] {
-    flex: 1;
-    width: 40vw;
   }
   .dock label {
     gap: 8px;
@@ -1766,44 +1620,15 @@ main::after {
     font-size: 13px;
     white-space: nowrap;
   }
-  .work,
-  .work[data-view] {
-    justify-content: center;
-    min-height: 100svh;
-    padding: 76px var(--edge) 24px;
-  }
-  .work > div {
-    margin: 0;
-    padding: 0;
-    background: none;
-  }
-  /* The words scroll up under the name here, so it gets a shade on that side only. */
-  body:has(.work) nav::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto -16px 0;
-    z-index: -1;
-    width: 50vw;
-    background: linear-gradient(#06080a 70%, #06080a00);
-    mask-image: linear-gradient(90deg, #000 60%, #0000);
-    pointer-events: none;
-  }
-  .step {
-    justify-content: center;
-  }
   .solid[data-view] {
     align-items: center;
     padding-top: 84px;
     padding-bottom: 24px;
   }
-  main::before,
-  .stepping main::before {
+  main::before {
     right: auto;
     width: 56vw;
     background: linear-gradient(90deg, #06080ae8 24%, #06080acc 74%, #06080a00);
-  }
-  main:has(.work)::before {
-    opacity: 1;
   }
   .dock {
     flex-wrap: nowrap;

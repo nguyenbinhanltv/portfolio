@@ -208,6 +208,8 @@ function playBack(seconds: number): void {
 /** Lets the water show the other system, or mirror the hall again. */
 function mirror(other: Twin | undefined): void {
   if (!other && !twin) return;
+  // An address may break something before anybody has touched the page.
+  if (other) teller.prepare();
   twin = other;
   hall?.mirror(other);
 }
@@ -1011,18 +1013,6 @@ const covered = new IntersectionObserver((entries) => {
   rest();
 });
 
-/** Clips load and play only while someone looks at them. With less motion they wait for a click. */
-const clips = new IntersectionObserver(
-  (entries) => {
-    for (const { target, isIntersecting } of entries) {
-      const clip = target as HTMLVideoElement;
-      if (isIntersecting) clip.play().catch(() => (clip.controls = true));
-      else clip.pause();
-    }
-  },
-  { threshold: 0.3 },
-);
-
 /** Lists stand further down on the front page, so their code comes with the first touch. */
 async function readLists(): Promise<void> {
   const long = sections.filter((s) => s.querySelector(".rows"));
@@ -1035,10 +1025,6 @@ async function readLists(): Promise<void> {
 
 function mount(): void {
   covered.disconnect();
-  clips.disconnect();
-  for (const clip of document.querySelectorAll("video"))
-    if (reducedMotion) clip.controls = true;
-    else clips.observe(clip);
   sections = [...document.querySelectorAll<HTMLElement>("main > section")];
   // Only those with the hall behind them.
   const all = (names: string) =>

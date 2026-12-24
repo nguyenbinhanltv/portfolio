@@ -1,0 +1,93 @@
+/* The pages of projects, and the one about me: words beside the hall, or below it. Stops.astro brings this. */
+/* The build may put it before or after site.css, so each rule has to win by what it names. */
+main .step p {
+  max-width: 400px;
+  margin-top: 16px;
+  color: var(--soft);
+}
+.proof {
+  margin-top: 16px;
+}
+.proof li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 861px) and (min-height: 480px) {
+  /* Project pages keep text beside the system all the way. */
+  main:has(.work)::before {
+    width: 52vw;
+    background: linear-gradient(90deg, #06080ad0 8%, #06080aa0 48%, #06080a00);
+    opacity: 1;
+  }
+  /* The walls of the shaft are close and lit, so its words need more shade. */
+  main:has(.work[data-place="shaft"])::before {
+    width: 62vw;
+    background: linear-gradient(90deg, #06080aee 8%, #06080ac8 46%, #06080a00);
+  }
+}
+@media (max-width: 860px), (max-height: 479px) {
+  /* The system gets the top of the screen, then the text slides over it. */
+  main .work {
+    min-height: 150svh;
+    padding-top: 62svh;
+    padding-bottom: 0;
+  }
+  main .work > div {
+    max-width: none;
+    margin: 0 calc(-1 * var(--edge));
+    padding: 20px var(--edge) 28px;
+    background: #07090bf0;
+    pointer-events: auto;
+  }
+  /* A project's words start right under its picture, which shots.ts fits above them. */
+  .work[data-view] {
+    justify-content: flex-start;
+    min-height: 0;
+    padding-top: calc(100svh - 280px);
+  }
+  /* Steps stand under the system, like the titles on the home page. */
+  main .step {
+    justify-content: flex-end;
+    padding-bottom: 32px;
+  }
+  .stepping main::before {
+    background: linear-gradient(0deg, #06080af2 22%, #06080a00 46%);
+    opacity: 1;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+  main .work,
+  .work[data-view] {
+    justify-content: center;
+    min-height: 100svh;
+    padding: 76px var(--edge) 24px;
+  }
+  main .work > div {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  /* The words scroll up under the name here, so it gets a shade on that side only. */
+  body:has(.work) nav::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto -16px 0;
+    z-index: -1;
+    width: 50vw;
+    background: linear-gradient(#06080a 70%, #06080a00);
+    mask-image: linear-gradient(90deg, #000 60%, #0000);
+    pointer-events: none;
+  }
+  main .step {
+    justify-content: center;
+  }
+  .stepping main::before {
+    right: auto;
+    width: 56vw;
+    background: linear-gradient(90deg, #06080ae8 24%, #06080acc 74%, #06080a00);
+  }
+  main:has(.work)::before {
+    opacity: 1;
+  }
+}
