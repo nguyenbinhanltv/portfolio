@@ -70,7 +70,7 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
 
   {systems.map((s, i) => (
     <section class="live slide" id={i === 0 ? "work" : s.slug} data-system={s.slug}>
-      <Intro system={s} go={`${s.tag}: how it works`} />
+      <Intro system={s} go="See the project" />
     </section>
   ))}
 

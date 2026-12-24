@@ -49,8 +49,6 @@ export class Challenge {
       <button type="button" data-does="send">Send it</button>
       <a href="${import.meta.env.BASE_URL}work/${world.def.slug}/#what-if">What caught it</a>
       <button type="button" data-does="end" aria-label="End the challenge">${CROSS}</button>`;
-    // Its button goes. Whoever pressed it with a key goes on from here.
-    const held = document.activeElement?.matches("#dare");
     title.append(this.words);
     dock.append(this.bar);
     document.body.classList.add("touring");
@@ -58,7 +56,7 @@ export class Challenge {
     this.listen();
     history.replaceState(history.state, "", goal ? `#challenge=${goal}` : "#challenge");
     this.begin();
-    if (held) this.close.focus({ preventScroll: true });
+    this.close.focus({ preventScroll: true });
   }
 
   private get close(): HTMLElement {
@@ -177,7 +175,7 @@ export class Challenge {
       history.replaceState(history.state, "", location.pathname + location.search);
     this.over();
     if (!held) return;
-    for (const button of document.querySelectorAll<HTMLElement>("#dare, #tell button"))
+    for (const button of document.querySelectorAll<HTMLElement>("#tell button"))
       if (button.checkVisibility()) return button.focus({ preventScroll: true });
   }
 }

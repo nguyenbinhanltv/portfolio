@@ -201,9 +201,18 @@ played back: it drives the same simulation, reads its numbers from there, and `t
 every sentence against it, also for somebody who presses "Next" all the time. It can be paused, and it
 ends with Escape, a scroll, or a hand on the system. [`/#tour`](https://alandev.io.vn/#tour) starts it.
 
+## The interview
+
+"Interview me" on the first screen has six questions that every architect gets. One press, and the answer
+stands in place of the title while the hall becomes the system it is about: the service fails, or four times
+the load comes in. `src/content/interview.ts` holds the questions, and `interview.test.ts` checks every answer
+against the simulation and against what the site says elsewhere. "Ask your own" leads to a message that has
+begun already. [`/#interview`](https://alandev.io.vn/#interview) starts it, and
+[`/#interview=booking`](https://alandev.io.vn/#interview=booking) goes straight to an answer.
+
 ## The challenge
 
-"3-hit challenge" beside the tour asks the opposite question: can you make claims fail? The load is the
+"3-hit challenge" in the menu asks the opposite question of the tour: can you make claims fail? The load is the
 same for everybody, there are three hits and thirty seconds from the first one, and the page counts the
 claims that fail. One hit does very little, wherever it lands. Two on the same part, or on a service
 whose queue is gone, do a lot.

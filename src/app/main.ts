@@ -1,6 +1,7 @@
 /** Joins the page, the simulation and the hall. The hall outlives page changes, sections do not. */
 import { navigate } from "astro:transitions/client";
 import { findSystem, systems } from "../content/systems";
+import type { Question } from "../content/interview";
 import type { NodeKind, SystemDef } from "../content/types";
 import { type HallFile, isSmall, placeUrl } from "../hall/files";
 import type { FormName } from "../hall/forms/registry";
@@ -86,7 +87,7 @@ let sections: HTMLElement[] = [];
 let current: HTMLElement | undefined;
 let lists: ProjectList[] = [];
 let knob: KnobBar | undefined;
-/** What takes the place of the title for a while: the tour, or the challenge. */
+/** What takes the place of the title for a while: the tour, the challenge or the interview. */
 let act: { step(seconds: number): void; end(): void; hit?(id: string): void } | undefined;
 let sinceReadout = 0;
 /** Nodes the current step explains. Empty means all of them. */
@@ -314,7 +315,7 @@ function sceneNow({ def, nodes }: World): string {
 /** Puts that into the address, so that it can be copied. */
 function record(): void {
   // The page for wrong addresses is dark by itself.
-  if (!world || document.body.classList.contains("dark")) return;
+  if (!world || act || document.body.classList.contains("dark")) return;
   const hash = sceneNow(world);
   history.replaceState(history.state, "", hash || location.pathname + location.search);
 }
@@ -383,22 +384,35 @@ function fall(seconds: number): void {
   else if (saved.length > 0) due = { slug, ids: [], saved, seconds: SEEN_FALLING };
 }
 
+/** Seconds until a system stands in place of another. Before that nobody would see it fail. */
+const STANDS = 2.6;
+
 /**
- * The tour through an outage, for whoever would rather watch than press, and the challenge, for whoever
- * would rather press. Their code comes with the click.
+ * The tour through an outage, for whoever would rather watch than press, the challenge, for whoever would
+ * rather press, and the interview, for whoever came with questions. Their code comes with the click.
  */
-async function begin(
-  code: Promise<typeof import("./tour") | typeof import("./challenge")>,
-  goal = 0,
-) {
-  const acts = await code;
+const shows = {
+  tour: () => import("./tour"),
+  challenge: () => import("./challenge"),
+  interview: () => import("./interview"),
+};
+async function begin(name: keyof typeof shows, goal = "") {
+  const acts = await shows[name]();
   if (act || !world || !current || !("opening" in current.dataset)) return;
   // Without shapes there is nothing to hit.
   if (stills && "Challenge" in acts) return;
   const before = { ...controls };
   const title = current.firstElementChild!;
+  /** The next page brings its own system. */
+  const back = () => {
+    const system = current?.dataset.system;
+    if (!system || document.documentElement.matches(".leaving")) return;
+    stand(system);
+    still("home");
+  };
   const over = () => {
     act = undefined;
+    back();
     play(STANDARD);
     setControls(before);
     // Nobody has to wait for the story to end.
@@ -413,23 +427,41 @@ async function begin(
     const halt = (still: boolean) => hall && (hall.halted = still);
     const hands = { controls, setLoad, drop, light: shine };
     act = new acts.Tour(world, dock, title, hands, halt, over);
+  } else if ("Interview" in acts) {
+    const show = (asked?: Question) => {
+      if (asked) {
+        stand(asked.system);
+        still(asked.system);
+      } else back();
+      play({ ...STANDARD, ...asked?.scene }, STANDS);
+      shine(asked?.parts ?? []);
+    };
+    act = new acts.Interview(dock, title, show, goal, over);
   } else {
     const reset = () => {
       play({ ...STANDARD, ...acts.RULES });
       tape = new Tape(world!);
     };
     const fists = { strike, cut: reconnect, reset };
-    act = new acts.Challenge(world, dock, title, fists, touch ? "Tap" : "Click", goal, over);
+    act = new acts.Challenge(
+      world,
+      dock,
+      title,
+      fists,
+      touch ? "Tap" : "Click",
+      Number(goal) || 0,
+      over,
+    );
   }
 }
-byId("watch").addEventListener("click", () => void begin(import("./tour")));
-byId("dare").addEventListener("click", () => void begin(import("./challenge")));
+byId("watch").addEventListener("click", () => void begin("tour"));
+byId("ask").addEventListener("click", () => void begin("interview"));
 
 /** Plays the scene of the address, if it has one. */
 function playAddress(seconds: number): void {
-  if (location.hash === "#tour") return void begin(import("./tour"));
-  const [dare, goal] = /^#challenge(?:=(\d{1,4}))?$/.exec(location.hash) ?? [];
-  if (dare) return void begin(import("./challenge"), Number(goal ?? 0));
+  const [, name, goal] =
+    /^#(tour|challenge|interview)(?:=(\d{1,4}|[a-z]+))?$/.exec(location.hash) ?? [];
+  if (name) return void begin(name as keyof typeof shows, goal);
   const scene = readScene(location.hash);
   if (!scene) return;
   if (scene.section) {
@@ -1237,7 +1269,7 @@ async function openHall(): Promise<void> {
   } catch (error) {
     // No WebGL: the text, the controls and the numbers still work.
     console.warn("The 3D hall could not start.", error);
-    labels.hidden = byId("dare").hidden = true;
+    labels.hidden = true;
     stills = true;
     if (act?.hit) act.end();
     teller.learned();
