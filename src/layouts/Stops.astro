@@ -69,7 +69,16 @@ const { list, label = "This project", stops, next } = Astro.props;
   #stops .down svg {
     rotate: 90deg;
   }
-  /* Names of parts are longer than there is room beside the menu. */
+  /* Names of parts are longer than there is room beside the menu, and only they give way. */
+  @media (min-width: 861px) and (min-height: 480px) {
+    .name:has(+ #stops),
+    #stops :is(ol, .word) {
+      flex: none;
+    }
+    #stops {
+      min-width: 0;
+    }
+  }
   #stops .title {
     overflow: hidden;
     max-width: 14em;

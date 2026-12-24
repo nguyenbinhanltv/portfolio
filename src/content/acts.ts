@@ -40,6 +40,12 @@ export const acts: Act[] = [
     "One outage from start to finish: the load grows, the workers fail, and the queue keeps their jobs.",
     { menu: "40-second tour", room: "hall" },
   ),
+  act(
+    "#interview",
+    "Interview me",
+    "Six questions that every architect gets, and the running systems show the answers.",
+    { menu: "Interview me", room: "hall" },
+  ),
   act("#challenge", "3-hit challenge", "Three hits and thirty seconds to make claims fail.", {
     menu: "3-hit challenge",
     room: "hall",

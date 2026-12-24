@@ -4,7 +4,7 @@ import Go from "./Go.astro";
 
 interface Props {
   system: SystemPage;
-  /** What waits behind the link. */
+  /** What the button says. The name of the project follows for whoever hears it. */
   go: string;
 }
 const { system, go } = Astro.props;
@@ -12,13 +12,14 @@ const { system, go } = Astro.props;
 
 {/* One link, and all of these words lead there. */}
 <div>
-  <h2>
-    <a href={`${import.meta.env.BASE_URL}work/${system.slug}/`} data-astro-prefetch="viewport">
-      {system.title}
-    </a>
-  </h2>
-  <p class="brief">
-    {system.brief}
+  <h2>{system.title}</h2>
+  <p class="brief">{system.brief}</p>
+  <a
+    class="cta"
+    href={`${import.meta.env.BASE_URL}work/${system.slug}/`}
+    data-astro-prefetch="viewport"
+  >
     <Go text={go} />
-  </p>
+    <span class="unseen">: {system.title}</span>
+  </a>
 </div>

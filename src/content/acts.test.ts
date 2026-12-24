@@ -67,6 +67,7 @@ describe("what there is to do", () => {
     expect(menu).toEqual([
       "60-second visit",
       "40-second tour",
+      "Interview me",
       "3-hit challenge",
       "Draw your own",
       "Watch a game",
