@@ -1,5 +1,7 @@
 import { HAND, LASH, SHOULDER } from "./loop";
 import { FALLS, NUMBERS, THEIRS } from "./stops";
+import { BONES as LOSSES, BURNS } from "./burns";
+import { BONES as WEIGHTS, SCALES } from "./weights";
 import { BONES_PER_PART, MAX_PARTS, MOTIONS } from "./types";
 
 /** A 1.8 m person stands as a 4.9 m statue of light. */
@@ -179,6 +181,64 @@ void shipped(inout vec3 p, inout float part, float bone, out float faint) {
   }
 }`;
 
+/**
+ * A balance. At both ends of the knob one side has won: the other one is dust, nobody is left to sell
+ * to, and the beam glows like a warning.
+ */
+const WEIGH_GLSL = /* glsl */ `
+void weighed(inout vec3 p, inout vec3 n, inout float part, float bone, float knob, float pick, out float faint) {
+  float lean = knob * 2. - 1., over = smoothstep(.6, .96, abs(lean));
+  float a = -lean * ${SCALES.tilt.toFixed(2)} + .022 * sin(uT * .9) * (1. - over);
+  float s = sin(a), c = cos(a);
+  faint = 1.;
+  if (bone < .5) return;
+  if (bone < ${WEIGHTS.beam + 0.5}) {
+    vec2 q = p.xy - vec2(0., ${SCALES.high.toFixed(2)});
+    p.xy = vec2(q.x * c - q.y * s, q.x * s + q.y * c + ${SCALES.high.toFixed(2)});
+    n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+    if (over > .5) part = 3.;
+    return;
+  }
+  float side = bone < ${WEIGHTS.right - 0.5} ? -1. : 1., kind = mod(bone - ${WEIGHTS.left}., 4.);
+  vec2 way = side * ${SCALES.arm.toFixed(2)} * vec2(c - 1., s);
+  // A tether is fixed at the stall and follows the pan at its other end.
+  if (kind > 2.5) way *= smoothstep(0., 1., abs(p.x) / ${SCALES.arm.toFixed(2)});
+  p.xy += way;
+  if (kind < .5 || side * lean > 0.) return;
+  // Beaten. The people fall first, then what they held, and a chain without a weapon goes slack.
+  float gone = clamp(over * 1.7 - pick * .7, 0., 1.);
+  gone *= gone;
+  if (kind > 2.5) {
+    p.y = mix(p.y, .07 + .02 * sin(p.x * 40.), gone * smoothstep(.3, 1.2, abs(p.x)));
+  } else {
+    vec2 out2 = vec2(h1(vec2(pick, 3.1)) - .5, h1(vec2(pick, 7.7)) - .5);
+    p.xz += out2 * gone * 1.5;
+    p.y = mix(p.y, .05 + .1 * h1(vec2(pick, 1.3)), gone);
+  }
+  faint = 1. - .72 * gone;
+}`;
+
+/** What burns leaves as embers from the bottom up. Of a card, a trace of its frame stays. */
+const FORGET_GLSL = /* glsl */ `
+uniform vec4 uBurnt;
+void forgotten(inout vec3 p, inout float part, float bone, float pick, out float faint) {
+  faint = 1.;
+  bool card = bone > .5 && bone < ${LOSSES.blade - 0.5};
+  if (card) p.y += .045 * sin(uT * 1.1 + p.x * 2.2);
+  if (bone < ${LOSSES.first - 0.5}) return;
+  float burnt = uBurnt[card ? int(bone - ${LOSSES.first - 0.5}) : bone < ${LOSSES.master - 0.5} ? ${BURNS.indexOf("Flash Cut")} : ${BURNS.indexOf("Master's Name")}];
+  if (burnt <= 0.) return;
+  float h = h1(vec2(pick, 4.7));
+  float gone = clamp(burnt * 1.9 - h * .9, 0., 1.);
+  if (card && h > .86) {
+    faint = 1. - .8 * burnt;
+    return;
+  }
+  p += vec3(.3 * sin(h * 80. + uT), 1.1 + h, .3 * cos(h * 50. + uT)) * gone * gone;
+  faint = (1. - gone) * (1. + 1.6 * gone);
+  if (gone > 0.) part = 1.;
+}`;
+
 const is = (motion: (typeof MOTIONS)[number]) => `abs(motion - ${MOTIONS.indexOf(motion)}.) < .5`;
 
 /**
@@ -196,6 +256,8 @@ ${PIXEL_GLSL}
 ${WHIP_GLSL}
 ${REFINE_GLSL}
 ${SHIP_GLSL}
+${WEIGH_GLSL}
+${FORGET_GLSL}
 vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n, out float part, out float faint) {
   part = floor((facing.w + .5) / ${BONES_PER_PART}.);
   float bone = facing.w - part * ${BONES_PER_PART}.;
@@ -233,6 +295,12 @@ vec3 posed(vec3 p, vec4 facing, float motion, float knob, float pick, out vec3 n
   } else if (${is("ship")}) {
     shipped(p, part, bone, faint);
     yaw(p, n, -.12 + .06 * sin(uT * .24));
+  } else if (${is("weigh")}) {
+    weighed(p, n, part, bone, knob, pick, faint);
+    yaw(p, n, -.1 + .1 * sin(uT * .26));
+  } else if (${is("forget")}) {
+    forgotten(p, part, bone, pick, faint);
+    yaw(p, n, .08 + .12 * sin(uT * .28));
   } else if (${is("refine")}) {
     refined(p, n, part, bone, knob, faint);
     yaw(p, n, .16 + .14 * sin(uT * .3));

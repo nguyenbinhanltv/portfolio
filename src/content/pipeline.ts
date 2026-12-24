@@ -4,6 +4,7 @@
  */
 const SOUL = "https://github.com/nguyenbinhanltv/soul-stealer-rpg";
 const HEAVEN = "https://github.com/nguyenbinhanltv/huang-tian-against-heaven";
+const FORGE = "https://github.com/nguyenbinhanltv/pawn-forge-rpg";
 
 export interface Check {
   /** Beside the frame in the hall. */
@@ -120,6 +121,7 @@ export const columns = [
 export interface Row {
   game: string;
   to: string;
+  /** A file that shows it, a file and what to call it, or nothing yet. Without a file only the word. */
   has: (string | [href: string, word: string] | undefined)[];
 }
 export const rows: Row[] = [
@@ -146,5 +148,22 @@ export const rows: Row[] = [
       `${HEAVEN}/tree/main/scripts/verify`,
       `${HEAVEN}/blob/main/.github/workflows/release.yml`,
     ],
+  },
+  {
+    game: "Pawn Forge",
+    to: "lab/pawn-forge/",
+    has: [
+      `${FORGE}/blob/HEAD/scripts/blender/build_assets.py`,
+      `${FORGE}/blob/HEAD/tests/simulation.test.ts`,
+      `${FORGE}/blob/HEAD/tests/simulation.test.ts`,
+      `${FORGE}/blob/HEAD/scripts/verify-webgl.mjs`,
+      undefined,
+    ],
+  },
+  {
+    // Its code is private, so there is nothing to open.
+    game: "Memory Thief",
+    to: "lab/memory-thief/",
+    has: [["", "Yes"], ["", "Yes"], ["", "Yes"], ["", "Yes"], undefined],
   },
 ];

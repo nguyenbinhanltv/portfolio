@@ -3,12 +3,15 @@ export interface Knob {
   label: string;
   /** What each position says, from left to right. */
   stops: readonly string[];
+  /** The stop it stands at until someone takes it. The last one, if nothing else is said. */
+  rest?: number;
   /** Seconds for one round. The form then moves by itself until someone takes the knob. */
   plays?: number;
 }
 
-/** Where a form starts: at the first frame, or at its finest. */
-export const restOf = (knob: Knob | undefined) => (knob && !knob.plays ? 1 : 0);
+/** Where a form starts: at the first frame, at its finest, or where it says. */
+export const restOf = (knob: Knob | undefined) =>
+  !knob || knob.plays ? 0 : (knob.rest ?? knob.stops.length - 1) / (knob.stops.length - 1);
 
 /** Moves the knob of one form, 0 to 1. `held` is the stop a visitor chose. */
 export function turn(

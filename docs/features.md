@@ -201,6 +201,9 @@ Play leads to the address of the game.
 - **From script to player** (`/lab/pipeline/`) sends a version of a game through its four checks: "Ship a bug" (`#bug`) sends one that fails a check, another one each time, and "Skip checks" (`#skip`) shows what the checks are for. `src/app/shipping.ts` is what happens, second by second, and `src/content/pipeline.ts` holds the words, the links to the proof and the table of games.
 - **Whipcode** has a whip to hold (`#crack`): pull the orange dot back and flick it at the robot, or press "Crack it". `src/hall/forms/lash.ts` is the rope, in steps of its own so that it moves the same on every screen. A real whip takes years to learn, so a flick is carried the rest of the way; a slow hand is not. `src/app/whip.ts` counts the cracks in a row. With less motion only the result shows.
 - **Pixel Character Craft** shows one sprite in three stages: the pose card, the drawing, and the pixels. `src/hall/forms/sprite.ts` holds the pixels of the sample character, as the skill itself read them.
+- **Pawn Forge** is a balance (`src/hall/forms/scales.ts`) with a slider: "War balance". At both ends one side is dust, because a war that somebody wins leaves the merchant without customers. A knob can say where it rests with `rest`.
+- **Memory Thief** has "Burn a memory" (`#burn`). Four memories go one after the other, and each takes something out of the hall: the colour, the reflection in the water, a blade, and an old man. "Remember" brings everything back, and so does leaving the page. `src/app/burn.ts` counts, `src/hall/forms/burns.ts` holds the names, and `inked` in `post.ts` is the fire that eats the colour.
+- **Tools** and **Games** at the top of the list show only one kind. It is all CSS, with `:target`.
 - **Pictures** open over the whole screen, see `src/app/viewer.ts`. Without a script their links lead to the files.
 
 ## Send someone a scene

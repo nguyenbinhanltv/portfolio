@@ -11,6 +11,8 @@ export const MOTIONS = [
   "whip",
   "refine",
   "ship",
+  "weigh",
+  "forget",
 ] as const;
 
 /** Parts share one byte with the bones, so there is room for eight of each sixteen. */
@@ -31,6 +33,8 @@ export interface FormInfo {
   draws?: true;
   /** Whether visitors can choose how it moves, see gaits.ts. */
   moves?: true;
+  /** Whether visitors can burn what it remembers, see memories.ts. */
+  burns?: true;
   /** Whether visitors can take a whip in their hand, see lash.ts. */
   cracks?: true;
 }

@@ -16,6 +16,7 @@ ${WHIRL_GLSL}
 ${SHAFT_GLSL}
 ${TIMBER}
 uniform float uBoards;
+uniform vec4 uBurnt;
 uniform sampler2D tReflection;
 uniform vec2 uRes;
 uniform vec3 uOther;
@@ -58,6 +59,7 @@ void main() {
 
   // Rough concrete reads a blurrier mip of the same picture.
   vec3 seen = textureLod(tReflection, gl_FragCoord.xy / uRes + n, rough * 7.).rgb;
+  seen *= 1. - uBurnt.y;
   // Over there things go wrong, and the whole picture says so.
   seen = mix(seen, (seen + dot(seen, vec3(.35)) * .5) * vec3(1.35, .52, .40), window * uOther.z * .75);
   // The side of a wave that leans away from the eye mirrors more. That draws its crest.
