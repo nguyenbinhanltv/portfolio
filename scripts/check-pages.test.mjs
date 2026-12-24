@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { faultsOf, linksOf } from "./check-pages.mjs";
+import { faultsOf, linksOf, unusedIn } from "./check-pages.mjs";
 
 const SITE = "https://example.com/a/";
 const graph = [
@@ -53,4 +53,9 @@ it("follows links on this site only", () => {
   const links =
     '<a class="x" href="/base/lab/#top">A</a><a href="https://b.c/">B</a><a href="#d">D</a>';
   expect(linksOf(links, "/base/")).toEqual(["lab/"]);
+});
+
+it("leaves out only the pictures that no page needs", () => {
+  const pages = ['<meta content="https://a.b/share/home.jpg">', '<section data-form="walker">'];
+  expect(unusedIn(["home.jpg", "walker.jpg", "gauge.jpg"], pages)).toEqual(["gauge.jpg"]);
 });

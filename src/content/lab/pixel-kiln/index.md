@@ -22,4 +22,6 @@ steps:
   - name: Every frame is checked
     text: Colours, transparency, outline, size and names are tested on each frame. A fault comes back with its pixel coordinates.
     parts: [outline, flame]
+    proof:
+      - { text: "Try it: find the faults in four sprites", href: "#review" }
 ---

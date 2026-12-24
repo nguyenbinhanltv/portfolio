@@ -1215,10 +1215,11 @@ export class Hall {
 
   /**
    * Turns the knob of the form in view to a stop. Without one, the form goes its own way. `gait` is how
-   * the walking person moves from now on.
+   * the walking person moves from now on, and `pose` the poses that take the place of the walk.
    */
-  turn(stop: number | undefined, gait?: ArrayLike<number>): void {
+  turn(stop: number | undefined, gait?: ArrayLike<number>, pose?: ArrayLike<number>): void {
     if (gait) this.uniforms.uGait.value.set(gait);
+    if (pose) this.uniforms.uPose.value.set(pose);
     if (stop !== undefined && this.held !== undefined && stop !== this.held)
       this.workshop.make(false);
     this.held = stop;
@@ -1227,6 +1228,12 @@ export class Hall {
   /** Where that knob stands, 0 to 1. */
   get knob(): number {
     return this.uniforms.uKnob.value.getComponent(Math.round(this.relay.swap));
+  }
+
+  /** Where a place in the hall is on the screen. */
+  see(...place: [x: number, y: number, z: number]): { x: number; y: number } {
+    const p = this.scratch.set(...place).project(this.camera);
+    return { x: (p.x * 0.5 + 0.5) * this.width, y: (0.5 - p.y * 0.5) * this.height };
   }
 
   aim(view: View): void {

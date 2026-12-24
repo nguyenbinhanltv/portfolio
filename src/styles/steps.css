@@ -8,6 +8,33 @@ main .step p {
 .proof {
   margin-top: 16px;
 }
+/* What backs a step: a test, a measurement, or something to try. */
+.backed {
+  max-width: 400px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.backed a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+  line-height: 1.3;
+}
+.backed a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.backed svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--hot);
+  stroke-width: 2;
+}
 .proof li {
   padding: 10px 0;
   border-top: 1px solid var(--line);
@@ -53,6 +80,10 @@ main .step p {
   .stepping main::before {
     background: linear-gradient(0deg, #06080af2 22%, #06080a00 46%);
     opacity: 1;
+  }
+  /* Words with proof under them begin higher. */
+  .stepping main:has(.backed)::before {
+    background: linear-gradient(0deg, var(--bg) 30%, transparent 56%);
   }
 }
 /* A phone on its side. */

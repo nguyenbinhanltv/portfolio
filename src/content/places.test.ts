@@ -23,7 +23,6 @@ const project = (id: string, published: boolean, steps = 1) =>
       links: [],
       steps: Array.from({ length: steps }, () => ({ name: "A step", text: "It runs.", parts: [] })),
       pictures: [],
-      proof: [],
     },
   }) as unknown as Parameters<typeof placesOf>[0][number];
 

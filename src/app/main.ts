@@ -1204,7 +1204,7 @@ function mount(): void {
   if (bar)
     void import("./knob").then(({ KnobBar }) => {
       if (!bar.isConnected) return;
-      knob = new KnobBar(bar, (...to) => hall?.turn(...to));
+      knob = new KnobBar(bar, () => hall);
       showKnob();
     });
   // A reload can land below the work, where no section names a system. The last one passed stands.
@@ -1598,9 +1598,14 @@ document.addEventListener(
   },
   true,
 );
+/** What the router wrote about this page. Without it, Back would change the address and not the page. */
+let entry: unknown;
+document.addEventListener("astro:page-load", () => (entry = history.state));
 // Another address in the same page. Entries of the router have a state: going back repeats nothing.
 addEventListener("hashchange", () => {
-  if (history.state === null) playAddress(0.8);
+  if (history.state !== null) return;
+  history.replaceState(entry, "");
+  playAddress(0.8);
 });
 addEventListener(
   "scroll",

@@ -36,7 +36,7 @@ describe("what there is to do", () => {
       tour: "40-second tour",
       visit: "60-second visit",
       challenge: "3-hit challenge",
-      animation: "Animate the figure",
+      animation: "Pose the figure",
       diagram: "Live architecture diagram",
       follow: "Follow a claim",
       "follow booking": "Follow a booking",

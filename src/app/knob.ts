@@ -1,11 +1,15 @@
 import { GAITS, type Gait } from "../hall/forms/gaits";
 import { stopAt, type Knob } from "../hall/forms/knob";
+import type { Hall } from "../hall/hall";
+import type { Poser } from "./pose";
 
 /** How the walking person moves, now and soon. It goes on like that when the visitor changes pages. */
 let gait: Gait = "Walk";
 const now = Float32Array.from(GAITS.Walk);
 /** Seconds in which one way to move turns into another, more or less. */
 const TURNS = 0.22;
+/** The pace between two poses of a visitor. */
+const BRISK = GAITS.Walk.map((_, i, { length }) => (i === length - 1 ? 0.6 : 0));
 
 /** The bar on a project page with the one thing to turn. It follows the form until someone takes it. */
 export class KnobBar {
@@ -13,23 +17,20 @@ export class KnobBar {
   private readonly input: HTMLInputElement;
   private readonly output: HTMLOutputElement;
   private readonly knob: Knob;
-  private held: number | undefined;
+  held: number | undefined;
+  private poser?: Poser;
   private moved = performance.now();
   private readonly ways = document.querySelectorAll<HTMLButtonElement>("#moves button");
 
   constructor(
     private readonly bar: HTMLElement,
-    private readonly turn: (stop: number | undefined, gait?: ArrayLike<number>) => void,
+    readonly hall: () => Hall | undefined,
   ) {
     this.form = bar.dataset.form!;
     this.input = bar.querySelector("input")!;
     this.output = bar.querySelector("output")!;
     this.knob = JSON.parse(bar.dataset.knob!) as Knob;
-    const hold = () => {
-      this.held = Number(this.input.value);
-      this.write(this.held);
-      this.turn(this.held);
-    };
+    const hold = () => this.hold(Number(this.input.value));
     this.input.addEventListener("input", hold);
     // A value that keeps changing under the keyboard would be read out without end.
     this.input.addEventListener("focus", hold);
@@ -40,8 +41,7 @@ export class KnobBar {
       button.addEventListener("click", () => {
         gait = name;
         // Whoever wants to see it run does not want it to stand still.
-        this.held = undefined;
-        this.turn(undefined);
+        this.hold();
         this.press();
         const { pathname, search } = location;
         const hash = name === "Walk" ? "" : `#${name.toLowerCase()}`;
@@ -49,6 +49,21 @@ export class KnobBar {
       });
     }
     this.press();
+    const way = document.getElementById("poses");
+    const pose = async () => {
+      if (this.poser) return this.poser.turn();
+      const { Poser } = await import("./pose");
+      if (bar.isConnected) this.poser = new Poser(this, way!);
+    };
+    way?.addEventListener("click", () => void pose());
+    if (way && location.hash.startsWith("#pose")) void pose();
+  }
+
+  /** Stops the form there. Without a stop it goes on by itself. */
+  hold(stop?: number): void {
+    this.held = stop;
+    if (stop !== undefined) this.write(stop);
+    this.hall()?.turn(stop);
   }
 
   private press(): void {
@@ -61,17 +76,17 @@ export class KnobBar {
     const at = performance.now();
     const share = 1 - Math.exp(-(at - this.moved) / 1000 / TURNS);
     this.moved = at;
-    const goal = GAITS[gait];
+    const goal = this.poser?.open ? BRISK : GAITS[gait];
     if (now.every((v, i) => Math.abs(goal[i]! - v) < 1e-4)) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     now.forEach((v, i) => (now[i] = v + (goal[i]! - v) * (still ? 1 : share)));
-    this.turn(this.held, now);
+    this.hall()?.turn(this.held, now);
   }
 
   /** Shown while its form stands in the hall. */
   show(on: boolean): void {
     this.bar.hidden = !on;
-    this.turn(on ? this.held : undefined);
+    this.hall()?.turn(on ? this.held : undefined);
   }
 
   /** Follows the form, 0 to 1, while nobody holds it. */
@@ -90,6 +105,8 @@ export class KnobBar {
 
 // The search leads to a way of moving, also from the page that has them.
 addEventListener("hashchange", () => {
+  const way = document.getElementById("poses");
+  if (location.hash === "#pose" && way?.ariaPressed === "false") way.click();
   for (const button of document.querySelectorAll<HTMLButtonElement>("#moves button"))
     if (location.hash === `#${button.textContent!.trim().toLowerCase()}`) button.click();
 });
