@@ -65,6 +65,9 @@ export const acts: Act[] = [
     menu: "3-hit challenge",
     room: "hall",
   }),
+  act("about/#check", "Check your platform", "Five questions, and what would fail first.", {
+    room: "shaft",
+  }),
   act("work/warranty/#plain", "In plain words", "Tells a project without technical terms."),
   act("work/#tool=redis", "Pick a tool", "Shows which projects were built with it, and what for."),
   act(

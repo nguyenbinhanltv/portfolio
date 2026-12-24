@@ -37,6 +37,7 @@ const STOREY: Record<string, string> = {
   OLEQIMA: nameOf(storeys.own),
   Clouds: nameOf(storeys.runs),
   Also: nameOf(storeys.own),
+  Strengths: FACTS!,
 };
 /** Where the page about the person says what is not on its first screen. */
 const REST = nameOf(storeys.fit);

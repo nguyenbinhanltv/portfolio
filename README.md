@@ -188,6 +188,12 @@ Every project page has a table of its parts: what catches the loss of each, and 
 
 Point at a shape in the hall, or tap its name on a phone, and it says what it is made with, what happens when it fails, and what a press does. `src/content/introductions.ts` takes this from the diagram and from the simulation (`src/content/losses.ts`), and `parts.json` brings it to the browser with the first move of a hand. `src/app/meet.ts` shows the card and keeps it off the words of the page. A part in trouble has no card: its name says what is wrong.
 
+## Check your platform
+
+`about/#check` asks five questions about the platform of the visitor, one for each way in which platforms fail. The result says what would hold, what to do about the rest, and where this site shows it. "Ask about it" writes the weak spots into the message in Contact. `#check=nnyuy` is a result that can be sent: `n` fails, `y` holds, `u` is not known. The questions are in `src/content/check.ts`, and `src/app/check.ts` asks them. The answers stay in the browser.
+
+The first screen of the same page names what I am good at. Each name leads to the step of a project that shows it (`src/content/strengths.ts`), and a test checks that the step is there and says so.
+
 ## In plain words
 
 Every text about how a project works comes twice: for whoever builds software, and for whoever does not. "In plain words" at its end changes all of them, also on the next project, and `#plain` is the address of it. The plain texts are in `src/content/plain.ts`, one for each step in `systems.ts`; its test turns down names of tools, words of the trade, and numbers that the technical text does not have. `src/app/words.ts` is the switch.
