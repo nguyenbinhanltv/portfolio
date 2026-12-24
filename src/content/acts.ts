@@ -61,6 +61,12 @@ export const acts: Act[] = [
     "Six questions that every architect gets, and the running systems show the answers.",
     { menu: "Interview me", room: "hall" },
   ),
+  act(
+    "#report",
+    "Incident report",
+    "Takes the workers down and writes the report while it happens: timeline, impact, what held.",
+    { room: "hall" },
+  ),
   act("#challenge", "3-hit challenge", "Three hits and thirty seconds to make claims fail.", {
     menu: "3-hit challenge",
     room: "hall",

@@ -48,6 +48,7 @@ import type { KnobBar } from "./knob";
 import type { ProjectList } from "./list";
 import type { Meeting } from "./meet";
 import { litBy } from "./lit";
+import { linesOf, Log, SHORT } from "./log";
 import { markOf } from "./mark";
 import { Pour } from "./pour";
 import { type Box, findRoom } from "./room";
@@ -72,6 +73,7 @@ const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
 const printButton = byId<HTMLButtonElement>("print");
 const replayButton = byId<HTMLButtonElement>("replay");
+const reportButton = byId<HTMLButtonElement>("report");
 const timeline = byId<HTMLInputElement>("timeline");
 const otherButton = byId<HTMLButtonElement>("other");
 /** The share of answers of this system and of the other one. */
@@ -109,6 +111,8 @@ let onKnot = false;
 const pour = new Pour();
 /** Records what happens, and shows the last outage again. */
 let tape: Tape | undefined;
+/** What the numbers have said, for the lines beside them and for the report of an outage. */
+let log: Log | undefined;
 let replay: Replay | undefined;
 /** The same system without the queue that carries the present outage. The water shows it. */
 let twin: Twin | undefined;
@@ -377,6 +381,34 @@ function play(scene: Scene, seconds = 0): void {
   fall(0);
 }
 
+/** Whether an address asked for the report, before there was anything to write. */
+let awaited = false;
+/** The report of the last outage, or of the one that goes on. The code for it comes with the click. */
+async function openReport(): Promise<void> {
+  awaited = false;
+  const { showReport } = await import("./report");
+  const outage = log?.outage;
+  if (!world || !outage) return;
+  const { slug, title } = world.def;
+  const { load, states } = outage.moments.find((m) => m.at >= outage.began)!;
+  const down = world.def.nodes.filter((_, i) => states[i]! > SHORT).map((n) => nameOf(n.label));
+  const section = current?.id === "top" ? "" : (current?.id ?? "");
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  const page = canonical ?? location.origin + location.pathname;
+  const base = import.meta.env.BASE_URL;
+  const again = { ...STANDARD, section, load };
+  showReport(
+    stage,
+    outage,
+    title,
+    page + writeScene({ ...again, down }),
+    `${base}work/${slug}/#what-if`,
+    (store) => play({ ...again, standby: [nameOf(store)] }, 0.8),
+    () => (hall && tape?.incident ? () => void startReplay() : undefined),
+  );
+}
+reportButton.addEventListener("click", () => void openReport());
+
 /** Counts down to the outage of a scene. */
 function fall(seconds: number): void {
   if (!due || (due.seconds -= seconds) > 0) return;
@@ -424,7 +456,7 @@ async function begin(name: keyof typeof shows, goal = "") {
     for (const { id } of world!.def.nodes) if (canMend(world!.nodes[id]!)) drop(id);
     shine([]);
     // What happened meanwhile has been told.
-    teller.meet(world!);
+    meet(world!);
   };
   hall?.leave();
   play(STANDARD);
@@ -467,6 +499,12 @@ function playAddress(seconds: number): void {
   const [, name, goal] =
     /^#(tour|challenge|interview)(?:=(\d{1,4}|[a-z]+))?$/.exec(location.hash) ?? [];
   if (name) return void begin(name as keyof typeof shows, goal);
+  if (location.hash === "#report" && world) {
+    awaited = true;
+    const { nodes, breaks } = world.def;
+    const { label } = nodes.find((n) => n.id === breaks[0]![1])!;
+    return play({ ...STANDARD, down: [nameOf(label)] }, seconds);
+  }
   const scene = readScene(location.hash);
   if (!scene) return;
   if (scene.section) {
@@ -655,6 +693,15 @@ function metric(id: string, value: string, level: "" | "warn" | "bad" = ""): voi
   const box = byId(id);
   put(box, "className", level);
   put(box.lastElementChild!, "textContent", value);
+}
+
+/** The lines beside the numbers. */
+const lines = [...document.querySelectorAll(".metrics svg")].map((svg) => svg.children);
+function drawLines(): void {
+  if (!log || dock.hidden) return;
+  linesOf(log).forEach((paths, i) =>
+    paths.forEach((path, j) => lines[i]![j]!.setAttribute("d", path)),
+  );
 }
 
 const percent = (share: number) => `${(share * 100).toFixed(share > 0.9995 ? 0 : 1)}%`;
@@ -870,6 +917,9 @@ function tick(seconds: number): void {
   if (sinceReadout > READOUT_SECONDS) {
     sinceReadout = 0;
     readout();
+    drawLines();
+    reportButton.hidden = !log?.outage || !!act;
+    if (awaited && log?.outage) void openReport();
     if (hall) knob?.follow(hall.knob);
   }
 }
@@ -886,6 +936,7 @@ function live(seconds: number): void {
   if (hall?.squeezing) squeeze(world, hall.squeezing, seconds);
   advance(world, controls, seconds);
   if (!hall || hall.standing) act?.step(seconds);
+  log?.record(controls, seconds);
   teller.step(controls, seconds);
   twin?.step(controls, seconds);
   if (twin?.over) mirror(undefined);
@@ -1075,6 +1126,12 @@ function present(list: HTMLElement): void {
 // The page for comparing shows the project of the column in hand.
 document.addEventListener("stand", (e) => present(e.target as HTMLElement));
 
+/** Nobody has seen anything happen to this system yet. */
+function meet(system: World): void {
+  log = new Log(system);
+  teller.meet(system);
+}
+
 function stand(slug: string): void {
   if (slug === world?.def.slug) return;
   endReplay();
@@ -1083,7 +1140,7 @@ function stand(slug: string): void {
   world = createWorld(findSystem(slug));
   tape = new Tape(world);
   drawLabels(world.def);
-  teller.meet(world);
+  meet(world);
   hall?.show(world);
   offerReplay();
   readout();
@@ -1099,7 +1156,7 @@ function setDark(dark: boolean): void {
     wake(world);
     // Nobody saw it fall.
     tape = new Tape(world);
-    teller.meet(world);
+    meet(world);
   }
   offerReplay();
   readout();

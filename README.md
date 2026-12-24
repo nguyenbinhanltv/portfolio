@@ -176,6 +176,12 @@ The line on the water ("Without the queue 60%") looks for a free place between t
 
 On phones the first screen has two rows in place of the controls: the work, and the one-page summary. The slider, the switches and the numbers come in with the first thing that happens, because before that they say nothing to a stranger (`.told` in `src/pages/index.astro`).
 
+## The numbers, and the report of an outage
+
+`src/app/log.ts` writes down four times a second what the numbers over the hall say, and what is down. Each number shows its last 20 seconds as a line, with a red mark below it while something was down.
+
+"Read the report" appears as soon as something falls. The report is written while the outage goes on and finished once all is as before: what it cost the visitors, two charts, a timeline, what held and what to do next. `src/app/incident.ts` takes every figure from the log. Only "without the queue" is another run of the simulation, with the same outage and no queue. `log.test.ts` compares the report with the words over the controls, for every system at three loads. `#report` breaks the first system and opens its report.
+
 ## What if it fails?
 
 Every project page has a table of its parts: what catches the loss of each, and what share of the work is lost. A press on a row shows it in the hall.

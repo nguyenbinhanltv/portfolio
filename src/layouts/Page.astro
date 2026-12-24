@@ -1,5 +1,6 @@
 ---
 import PlayIcon from "./PlayIcon.astro";
+import Trend from "./Trend.astro";
 import { getCollection } from "astro:content";
 import { ClientRouter } from "astro:transitions";
 import "@fontsource-variable/archivo/wdth.css";
@@ -211,6 +212,13 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         />
         <div id="tell">
           <button type="button">Break it</button>
+          <button id="report" type="button" hidden>
+            <svg aria-hidden="true" viewBox="0 0 14 14">
+              <path d="M2 1h10v12H2zM5 5h4M5 8h4"></path>
+            </svg>
+            <span class="long">Read the report</span>
+            <span class="short">Report</span>
+          </button>
           <button id="watch" type="button">
             <PlayIcon />
             <span class="long">40-second tour</span>
@@ -261,18 +269,22 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
         <div class="metrics">
           <div id="success">
             <span>Success</span>
+            <Trend />
             <b>100%</b>
           </div>
           <div id="latency">
             <span>Response</span>
+            <Trend />
             <b>0 ms</b>
           </div>
           <div id="waiting">
             <span>Waiting jobs</span>
+            <Trend />
             <b>0</b>
           </div>
           <div id="instances">
             <span>Instances</span>
+            <Trend />
             <b>0</b>
           </div>
         </div>

@@ -749,7 +749,7 @@ html:has(#finder[open]) {
 #tell > span {
   color: var(--soft);
 }
-#tell :is(#watch, #ask) {
+#tell :is(#watch, #ask, #report) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -759,15 +759,16 @@ html:has(#finder[open]) {
   background: none;
   white-space: nowrap;
 }
-#tell :is(#watch, #ask):hover {
+#tell :is(#watch, #ask, #report):hover {
   color: var(--hot);
 }
 .play-icon {
   width: 14px;
   fill: currentColor;
 }
-#ask svg {
+:is(#ask, #report) svg {
   width: 14px;
+  fill: none;
   stroke: currentColor;
 }
 /* The tour is about the first system. Beside the others, and once there is something to say, it goes. */
@@ -873,27 +874,75 @@ body:not(.opening) :is(#watch, #ask),
 }
 .metrics {
   display: flex;
-  gap: 26px;
-  margin-left: auto;
+  flex: 1;
+  gap: 24px;
+  justify-content: flex-end;
 }
+/* A name and a number, and beside them the last seconds. */
 .metrics div {
-  display: flex;
-  flex-direction: column;
-  min-width: 74px;
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  max-width: 142px;
   line-height: 1.25;
+}
+.metrics :is(span, b) {
+  grid-column: 1;
 }
 .metrics span {
   font-size: 13px;
   color: var(--dim);
+  white-space: nowrap;
 }
 .metrics b {
+  /* So wide that the line beside it keeps its length. */
+  min-width: 3em;
   font-size: 19px;
 }
-.metrics .warn b {
-  color: var(--hot);
+.metrics svg {
+  grid-area: 1 / 2 / 3;
+  align-self: end;
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  fill: none;
+  overflow: visible;
 }
-.metrics .bad b {
+@media (max-width: 1180px) {
+  /* Its name takes the whole width. */
+  .metrics {
+    gap: 16px;
+  }
+  .metrics div {
+    gap: 0 6px;
+  }
+  .metrics span {
+    grid-column: 1 / -1;
+  }
+  .metrics svg {
+    grid-area: 2 / 2;
+    height: 15px;
+    margin-bottom: 3px;
+  }
+}
+.metrics path {
+  stroke: var(--soft);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.metrics path + path {
+  stroke: var(--down);
+  stroke-width: 3px;
+}
+.metrics .warn :is(b, path:first-child) {
+  color: var(--hot);
+  stroke: currentColor;
+}
+.metrics .bad :is(b, path:first-child) {
   color: var(--down);
+  stroke: currentColor;
 }
 .reading #dock,
 .reading #labels,
@@ -1438,7 +1487,8 @@ main::after {
       padding: 0 16px;
     }
     #print,
-    #tell:has(~ .extras #replay:not([hidden])) #watch {
+    #tell:has(#report:not([hidden])) #watch,
+    body:not(.replay) #tell:has(#report:not([hidden])) ~ .extras #replay {
       display: none !important;
     }
   }
@@ -1447,9 +1497,13 @@ main::after {
       display: none;
     }
   }
-  /* Words need the whole row. */
+  /* Words need the whole row. At the end there are few, and the report stands beside them. */
   #tell:has(p:not(:empty)) + .extras {
     visibility: hidden;
+  }
+  #tell:not(.done):has(p:not(:empty)) #report,
+  .done:has(#report:not([hidden])) p small {
+    display: none;
   }
   /* On other pages they lie over the page, and only while there is something to say. */
   body:not(.opening, .choosing, .reading, .dark) #tell:has(p:not(:empty)) {
@@ -1496,14 +1550,13 @@ main::after {
   }
   .metrics {
     order: 3;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
+    flex: 1 0 100%;
+    gap: 14px;
     margin: 0;
     padding-bottom: 4px;
   }
   .metrics div {
-    min-width: 0;
+    max-width: none;
   }
   .metrics b {
     font-size: 16px;
@@ -1540,6 +1593,10 @@ main::after {
 }
 /* The narrowest phones: all controls in one row, or the heading would run into them. */
 @media (max-width: 340px) {
+  /* Too short to say anything. */
+  .metrics svg {
+    display: none;
+  }
   /* The tour takes the place of Blueprint, there is no room for both. */
   .opening #print {
     display: none;
@@ -1685,13 +1742,23 @@ main::after {
   .dock [type="range"] {
     width: 12vw;
   }
+  /* One row holds all of it, so the numbers stand without their lines. */
   .metrics {
     order: 0;
-    justify-content: flex-end;
+    flex: 1;
     gap: 16px;
-    width: auto;
-    margin-left: auto;
     padding: 0;
+  }
+  .metrics div {
+    display: block;
+    flex: none;
+  }
+  .metrics b {
+    display: block;
+    min-width: 0;
+  }
+  .metrics svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

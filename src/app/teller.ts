@@ -1,7 +1,7 @@
 import type { Break } from "../content/types";
 import { canMend, type Controls, type World } from "../sim/engine";
 import { STANDARD } from "./scene";
-import type { Line, Story } from "./story";
+import type { News, Story } from "./story";
 
 /**
  * The button that breaks something, and the words beside it for what happens then. Whoever has never
@@ -15,7 +15,7 @@ export class Teller {
   private code: Promise<typeof import("./story")> | undefined;
   private Story: typeof Story | undefined;
   private story: Story | undefined;
-  private said: Line | undefined;
+  private said: News | undefined;
   /** Which of its breaks a system shows next, and the last one. */
   private turn = 0;
   private broken: Break | undefined;
@@ -110,6 +110,7 @@ export class Teller {
       this.words.append(el, " ");
     };
     this.words.replaceChildren();
+    this.bar.classList.toggle("done", line?.phase === "over");
     if (!line) return;
     // On phones the controls come in now, see the home page.
     this.bar.classList.add("told");
