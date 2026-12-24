@@ -1,7 +1,7 @@
 ---
 import { getImage, Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
-import { formOf, grouped, STATUS, years } from "../../content/project";
+import { formOf, grouped, playOf, STATUS, years } from "../../content/project";
 import { projectPage } from "../../content/schema";
 import { GAITS } from "../../hall/forms/gaits";
 import { FORMS } from "../../hall/forms/registry";
@@ -31,6 +31,7 @@ interface Props {
 const { project, next } = Astro.props;
 const { title, summary, role, status, built, credit, links, steps, pictures, clip, proof } =
   project.data;
+const play = playOf(project.data);
 const facts: [string, string][] = [
   ["Role", role],
   ["Year", years(project.data)],
@@ -47,7 +48,23 @@ const WORDS_WITH_A_ROW = 372;
 const large = await Promise.all(
   pictures.map(async ({ file }) => (await getImage({ src: file, width: file.width })).src),
 );
-const shown = !!clip || pictures.length > 0;
+/** Small clips lie beside the words of their project, and the build gives them an address. */
+const beside = import.meta.glob<string>("../../content/lab/*/*.mp4", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+const film = clip && {
+  ...clip,
+  src: beside[`../../content/lab/${project.id}/${clip.src.slice(2)}`] ?? clip.src,
+};
+if (film?.src.startsWith("./")) throw new Error(`${project.id}: there is no ${film.src}`);
+/** What there is to look at. The clip comes first, everywhere. */
+const views = [
+  ...(film ? [{ file: film.poster, alt: film.alt, href: film.src, film: true }] : []),
+  ...pictures.map(({ file, alt }, i) => ({ file, alt, href: large[i]!, film: false })),
+];
+const shown = views.length > 0;
 const stops: [id: string, name: string][] = [
   ["top", "Overview"],
   ...steps.map(({ name }): [string, string] => [nameOf(name), name]),
@@ -80,7 +97,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
-    data-words={pictures.length > 0 || moves ? WORDS_WITH_A_ROW : undefined}
+    data-words={shown || moves ? WORDS_WITH_A_ROW : undefined}
   >
     <div>
       <h1>{title}</h1>
@@ -93,19 +110,27 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
             </button>
           )}
           {links.map(({ label, href }, i) => (
-            <a class:list={{ cta: i === 0 && !draws }} href={href}>
-              {label === "Play" && <PlayIcon />}
-              {label}
-            </a>
+            <>
+              <a class:list={{ cta: i === 0 && !draws }} href={href}>
+                {label === "Play" && <PlayIcon />}
+                {label}
+              </a>
+              {i === 0 && film && (
+                <a class="cta watch" href={film.src} data-astro-reload>
+                  Watch
+                </a>
+              )}
+            </>
           ))}
         </p>
       )}
-      {pictures.length > 0 && (
+      {shown && (
         <ul class="shots" aria-label="Pictures">
-          {pictures.map(({ file, alt }, i) => (
+          {views.slice(0, 3).map(({ file, alt, href, film }) => (
             <li>
-              <a href={large[i]} data-astro-reload>
+              <a class:list={{ film }} href={href} data-astro-reload>
                 <Image src={file} {alt} width={320} loading="eager" />
+                {film && <PlayIcon />}
               </a>
             </li>
           ))}
@@ -163,37 +188,23 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     >
       <div>
         <h2>Inside</h2>
-        {clip && (
-          <video
-            src={clip.src}
-            poster={clip.poster.src}
-            width={clip.poster.width}
-            height={clip.poster.height}
-            aria-label={clip.alt}
-            muted
-            loop
-            playsinline
-            preload="none"
-          />
-        )}
-        {pictures.length > 0 && (
-          <ul class="frames">
-            {pictures.map(({ file, alt }, i) => (
-              <li id={`picture-${i + 1}`}>
-                <a href={large[i]} data-astro-reload>
-                  <Image
-                    src={file}
-                    alt={alt}
-                    widths={[640, 1100, file.width]}
-                    sizes={
-                      i === 0 ? "(max-width: 860px) 94vw, 42vw" : "(max-width: 860px) 47vw, 20vw"
-                    }
-                  />
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul class:list={["frames", { four: views.length === 4 }]}>
+          {views.map(({ file, alt, href, film }, i) => (
+            <li>
+              <a class:list={{ film }} href={href} data-astro-reload>
+                <Image
+                  src={file}
+                  alt={alt}
+                  widths={[640, 1100, file.width]}
+                  sizes={
+                    i === 0 ? "(max-width: 860px) 94vw, 42vw" : "(max-width: 860px) 47vw, 20vw"
+                  }
+                />
+                {film && <PlayIcon />}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   )}
@@ -241,7 +252,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       </div>
     </section>
   )}
-  {pictures.length > 0 && (
+  {shown && (
     <dialog id="viewer" aria-label={`Pictures of ${title}`}>
       <ul tabindex="-1" />
       <div>
@@ -249,6 +260,12 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
           <b />
           <span />
         </p>
+        {play && (
+          <a class="cta" href={play}>
+            <PlayIcon />
+            Play
+          </a>
+        )}
         <button name="back" type="button" aria-label="Previous picture">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M20 12H4m6-6-6 6 6 6" />
@@ -289,6 +306,25 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
   }
   .shots a:is(:hover, :focus-visible) {
     outline: 2px solid var(--ink);
+  }
+  /* What moves says so, like a key on a player. */
+  .film {
+    position: relative;
+  }
+  .film :global(.play-icon) {
+    position: absolute;
+    inset: 0;
+    width: clamp(28px, 24%, 64px);
+    margin: auto;
+    padding: 0 0 0 3%;
+    border-radius: 50%;
+    background: var(--bg);
+    aspect-ratio: 1;
+    box-sizing: border-box;
+  }
+  .film:hover :global(.play-icon) {
+    background: var(--ink);
+    fill: var(--bg);
   }
   .shots img {
     display: block;
@@ -336,12 +372,24 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     object-fit: cover;
     object-position: center;
   }
+  .frames.four {
+    grid-template-columns: 3fr 1fr;
+  }
+  .frames.four li:first-child {
+    grid-row: span 3;
+  }
   @media (max-width: 860px) and (min-height: 480px) {
     .frames {
       grid-template-columns: 1fr 1fr;
     }
     .frames li:first-child {
       grid-area: span 1 / span 2;
+    }
+    .frames.four {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .frames.four li:first-child {
+      grid-area: span 1 / span 3;
     }
   }
   #moves {
@@ -370,7 +418,6 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
   }
 </style>
 <script>
-  import "../../app/clips";
   import "../../app/viewer";
 </script>
 <style is:global>
@@ -396,7 +443,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     gap: 16px;
     max-width: min(1080px, 62vw);
   }
-  .inside :is(img, video) {
+  .inside img {
     display: block;
     width: 100%;
     height: auto;

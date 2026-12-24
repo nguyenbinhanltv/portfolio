@@ -23,13 +23,13 @@ steps:
     text: Anything the editor can do is one search away in a single palette. The main tasks work from the keyboard alone, and Axe reports no serious violations.
     parts: [body, trail]
   - name: Assets stay on the machine
-    text: A local API keeps them in SQLite, and a worker checks each file. AI agents can read the store through MCP, but not change it.
+    text: A local API keeps them in SQLite, and a worker checks each file. Over MCP, AI agents change only projects that are open to them, and never publish or approve.
     parts: [bones, table]
 proof:
   - text: Axe finds no serious fault in eleven states of the editor
     href: https://github.com/nguyenbinhanltv/aaa-studio/blob/main/tests/lib/studio-ui-a11y.mjs
-  - text: Agents get a client that can only read
-    href: https://github.com/nguyenbinhanltv/aaa-studio/blob/main/apps/mcp/index.ts
+  - text: Tests of what agents may look at, change and undo
+    href: https://github.com/nguyenbinhanltv/aaa-studio/blob/main/tests/mcp.mjs
   - text: An empty project works without the sample content
     href: https://github.com/nguyenbinhanltv/aaa-studio/blob/main/tests/independent.mjs
 ---

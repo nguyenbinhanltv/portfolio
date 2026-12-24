@@ -73,8 +73,14 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
         .array(z.strictObject({ file: picture, alt: words(20) }))
         .max(4)
         .default([]),
-      /** A short silent clip, kept outside this repository because of its size. */
-      clip: z.strictObject({ src: secure, poster: picture, alt: words(20) }).optional(),
+      /** A few silent seconds of it: a small MP4 beside this file, or the address of a larger one. */
+      clip: z
+        .strictObject({
+          src: z.union([secure, z.string().regex(/^\.\/[\w-]+\.mp4$/)]),
+          poster: picture,
+          alt: words(20),
+        })
+        .optional(),
       /** Results a reader can check for themselves. */
       proof: z
         .array(z.strictObject({ text: words(14), href: secure }))
@@ -112,6 +118,12 @@ export const formOf = ({ form, kind }: Pick<Project, "form" | "kind">): FormName
 /** What it is, for a list: the first sentence of the summary. */
 export const gist = ({ summary }: Pick<Project, "summary">): string =>
   summary.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? summary;
+
+/** The same for a phone, in one line: what its title in search results says after the name. */
+export const inShort = (project: Pick<Project, "summary" | "search">): string => {
+  const said = project.search?.split(": ")[1];
+  return said ? said[0]!.toUpperCase() + said.slice(1) : gist(project);
+};
 
 /** Where it can be played at once, if it can. */
 export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>

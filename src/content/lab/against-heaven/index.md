@@ -34,6 +34,10 @@ pictures:
     }
   - { file: ./duel.jpg, alt: "The duel with the last boss on a flooded plain, in the rain." }
   - { file: ./summit.jpg, alt: "Bolts of lightning hit a black summit between spires of rock." }
+clip:
+  src: ./play.mp4
+  poster: ./play.jpg
+  alt: The bot that tests the game fights its last boss on a flooded plain.
 proof:
   - text: The game against the trailer, measurement by measurement
     href: https://github.com/nguyenbinhanltv/huang-tian-against-heaven/blob/main/docs/parity.json

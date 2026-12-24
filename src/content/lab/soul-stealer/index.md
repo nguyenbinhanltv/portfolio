@@ -41,6 +41,10 @@ pictures:
       file: ./winter.jpg,
       alt: "The same pond in winter, under ice, while the blades fly back to the ronin.",
     }
+clip:
+  src: ./play.mp4
+  poster: ./play.jpg
+  alt: The bot from the tests of the game plays wave nine and turns its blades into a wheel.
 proof:
   - text: The same seed and input repeat a run, down to the last digit
     href: https://github.com/nguyenbinhanltv/soul-stealer-rpg/blob/main/tests/determinism.test.ts

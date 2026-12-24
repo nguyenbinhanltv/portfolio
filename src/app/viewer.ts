@@ -1,11 +1,21 @@
 import "./viewer.css";
 
-/** The pictures of a project over the whole screen. They stand in a strip, so a finger can push them on. */
+const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function pictureOf(link: HTMLAnchorElement, src = link.href): HTMLImageElement {
+  const { srcset, alt } = link.querySelector("img")!;
+  const picture = Object.assign(new Image(), { sizes: "100vw", srcset, alt });
+  picture.src = src;
+  return picture;
+}
+
+/** The clip and the pictures of a project over the whole screen, in a strip that a finger can push on. */
 class Viewer {
   private readonly strip: HTMLElement;
   private readonly count: HTMLElement;
   private readonly words: HTMLElement;
   private at = -1;
+  private film?: HTMLVideoElement;
 
   constructor(
     private readonly dialog: HTMLDialogElement,
@@ -15,6 +25,7 @@ class Viewer {
     this.count = dialog.querySelector("b")!;
     this.words = dialog.querySelector("p span")!;
     this.strip.addEventListener("scroll", () => this.read(), { passive: true });
+    dialog.addEventListener("close", () => this.film?.pause());
     dialog.addEventListener("click", ({ target }) => {
       const way = (target as Element).closest("button")?.name;
       if (way === "close" || (target as Element).matches("li, ul, dialog")) dialog.close();
@@ -34,33 +45,49 @@ class Viewer {
     if (!this.strip.children.length)
       this.strip.append(
         ...this.pictures.map((link) => {
-          const { srcset, alt } = link.querySelector("img")!;
-          const picture = Object.assign(new Image(), { sizes: "100vw", srcset, alt });
-          picture.src = link.href;
           const item = document.createElement("li");
-          item.append(picture);
+          item.append(link.matches(".film") ? this.filmOf(link) : pictureOf(link));
           return item;
         }),
       );
     this.dialog.showModal();
+    this.at = -1;
     this.show(at, "instant");
     this.read();
+  }
+
+  /** It runs without sound, from the click that asked for it. With less motion it waits for another one. */
+  private filmOf(link: HTMLAnchorElement): HTMLVideoElement {
+    const { currentSrc, alt } = link.querySelector("img")!;
+    const film = document.createElement("video");
+    Object.assign(film, { muted: true, loop: true, playsInline: true, controls: true });
+    film.poster = currentSrc;
+    film.ariaLabel = alt;
+    film.src = link.href;
+    film.addEventListener("error", () => {
+      // The words say what the clip shows, so they stay true for its picture.
+      film.replaceWith(pictureOf(link, currentSrc));
+      this.film = undefined;
+    });
+    return (this.film = film);
   }
 
   /** After the last picture comes the first. */
   private go(steps: number): void {
     const { length } = this.pictures;
-    const less = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.show((this.at + steps + length) % length, less ? "instant" : "smooth");
+    this.show((this.at + steps + length) % length, lessMotion() ? "instant" : "smooth");
   }
 
   private show(at: number, behavior: ScrollBehavior): void {
     this.strip.scrollTo({ left: at * this.strip.clientWidth, behavior });
   }
 
-  /** Names the picture that fills most of the screen. */
+  /** Names the picture that fills most of the screen. A clip runs only while it is the one. */
   private read(): void {
     const at = Math.round(this.strip.scrollLeft / (this.strip.clientWidth || 1));
+    const here = this.strip.children[at]?.firstElementChild === this.film;
+    if (!here) this.film?.pause();
+    else if (at !== this.at && !lessMotion()) this.film?.play().catch(() => {});
     if (at === this.at) return;
     this.at = at;
     this.count.textContent = `${at + 1} / ${this.pictures.length}`;
@@ -73,7 +100,9 @@ document.addEventListener("astro:page-load", () => {
   if (!dialog) return;
   const large = [...document.querySelectorAll<HTMLAnchorElement>(".frames a")];
   const viewer = new Viewer(dialog, large);
-  for (const row of [large, [...document.querySelectorAll<HTMLAnchorElement>(".shots a")]])
+  const links = (all: string) => [...document.querySelectorAll<HTMLAnchorElement>(all)];
+  // "Watch" opens the first one, which is the clip.
+  for (const row of [large, links(".shots a"), links(".watch")])
     row.forEach((link, i) =>
       link.addEventListener("click", (e) => {
         // With a key held down, somebody wants the picture in a tab of its own.
@@ -82,4 +111,11 @@ document.addEventListener("astro:page-load", () => {
         viewer.open(i);
       }),
     );
+  // `#watch` comes from the list of projects. Going back leads there again, not to the open clip.
+  if (location.hash === "#watch" && large[0]?.matches(".film")) {
+    history.replaceState(history.state, "", location.pathname);
+    // Closing gives the focus back to the button that would have opened it.
+    links(".watch")[0]?.focus({ preventScroll: true });
+    viewer.open(0);
+  }
 });
