@@ -46,8 +46,25 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
     <div>
       <h1>Systems that survive failure</h1>
       <p class="brief">
-        {profile.brief[0]} <span class="wide">{profile.brief[1]}</span>
+        {profile.brief[0]} <span class="wide">{profile.brief[1]}</span>{" "}
+        <a class="wide" href={`${base}${SUMMARY}`}>
+          One-page summary
+        </a>
       </p>
+      <ul class="rows first">
+        <li>
+          <a href={`#${stops[1]![0]}`}>
+            <span>The work</span>
+            <small>{systems.length} platforms</small>
+          </a>
+        </li>
+        <li>
+          <a href={`${base}${SUMMARY}`}>
+            <span>One-page summary</span>
+            <small>Print or PDF</small>
+          </a>
+        </li>
+      </ul>
     </div>
   </section>
 
@@ -91,6 +108,41 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
   </section>
 </Page>
 <style is:global>
+  /* The way on for whoever has not come to play. Its room to press reaches into the lines around it. */
+  #top .wide:any-link {
+    margin-left: 14px;
+    padding: 11px 0;
+    color: var(--ink);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+  #top .first {
+    display: none;
+  }
+  /* On phones two rows have the place of the controls, until something happens that these would show. */
+  @media (max-width: 600px) {
+    #top .first {
+      display: block;
+      position: absolute;
+      top: calc(100% + 61px);
+      width: calc(100vw - 2 * var(--edge));
+      margin: 0;
+    }
+    #top .first a {
+      align-items: center;
+      min-height: 44px;
+      padding: 0;
+    }
+    body:is(.touring, :has(.told)) #top .first {
+      display: none;
+    }
+    .opening:not(.touring) #dock:not(:has(.told)) {
+      visibility: hidden;
+    }
+    .opening:not(.touring) #dock:not(:has(.told)) #tell {
+      visibility: visible;
+    }
+  }
   #stops .on svg {
     rotate: 90deg;
   }

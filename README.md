@@ -145,6 +145,8 @@ Whoever has never looked inside a system sees shapes fall and numbers change. Th
 
 The line on the water ("Without the queue 60%") looks for a free place between the names, the words and the controls (`src/app/room.ts`).
 
+On phones the first screen has two rows in place of the controls: the work, and the one-page summary. The slider, the switches and the numbers come in with the first thing that happens, because before that they say nothing to a stranger (`.told` in `src/pages/index.astro`).
+
 ## What if it fails?
 
 Every project page has a table of its parts: what catches the loss of each, and what share of the work is lost. A press on a row shows it in the hall.
@@ -169,6 +171,8 @@ Every project page has a table of its parts: what catches the loss of each, and 
 A result of the search leads to the part of the page that says it, and the words that were typed are lit there. `says` in `src/content/places.ts` holds each line with the name of its part. A sentence about what a tool was used for goes before the list that only names it (`src/app/find.ts`).
 
 Contact has a first message to send, so nobody has to begin with an empty field: about the project that was just read, a role, a project, or what the search did not find. "Continue on LinkedIn" copies it and opens the profile, because LinkedIn takes no text from a link. It fits into the note of an invitation (`src/app/letter.ts`). Nothing that is written there is stored or sent anywhere.
+
+Below it are three times for a call (`src/app/hours.ts`). They come from the time zone of the visitor's browser: a full hour on a working day for both, between 8:00 and 20:00 on both clocks, at least 18 hours from now, and never on a holiday with a fixed date. A press puts the time into the message, in the time of Ho Chi Minh City first, and a second press takes it out. If the hours do not suit you, change `MAY`, `BETTER` and `RESTS` there.
 
 ## The tour
 

@@ -70,7 +70,6 @@ const autoscaleInput = byId<HTMLInputElement>("autoscale");
 const limitInput = byId<HTMLInputElement>("limit");
 const printButton = byId<HTMLButtonElement>("print");
 const replayButton = byId<HTMLButtonElement>("replay");
-const sheet = byId<HTMLDialogElement>("sheet");
 const timeline = byId<HTMLInputElement>("timeline");
 const otherButton = byId<HTMLButtonElement>("other");
 /** The share of answers of this system and of the other one. */
@@ -329,7 +328,7 @@ async function print(): Promise<void> {
     readout(true);
     const { title } = world.def;
     const facts = factsNow(title, sceneNow(world), controls.load, labels, markOf(world));
-    await showSheet(sheet, drawSheet(hall, facts, !touch), nameOf(title), hall.develop());
+    await showSheet(drawSheet(hall, facts, !touch), nameOf(title), hall.develop());
   } catch (error) {
     // The GPU went away while it drew. The hall comes back by itself, and so does the button.
     console.warn("No blueprint this time.", error);
@@ -342,6 +341,7 @@ async function print(): Promise<void> {
 function play(scene: Scene, seconds = 0): void {
   if (!world) return;
   teller.prepare();
+  tell.classList.add("told");
   endReplay();
   const { slug, nodes } = world.def;
   pour.cancel();
@@ -1015,7 +1015,7 @@ const covered = new IntersectionObserver((entries) => {
 
 /** Lists stand further down on the front page, so their code comes with the first touch. */
 async function readLists(): Promise<void> {
-  const long = sections.filter((s) => s.querySelector(".rows"));
+  const long = sections.filter((s) => s.querySelector(".rows:not(.first)"));
   if (!long.length || lists.length) return;
   const { ProjectList } = await import("./list");
   if (!long[0]!.isConnected || lists.length) return;
@@ -1279,8 +1279,6 @@ otherButton.addEventListener("click", () => {
   else hall?.compare();
   readout();
 });
-// A click beside the sheet closes it, as people expect.
-sheet.addEventListener("click", (e) => e.target === sheet && sheet.close());
 replayButton.addEventListener("click", () => (replay ? endReplay() : void startReplay()));
 // Some phones move a slider only by its thumb, which is a hairline here. So the whole line listens.
 const seekTo = (e: PointerEvent) => {
@@ -1440,7 +1438,7 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && hall?.leave())
 /** Milliseconds for the words of a page to leave. They fade while the next page loads. */
 const LEAVE = 220;
 document.addEventListener("astro:before-preparation", (e) => {
-  if (sheet.open) sheet.close();
+  document.querySelector<HTMLDialogElement>("#sheet")?.close();
   arrived = e.navigationType === "traverse";
   const { loader } = e;
   const root = document.documentElement;

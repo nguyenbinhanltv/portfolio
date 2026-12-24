@@ -100,14 +100,16 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
     <ClientRouter />
   </head>
   <body>
+    {/*
+      Asked for now, not once the big scripts have run. src/hall/assets.ts picks them up. Down here the
+      styles have arrived, so this does not hold up the first words. It runs again on every page, and what
+      an earlier one has asked for stands in the hall by now. Nothing shortens this script: no notes in it.
+    */}
     <script is:inline define:vars={{ files, roof }}>
-      // Asked for now, not once the big scripts have run. src/hall/assets.ts picks them up. Down here
-      // the styles have arrived, so this does not hold up the first words.
       const falls =
         !location.hash &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
         !navigator.connection?.saveData;
-      // This runs again on every page. What an earlier one has asked for stands in the hall by now.
       const asked = (window.hallAsked ??= new Set());
       window.hallFiles = Object.fromEntries(
         [...files, ...(falls ? roof : [])]
@@ -274,17 +276,6 @@ const preview = Astro.site && new URL(`${base}share/${picture}.jpg`, Astro.site)
           </div>
         </div>
       </div>
-      <dialog id="sheet" aria-label="Blueprint of the system">
-        <img alt="The hall and the system as a drawing with a title block" />
-        <div>
-          <a href={base} download>
-            Save
-          </a>
-          <form method="dialog">
-            <button>Close</button>
-          </form>
-        </div>
-      </dialog>
     </div>
 
     <main id="content">

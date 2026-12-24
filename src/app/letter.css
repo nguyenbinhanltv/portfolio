@@ -33,6 +33,41 @@
 #letter textarea:hover {
   border-color: var(--soft);
 }
+/* When we can talk: three buttons that share the width of the message. */
+#letter .call {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0 8px;
+}
+#letter .call p {
+  grid-column: 1 / -1;
+  margin: 10px 0 8px;
+  color: var(--soft);
+}
+#letter .call button {
+  min-height: 52px;
+  padding: 5px 4px 6px;
+  border: 1px solid #ffffff3d;
+  border-radius: 0;
+  background: #07090bcc;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+#letter .call small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+#letter .call button:hover {
+  border-color: var(--ink);
+}
+#letter .call [aria-pressed="true"],
+#letter .call [aria-pressed="true"] small {
+  border-color: var(--hot);
+  color: var(--hot);
+}
 #letter p {
   min-height: 22px;
   margin-top: 8px;
@@ -70,6 +105,36 @@
   }
 }
 @media (max-height: 479px) {
+  /* On its side a phone has width to spare: the times stand beside the message. */
+  #letter:has(.call > *) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    width: calc(100vw - 2 * var(--edge));
+    max-width: 640px;
+  }
+  #letter .tries {
+    grid-column: 1 / -1;
+  }
+  #letter textarea {
+    grid-row: 2 / 4;
+  }
+  #letter .call {
+    margin-top: 10px;
+    padding: 0 12px 12px;
+    background: #07090bcc;
+  }
+  #letter .call p {
+    margin: 6px 0;
+  }
+  #letter + .links {
+    margin-top: 8px;
+  }
+  #letter > p {
+    margin: 0;
+    padding: 0 12px 10px;
+    background: #07090bcc;
+  }
   #letter textarea {
     min-height: 74px;
     padding: 8px 12px;
