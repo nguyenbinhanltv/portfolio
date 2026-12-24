@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { earlier } from "./career";
 import { more, profile } from "./profile";
 import type { Entry } from "./project";
 import { summaryOf, textOf } from "./summary";
@@ -21,6 +22,12 @@ describe("the summary on one page", () => {
       expect(told).toContain(when.replace(/^Since /, ""));
       expect(told).toContain(text);
     });
+  });
+
+  it("says of the jobs before them what the page about the career says", () => {
+    expect(summary.before).toHaveLength(earlier.length);
+    for (const { name, when, role, text: line, built } of earlier)
+      for (const said of [name, when, role, line, built!]) expect(text).toContain(said);
   });
 
   it("leaves nothing out that the page about the person has at a glance", () => {

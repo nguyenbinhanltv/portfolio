@@ -43,8 +43,13 @@ export const storeys = {
   fit: "Where I fit best",
 };
 
-/** The shaft below the hall has a storey for each of them. */
-export const years = "Six years building, four of them leading";
+/** With the years it began, so it stays true. The page about the career says the months. */
+export const years = "Building since 2020, leading since 2024";
+
+export const education = {
+  name: "B.S. in Information Technology",
+  by: "Hoa Sen University",
+};
 
 export const credential = {
   name: "Fundamental Information Technology Engineer",
@@ -90,6 +95,7 @@ export const facts: [term: string, detail: string][] = [
 /** What comes after it, further down that page and on the summary. */
 export const more: [term: string, detail: string][] = [
   ["Also", "Co-founder and CTO of OLEQIMA"],
+  ["Education", `${education.name}, ${education.by}`],
   ["Certificate", `${credential.name}, IPA Japan`],
   ["Strengths", sentence(profile.knows)],
 ];

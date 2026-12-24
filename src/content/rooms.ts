@@ -2,6 +2,7 @@
 import { nameOf, STANDARD, writeScene } from "../app/scene";
 import { placeOf, type PlaceName } from "../hall/buildings";
 import { acts } from "./acts";
+import { CAREER } from "./career";
 import { profile, storeys, SUMMARY } from "./profile";
 import { systems } from "./systems";
 
@@ -83,6 +84,7 @@ export const rooms: Room[] = [
 /** For people who hire. These have no room of their own. */
 export const desk: Room["tries"] = [
   ["One-page summary", SUMMARY],
+  ["Career", CAREER],
   ["Match a role", "work/match/"],
   ["Compare projects", "work/compare/"],
   ["Problems solved", "work/problems/"],

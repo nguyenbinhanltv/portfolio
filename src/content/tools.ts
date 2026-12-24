@@ -15,6 +15,7 @@ const uses: Record<string, Record<string, Use>> = {
   warranty: {
     React: ["portal", "Dealers and staff work in a portal made with React."],
     NestJS: ["api", "NestJS modules separate commands from queries in the claims API."],
+    Prisma: ["api pg", "The claims API reads and writes PostgreSQL through Prisma."],
     PostgreSQL: ["api work pg", "The claims API and the workers write to PostgreSQL."],
     Redis: ["bull", "The job queue lives in Redis, so jobs wait there while workers are away."],
     BullMQ: [

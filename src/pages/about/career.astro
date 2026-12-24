@@ -1,0 +1,94 @@
+---
+import { nameOf } from "../../app/scene";
+import { career, idOf, projectsOf } from "../../content/career";
+import { SUMMARY, years } from "../../content/profile";
+import { careerPage } from "../../content/schema";
+import Page from "../../layouts/Page.astro";
+import Stops from "../../layouts/Stops.astro";
+import "../../styles/shaft.css";
+
+const base = import.meta.env.BASE_URL;
+---
+
+{/* One storey of the shaft for every job, and the first one is at the bottom. */}
+<Page
+  title="Career of An Nguyen: from junior engineer to tech lead"
+  description="Every job of An Nguyen since January 2020: MetaGRIT, OLEQIMA, Pinbus, INOTEK and the first one, with the part each time and what it was built with."
+  picture="about"
+  place="shaft"
+  about={careerPage}
+>
+  <Stops
+    slot="stops"
+    label="This page"
+    list={{ name: "About", href: `${base}about/` }}
+    stops={[["top", "Career"], ...career.map((job): [string, string] => [idOf(job), job.name])]}
+    next={{ word: "Work", title: "", href: `${base}work/`, inMenu: true }}
+  />
+  <section class="live work" id="top" data-view="storey-1" data-place="shaft">
+    <div>
+      <h1>Career</h1>
+      <p class="lead">{years}.</p>
+      <ul class="proof pairs">
+        {career.map((job) => (
+          <li>
+            <a href={`#${idOf(job)}`}>{job.name}</a>
+            <small>{job.short}</small>
+          </li>
+        ))}
+      </ul>
+      <p class="actions">
+        <a class="cta" href={base + SUMMARY} data-astro-prefetch="viewport">
+          One-page summary
+        </a>
+      </p>
+    </div>
+  </section>
+  {career.map((job, i) => (
+    <section class="live step tall" id={idOf(job)} data-view={`storey-${i + 2}`} data-place="shaft">
+      <div>
+        <h2>{job.name}</h2>
+        <p class="part">
+          {job.role}
+          <small>{job.when}</small>
+        </p>
+        <p>{job.text}</p>
+        {job.projects && (
+          <ul class="proof pairs">
+            {projectsOf(job).map(({ slug, title, tag }) => (
+              <li>
+                <a href={`${base}work/${slug}/`} data-astro-prefetch="viewport">
+                  {title}
+                </a>
+                <small>{tag}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        {job.built && (
+          <p class="built">
+            <span>Built with</span> {job.built}
+          </p>
+        )}
+        {job.link && (
+          <a class="cta" href={job.link[1]}>
+            {job.link[0]}
+          </a>
+        )}
+      </div>
+    </section>
+  ))}
+</Page>
+<style>
+  .step .part {
+    color: var(--hot);
+  }
+  .built span {
+    color: var(--dim);
+  }
+  .part small {
+    display: block;
+    font-size: 15px;
+    color: var(--soft);
+  }
+</style>

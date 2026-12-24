@@ -17,11 +17,11 @@ const warranty: SystemPage = {
   tag: "CQRS",
   brief: "Tech lead, team of 9. Claims for about 1,500 dealerships.",
   summary:
-    "Used-car warranties for a major Japanese automaker: contracts, repair claims and settlements across about 1,500 dealerships.",
+    "Used-car warranties for a major Japanese automaker: hundreds of thousands of contracts, with repair claims and settlements across about 1,500 dealerships.",
   facts: [
     ["Role", "Technical manager and tech lead, team of 9"],
     ["Since", "January 2026"],
-    ["Built with", "React, NestJS, PostgreSQL, Redis, BullMQ, Socket.IO, AWS EKS"],
+    ["Built with", "React, NestJS, Prisma, PostgreSQL, Redis, BullMQ, Socket.IO, AWS EKS"],
   ],
   steps: [
     {
@@ -171,7 +171,7 @@ const pinbus: SystemPage = {
   tag: "MQTT",
   brief: "Senior engineer, team of 8. A nationwide network of battery cabinets.",
   summary:
-    "Rent anywhere, return anywhere: a nationwide network of 4G battery cabinets, paid through more than five gateways.",
+    "Rent anywhere, return anywhere: a nationwide network of 4G battery cabinets, with five ways to pay.",
   facts: [
     ["Role", "Senior full-stack engineer, core team of 8"],
     ["When", "June 2022 to February 2023"],

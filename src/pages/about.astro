@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import { changedFiles } from "../../scripts/changed.mjs";
+import { CAREER } from "../content/career";
 import { sideOf } from "../content/compare";
 import { facts, more, profile, runs, storeys as parts, SUMMARY } from "../content/profile";
 import { featured } from "../content/project";
@@ -12,10 +13,11 @@ import Facts from "../layouts/Facts.astro";
 import Page from "../layouts/Page.astro";
 import Stops from "../layouts/Stops.astro";
 import { nameOf } from "../app/scene";
+import "../styles/shaft.css";
 
 const base = import.meta.env.BASE_URL;
 const projects = featured(await getCollection("lab"));
-const certificate = more.filter(([term]) => term === "Certificate");
+const learned = more.filter(([term]) => term === "Education" || term === "Certificate");
 ---
 
 <Page
@@ -50,7 +52,9 @@ const certificate = more.filter(([term]) => term === "Certificate");
         <a class="cta" href={base + VCARD} download="An-Nguyen.vcf" data-card>
           My card
         </a>
-        <a href={`${base}work/match/`}>Match a role</a>
+        <a href={base + CAREER} data-astro-prefetch="viewport">
+          Career
+        </a>
       </p>
       <Facts facts={facts}>
         <dt>Strong in</dt>
@@ -69,7 +73,7 @@ const certificate = more.filter(([term]) => term === "Certificate");
     </div>
   </section>
 
-  <section class="live step" id={nameOf(parts.built)} data-view="storey-2" data-place="shaft">
+  <section class="live step tall" id={nameOf(parts.built)} data-view="storey-2" data-place="shaft">
     <div>
       <h2>{parts.built}</h2>
       <p>Mostly platforms for Japanese enterprise clients. I lead three of these four teams.</p>
@@ -110,7 +114,7 @@ const certificate = more.filter(([term]) => term === "Certificate");
     </div>
   </section>
 
-  <section class="live step" id={nameOf(parts.runs)} data-view="storey-4" data-place="shaft">
+  <section class="live step tall" id={nameOf(parts.runs)} data-view="storey-4" data-place="shaft">
     <div>
       <h2>{parts.runs}</h2>
       <p>
@@ -150,7 +154,7 @@ const certificate = more.filter(([term]) => term === "Certificate");
     </div>
   </section>
 
-  <section class="live step" id={nameOf(parts.fit)} data-view="storey-6" data-place="shaft">
+  <section class="live step tall" id={nameOf(parts.fit)} data-view="storey-6" data-place="shaft">
     <div>
       <h2>{parts.fit}</h2>
       <p>
@@ -158,7 +162,7 @@ const certificate = more.filter(([term]) => term === "Certificate");
         together and an outage costs real money.
       </p>
       <dl class="facts">
-        {certificate.map(([term, detail]) => (
+        {learned.map(([term, detail]) => (
           <>
             <dt>{term}</dt>
             <dd>{detail}</dd>
@@ -319,24 +323,7 @@ const certificate = more.filter(([term]) => term === "Certificate");
   .facts dd {
     text-wrap: pretty;
   }
-  .work .actions .cta {
-    text-decoration: none;
-  }
-  .step > div > a.cta {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-top: 18px;
-    text-decoration: none;
-  }
-  /*
-   * On phones the alcove ends well above the middle of the screen, unlike the system of a project page. So
-   * the words start sooner, and what somebody who hires asks first stands on the first screen.
-   */
   @media (max-width: 860px) and (max-aspect-ratio: 17/20) {
-    body .work[data-view="storey-1"] {
-      padding-top: max(36svh, 100svh - 520px);
-    }
     /* All three ways on in one line. */
     .work[data-view="storey-1"] .actions {
       gap: 0 8px;
@@ -371,71 +358,6 @@ const certificate = more.filter(([term]) => term === "Certificate");
     }
     .check .tries button {
       text-align: left;
-    }
-    /* These are tall, and the lit alcove is right behind them. */
-    main
-      .step:is([data-view="storey-2"], [data-view="storey-4"], [data-view="storey-6"], .checking)
-      > div {
-      margin: 0 calc(-1 * var(--edge));
-      padding: 36px var(--edge) 0;
-      background: linear-gradient(#06080a00, #06080ad9 72px);
-    }
-  }
-  /* In low windows the heading stands close to the menu, so the shade of the menu ends sooner. */
-  @media (min-width: 861px) and (min-height: 480px) {
-    .reading:not(.covered):has([data-view="storey-1"]) nav::before {
-      inset: 0 0 -20px;
-    }
-    body .work[data-view="storey-1"] h1 {
-      white-space: nowrap;
-    }
-  }
-  /* On a phone on its side the lit alcove is right behind the menu. */
-  @media (max-height: 479px) {
-    body:has(.work[data-view="storey-1"]) nav::before {
-      right: 0;
-      width: auto;
-      mask-image: none;
-    }
-  }
-</style>
-<style is:global>
-  .pairs li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 16px;
-  }
-  .pairs small {
-    font-size: 15px;
-    color: var(--soft);
-    white-space: nowrap;
-  }
-  /* Stops.astro names the paragraphs of low windows with an id. */
-  body:has(#stops) main .step .pairs p {
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.6;
-  }
-  /* Short rows on phones: the name, and below it the part and the time. */
-  @media (max-width: 860px) and (max-aspect-ratio: 17/20), (max-height: 479px) {
-    .step .pairs li:has(p) {
-      padding: 4px 0 8px;
-    }
-    .step .pairs li:has(p) a {
-      width: 100%;
-    }
-    .step .pairs li:has(p) small {
-      order: 1;
-      font-size: 14px;
-      line-height: 22px;
-    }
-    body:has(#stops) main .step .pairs p {
-      width: auto;
-      font-size: 14px;
-      line-height: 22px;
     }
   }
 </style>

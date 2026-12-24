@@ -2,6 +2,7 @@
  * The person and the work on one page, for the file of somebody who hires. All of it stands on other pages
  * of this site, so it says nothing that a reader could not check there.
  */
+import { earlier } from "./career";
 import { sideOf } from "./compare";
 import { facts, more, profile } from "./profile";
 import { type Entry, featured, gist } from "./project";
@@ -21,6 +22,8 @@ export interface Summary {
   headline: string;
   facts: [term: string, detail: string][];
   work: Job[];
+  /** Jobs before those, which no project of this site tells about. */
+  before: { title: string; when: string; part: string; text: string; built: string }[];
   own: { title: string; text: string; to: string }[];
   strengths: string;
   links: [label: string, href: string][];
@@ -43,6 +46,13 @@ export const summaryOf = (projects: Entry[]): Summary => ({
       to: `work/${slug}/`,
     };
   }),
+  before: earlier.map(({ name, when, role, text, built }) => ({
+    title: name,
+    when,
+    part: role,
+    text,
+    built: built!,
+  })),
   own: featured(projects).map(({ id, data }) => ({
     title: data.title,
     text: gist(data),
@@ -57,7 +67,7 @@ export const plain = (href: string) => href.replace(/^https?:\/\/(www\.)?|\/$/g,
 
 /** The same as plain text, for an email, a chat or the system that keeps the applicants. */
 export function textOf(summary: Summary, address: string): string {
-  const { name, headline, facts, work, own, strengths, links } = summary;
+  const { name, headline, facts, work, before, own, strengths, links } = summary;
   const part = (heading: string, blocks: string[], between = "\n") =>
     `${heading.toUpperCase()}\n${blocks.join(between)}`;
   return [
@@ -65,7 +75,7 @@ export function textOf(summary: Summary, address: string): string {
     facts.map(([term, detail]) => `${term}: ${detail}`).join("\n"),
     part(
       "Work",
-      work.map(
+      [...work, ...before].map(
         ({ title, when, part, text, built }) =>
           `${title} (${when})\n${part}\n${text}\nBuilt with ${built}`,
       ),
