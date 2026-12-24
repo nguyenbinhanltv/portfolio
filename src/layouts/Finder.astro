@@ -15,7 +15,7 @@ const address = (to: string) => (to.startsWith("#") ? to : `${base}${to}`);
   One panel for two jobs: the menu, which phones have no room for, and the search. The browser opens and
   closes it by itself, so the menu is there before any script is. The rest is in src/app/finder.ts.
 */}
-<dialog id="finder" aria-label="Menu and search" data-base={base} transition:persist>
+<dialog id="finder" aria-label="Menu and search" data-base={base} transition:persist="menu">
   <div>
     <search>
       <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -62,14 +62,16 @@ const address = (to: string) => (to.startsWith("#") ? to : `${base}${to}`);
                 </a>
               </li>
             )}
-            {places.map(({ to: there, title, tag }) => (
-              <li>
-                <a class:list={{ main: !to }} href={address(there)}>
-                  <span>{title}</span>
-                  {to && <small>{tag}</small>}
-                </a>
-              </li>
-            ))}
+            {places
+              .filter(({ quiet }) => !quiet)
+              .map(({ to: there, title, tag }) => (
+                <li>
+                  <a class:list={{ main: !to }} href={address(there)}>
+                    {to ? <span>{title}</span> : title}
+                    {to && <small>{tag}</small>}
+                  </a>
+                </li>
+              ))}
           </ul>
         ))}
         <button class="hush" type="button" aria-pressed="false" hidden>

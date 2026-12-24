@@ -1,0 +1,339 @@
+---
+import { getCollection } from "astro:content";
+import { SUMMARY } from "../../content/profile";
+import { plain, summaryOf, textOf } from "../../content/summary";
+import Page from "../../layouts/Page.astro";
+import "../../styles/paper.css";
+
+const base = import.meta.env.BASE_URL;
+const summary = summaryOf(await getCollection("lab"));
+const { name, headline, facts, work, own, strengths, links } = summary;
+const site = new URL(base, Astro.site ?? Astro.url);
+---
+
+<Page
+  title={`${name} on one page`}
+  description="Role, experience, projects and strengths of An Nguyen, solution architect and tech lead, on one page: to print, save as PDF or copy as text."
+  picture="about"
+  place="shaft"
+>
+  <section class="solid one paper" id="top" data-view="storey-1" data-place="shaft">
+    <article class="wrap">
+      <header>
+        <h1>{name}</h1>
+        <p class="lead">{headline}</p>
+        <div class="tools" hidden>
+          <button class="cta" type="button">
+            Print or PDF
+          </button>
+          <button class="cta" type="button">
+            Copy as text
+          </button>
+          <button class="cta" type="button" hidden>
+            Share
+          </button>
+        </div>
+        <p role="status" />
+        <dl>
+          {facts.map(([term, detail]) => (
+            <div>
+              <dt>{term}</dt>
+              <dd>{detail}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul>
+          {[[name, site.href], ...links].map(([label, href]) => (
+            <li>
+              <a href={href} title={label}>
+                {plain(href!)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </header>
+      <div>
+        <h2>Work</h2>
+        <ul class="jobs">
+          {work.map(({ title, when, part, text, built, to }) => (
+            <li>
+              <h3>
+                <a href={base + to}>{title}</a>
+                <small>{when}</small>
+              </h3>
+              <p class="part">{part}</p>
+              <p>{text}</p>
+              <p class="built">{built}</p>
+            </li>
+          ))}
+        </ul>
+        <h2>Own projects</h2>
+        <ul class="own">
+          {own.map(({ title, text, to }) => (
+            <li>
+              <a href={base + to}>{title}</a>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+        <h2>Strengths</h2>
+        <p>{strengths}</p>
+      </div>
+    </article>
+    {/* What the button copies. */}
+    <script type="text/plain" is:inline set:html={textOf(summary, new URL(SUMMARY, site).href)} />
+  </section>
+</Page>
+<script>
+  import "../../app/summary";
+</script>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .one.solid[data-view] {
+    align-items: flex-start;
+    padding: 84px var(--edge) 72px;
+  }
+  /* A sheet that lies over the shaft. */
+  .one.solid[data-view] .wrap {
+    display: grid;
+    grid-template-columns: minmax(250px, 1fr) minmax(0, 2.5fr);
+    gap: 0 clamp(28px, 4vw, 60px);
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: clamp(20px, 2.4vw, 36px);
+    border: 1px solid #ffffff3d;
+    background: #07090bf5;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .reading:not(.covered):has(.one) nav::before {
+    inset: 0;
+    background: #06080af2;
+  }
+  .one.solid h1 {
+    font-size: clamp(30px, 2.8vw, 40px);
+    white-space: nowrap;
+  }
+  .one .lead {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .one .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .one .tools[hidden] {
+    display: none;
+  }
+  .one .tools button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  /* The next one stays where it is when this says what it did. */
+  .one .tools button + button {
+    min-width: 122px;
+  }
+  /* For people who listen to the page. The others see it on the button. */
+  .one [role="status"] {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .one dl {
+    margin-top: 20px;
+  }
+  .one dl div {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .one :is(dt, small, .built) {
+    color: var(--dim);
+  }
+  .one dd {
+    margin: 0;
+    text-wrap: pretty;
+  }
+  .one header li a {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    width: fit-content;
+    overflow-wrap: anywhere;
+  }
+  .one h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-stretch: 100%;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+    color: var(--dim);
+    text-shadow: none;
+  }
+  .one ul + h2 {
+    margin-top: 16px;
+  }
+  .one .jobs li {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .one h3 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 20px;
+    margin: 0;
+    font-size: 17px;
+  }
+  .one h3 small {
+    font-size: 15px;
+    font-weight: 400;
+  }
+  .one .jobs p,
+  .one .own {
+    max-width: 74ch;
+    color: var(--soft);
+  }
+  .one .jobs .part {
+    color: var(--hot);
+  }
+  .one .jobs .built {
+    color: var(--dim);
+  }
+  .one .own li {
+    display: grid;
+    grid-template-columns: 7.2em 1fr;
+    gap: 0 12px;
+  }
+  .one .own a {
+    width: fit-content;
+    color: var(--ink);
+  }
+  .one a {
+    text-decoration-color: #ffffff52;
+  }
+  .one a:hover {
+    text-decoration-color: currentcolor;
+  }
+  @media (max-width: 860px) {
+    .one.solid[data-view] {
+      padding: 76px 0 48px;
+    }
+    .one.solid[data-view] .wrap {
+      display: block;
+      padding: 20px var(--edge) 24px;
+      border-width: 1px 0;
+    }
+    .one .tools :is(button, button + button) {
+      flex: 1;
+      min-width: 104px;
+      padding: 0 8px;
+    }
+    .one dl div {
+      display: grid;
+      grid-template-columns: 86px 1fr;
+      gap: 12px;
+    }
+    .one header > ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 20px;
+      padding-bottom: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .one :is(header li a, h3 a, .own a) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .one .own li {
+      display: block;
+    }
+    .one .own span {
+      display: block;
+      margin-top: -8px;
+    }
+    .one h3 small {
+      align-self: center;
+    }
+  }
+  /* On paper: the same sheet on one side of A4 or Letter. */
+  @media print {
+    .one .tools {
+      display: none !important;
+    }
+    .one.solid[data-view] .wrap {
+      display: grid !important;
+      grid-template-columns: 50mm 1fr;
+      gap: 0 9mm;
+      font-size: 9.5pt;
+      line-height: 1.4;
+    }
+    .one h1 {
+      font-size: 21pt !important;
+    }
+    .one .lead {
+      margin-top: 2mm;
+      font-size: 10.5pt;
+    }
+    .one dl {
+      margin-top: 6mm;
+    }
+    .one dl div {
+      display: block;
+      padding: 1.6mm 0;
+    }
+    .one :is(dl div, .jobs li, header > ul) {
+      border-color: #ccc !important;
+    }
+    .one header > ul {
+      display: block;
+      padding: 1.6mm 0 0;
+      border-top: 1px solid;
+    }
+    .one :is(header li a, h3 a, .own a) {
+      display: inline;
+      min-height: 0;
+    }
+    .one h2 {
+      margin-bottom: 1.5mm;
+      font-size: 9.5pt;
+      color: #555 !important;
+    }
+    .one ul + h2 {
+      margin-top: 5mm;
+    }
+    .one .jobs li {
+      padding: 2.4mm 0;
+      break-inside: avoid;
+    }
+    .one h3 {
+      font-size: 11.5pt;
+    }
+    .one h3 small {
+      font-size: 9.5pt;
+    }
+    .one :is(.jobs p, .own) {
+      max-width: none !important;
+    }
+    .one .jobs .part {
+      font-weight: 500;
+    }
+    .one .jobs .built {
+      color: #555 !important;
+    }
+    .one .own span {
+      margin: 0;
+    }
+    .one .own li {
+      display: grid;
+      grid-template-columns: 24mm 1fr;
+      gap: 0 3mm;
+      margin-bottom: 1mm;
+    }
+  }
+</style>

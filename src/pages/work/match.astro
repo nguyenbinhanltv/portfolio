@@ -8,6 +8,7 @@ import { proofsOf } from "../../content/proofs";
 import { systems } from "../../content/systems";
 import Page from "../../layouts/Page.astro";
 import WorkHead from "../../layouts/WorkHead.astro";
+import "../../styles/paper.css";
 
 const base = import.meta.env.BASE_URL;
 const pages = placesOf(await getCollection("lab"), await getCollection("notes"))
@@ -42,7 +43,7 @@ const known = facts.filter(([term]) => ["Now", "Experience", "Teams", "Based in"
   description="Paste a job description and see which of its skills An Nguyen has used, each with the project that shows it, and which are missing."
   picture="work"
 >
-  <section class="solid list match" id="top" data-view="work" {...first}>
+  <section class="solid list match paper" id="top" data-view="work" {...first}>
     <header class="sheet">
       <p class="who">{profile.name}</p>
       <p>{profile.brief[0]}</p>
@@ -219,19 +220,8 @@ const known = facts.filter(([term]) => ["Now", "Experience", "Teams", "Based in"
       opacity: 1;
     }
   }
-  /* On paper: black on white, one line of proof for each skill, and who it is about. */
+  /* On paper: one line of proof for each skill, and who it is about. */
   @media print {
-    @page {
-      margin: 13mm 15mm;
-    }
-    html:has(.match),
-    html:has(.match) body {
-      background: #fff;
-      color: #111;
-      color-scheme: light;
-    }
-    body:has(.match) > :not(main),
-    main:has(.match) > :not(.match),
     .match :is(.over, form, .lacks a, .more) {
       display: none !important;
     }
@@ -239,38 +229,12 @@ const known = facts.filter(([term]) => ["Now", "Experience", "Teams", "Based in"
       font-size: 9.5pt;
       line-height: 1.38;
     }
-    .match.solid.list[data-view] {
-      display: block;
-      min-height: 0;
-      padding: 0;
-      background: none;
-    }
-    .match.solid[data-view] .wrap {
-      width: auto;
-      max-width: none;
-      padding: 0;
-      background: none;
-    }
-    html:has(.match) main::before,
-    html:has(.match) main::after,
-    .match.solid[data-view]::before,
-    .match.solid[data-view]::after,
-    .match.solid[data-view] .wrap::before {
-      content: none !important;
-    }
     .match .sheet {
       display: block;
     }
     .match :is(p, li, a, span, small, mark, h2, dt, dd) {
       font-size: inherit !important;
       line-height: inherit;
-      color: #111 !important;
-      opacity: 1 !important;
-      text-decoration: none;
-      text-shadow: none;
-    }
-    .match :is(small, dt) {
-      color: #555 !important;
     }
     .match .sheet .who {
       font-size: 21pt !important;
@@ -338,7 +302,7 @@ const known = facts.filter(([term]) => ["Now", "Experience", "Teams", "Based in"
     }
     .match .sheet .live-at {
       margin-left: 1mm;
-      text-decoration: underline;
+      text-decoration: underline !important;
     }
   }
 </style>
