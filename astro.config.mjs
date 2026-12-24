@@ -46,7 +46,8 @@ export default defineConfig({
   site: url?.origin,
   base: url ? url.pathname.replace(/\/*$/, "/") : "/",
   build: { inlineStylesheets: "auto" },
-  integrations: [sizeLimit, checkPages],
+  // In this order: checkPages leaves out pictures that no page shows, and only the rest is weighed.
+  integrations: [checkPages, sizeLimit],
   vite: {
     environments: { client: { build: { rolldownOptions: { output: { entryFileNames: short } } } } },
     define: { "import.meta.env.HALL_VERSION": JSON.stringify(await hallVersion()) },
