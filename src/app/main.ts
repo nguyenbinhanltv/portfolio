@@ -56,6 +56,7 @@ import { isNewer } from "./release";
 import { nameOf, readScene, SEEN_FALLING, STANDARD, writeScene, type Scene } from "./scene";
 import { Sounding } from "./sounding";
 import { Teller } from "./teller";
+import type { Trial } from "./trial";
 import { turning } from "./turning";
 
 const READOUT_SECONDS = 0.12;
@@ -1125,6 +1126,13 @@ function present(list: HTMLElement): void {
 
 // The page for comparing shows the project of the column in hand.
 document.addEventListener("stand", (e) => present(e.target as HTMLElement));
+/** The page of problems tries things out, each time on a system that nobody has touched. See solve.ts. */
+document.addEventListener("trial", (e) => {
+  const { detail } = e as CustomEvent<Trial>;
+  stand(detail.system, true);
+  play(detail.scene, detail.seconds);
+  detail.world = world!;
+});
 
 /** Nobody has seen anything happen to this system yet. */
 function meet(system: World): void {
@@ -1132,8 +1140,8 @@ function meet(system: World): void {
   teller.meet(system);
 }
 
-function stand(slug: string): void {
-  if (slug === world?.def.slug) return;
+function stand(slug: string, again = false): void {
+  if (slug === world?.def.slug && !again) return;
   endReplay();
   trace(undefined);
   mirror(undefined);

@@ -25,6 +25,15 @@ const middleOf = (row: Element) => {
   return top + height / 2;
 };
 
+/** Nothing rises above where the title stood. It is the first of these lines. */
+export function fadeAbove(lines: readonly HTMLElement[]): void {
+  const top = lines[0]!.getBoundingClientRect().top + scrollY;
+  for (const el of lines) {
+    const above = top - el.getBoundingClientRect().top;
+    el.style.setProperty("--near", String(Math.min(1, Math.max(0, 1 - above / FADE))));
+  }
+}
+
 export class ProjectList {
   /** Everything on the page. On upright phones they fade before they reach the picture. */
   private readonly lines: HTMLElement[];
@@ -80,13 +89,7 @@ export class ProjectList {
     // The line runs where the first row stands when the page opens.
     const line = middles[0]! + scrollY;
     if (!this.held) this.choose(rows[nearest(middles, line)]!);
-    // Nothing rises above where the title stood.
-    const [title] = this.lines;
-    const top = title!.getBoundingClientRect().top + scrollY;
-    for (const el of this.lines) {
-      const above = top - el.getBoundingClientRect().top;
-      el.style.setProperty("--near", String(Math.min(1, Math.max(0, 1 - above / FADE))));
-    }
+    fadeAbove(this.lines);
   }
 
   /** Somebody points at this project in the hall, or no longer at any. */

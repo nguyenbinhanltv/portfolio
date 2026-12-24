@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { find } from "../app/find";
 import { nameOf } from "../app/scene";
+import { hurts } from "../app/trial";
 import { placesOf } from "./places";
 import { problemPlaces, problems } from "./problems";
 import { systems } from "./systems";
@@ -32,6 +33,49 @@ describe("the problems", () => {
     expect(new Set(problems.map(({ system }) => system.slug)).size).toBe(systems.length);
     for (const { nodes, system } of problems)
       for (const id of nodes) expect(system.nodes.map((n) => n.id)).toContain(id);
+  });
+
+  it("can be tried where the simulation tells a clear difference", () => {
+    const trials = problems.flatMap(({ trial, problem }) => (trial ? [{ problem, ...trial }] : []));
+    expect(trials.length).toBeGreaterThanOrEqual(4);
+    for (const { problem, measure, sides } of trials) {
+      const [without, that] = sides;
+      expect([without!.way, that!.way], problem).toEqual(["without", "with"]);
+      expect(hurts(without!.value, measure) && !hurts(that!.value, measure), problem).toBe(true);
+      if (measure === "fails") {
+        expect(without!.value, problem).toBeGreaterThan(20);
+        expect(that!.value, problem).toBeLessThan(0.5);
+      } else expect(without!.value / that!.value, problem).toBeGreaterThan(5);
+    }
+  });
+
+  it("change one thing only between the two ways, and name a part that the system has", () => {
+    for (const { trial, system } of problems) {
+      if (!trial) continue;
+      const [without, that] = trial.sides.map(({ scene }) => scene);
+      expect([...that!.bypass, that!.autoscale]).toEqual([true]);
+      expect(without!.bypass.length + Number(!without!.autoscale)).toBe(1);
+      expect({ ...without, bypass: [], autoscale: true }).toEqual(that);
+      const names = system.nodes.map(({ label }) => nameOf(label));
+      for (const name of [...without!.bypass, ...without!.down]) expect(names).toContain(name);
+      const work = system.work.replace(/s$/, "");
+      expect(trial.about.toLowerCase()).toMatch(new RegExp(`${work}|answer`));
+    }
+  });
+
+  it("say the load that is set, and keep their words short", () => {
+    for (const { trial } of problems)
+      for (const { scene, says, name } of trial?.sides ?? []) {
+        const load = /(\d+)× load/.exec(trial!.about)?.[1];
+        expect(scene.load).toBe(Number(load ?? 2));
+        expect(says.length).toBeLessThanOrEqual(80);
+        expect(name.split(" ").length).toBeLessThanOrEqual(3);
+      }
+  });
+
+  it("have addresses of their own", () => {
+    expect(new Set(problems.map(({ id }) => id)).size).toBe(problems.length);
+    for (const { id } of problems) expect(id).toMatch(/^[a-z-]+$/);
   });
 
   it("are short enough to read at a glance", () => {
