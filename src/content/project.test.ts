@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "astro/zod";
-import { type Entry, featured, grouped, inShort, projectSchema } from "./project";
+import { type Entry, featured, grouped, inShort, madeWith, projectSchema } from "./project";
 
 const schema = projectSchema(z.any());
 
@@ -92,4 +92,17 @@ it("says in one line what a project is, for a phone", () => {
     "A bench in the browser",
   );
   expect(inShort(entry("b", { summary: "A bench. It stands." }).data)).toBe("A bench.");
+});
+
+it("says how much Play downloads", () => {
+  const links = [{ label: "Play", href: "https://example.com/" }];
+  expect(schema.safeParse({ ...good, links }).success).toBe(false);
+  expect(schema.safeParse({ ...good, links, loads: 12 }).success).toBe(true);
+});
+
+it("finds what was made with a project, but no drafts", () => {
+  const made = { madeWith: { project: "bench", what: "the hero" } };
+  const all = [entry("bench"), entry("game", made), entry("draft", { ...made, published: false })];
+  expect(ids(madeWith(all, "bench"))).toEqual(["game"]);
+  expect(madeWith(all, "game")).toEqual([]);
 });

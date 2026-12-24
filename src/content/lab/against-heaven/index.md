@@ -4,20 +4,24 @@ search: "Against Heaven: an action RPG in the browser"
 tag: Action RPG
 kind: game
 from: 2026
-summary: A browser action RPG that studies the camera, cadence and effects of a game trailer. Every model is made by a script.
+summary: A browser action RPG that studies the camera, cadence and effects of a game trailer, down to 167 measured numbers.
 role: Solo project
 status: live
 built: [three.js, React, TypeScript, Blender]
 form: storm
 published: true
 rights: reuse
+licence: MIT
+loads: 17
+sideways: true
+madeWith: { project: aaa-studio, what: the hero }
 credit: "Fan study of the Huang Tian: Against Heaven trailer, without its footage, art or audio"
 links:
   - { label: Play, href: "https://huang-tian.alandev.io.vn/" }
   - { label: Source, href: "https://github.com/nguyenbinhanltv/huang-tian-against-heaven" }
 steps:
   - name: The trailer is the specification
-    text: Framing and timing are measured in the trailer. A script stages the same moments in the game and checks about fifty numbers against it.
+    text: Framing and timing are measured in the trailers. A script stages the same moments in the game and checks 167 numbers against them.
     parts: [bolt]
     proof:
       - {
@@ -25,11 +29,11 @@ steps:
           href: "https://github.com/nguyenbinhanltv/huang-tian-against-heaven/blob/main/docs/parity.json",
         }
   - name: Models are code
-    text: Headless Blender scripts build the hero, his enemies, three weapons and every place they fight in. One command makes them all again.
+    text: Blender scripts build the enemies, the weapons and every place they fight in. Only the hero's body began as a generated mesh, joined and painted in AAA Studio.
     parts: [weapons]
     proof:
       - {
-          text: "The code: Blender scripts behind every model",
+          text: "The code: Blender scripts behind the models",
           href: "https://github.com/nguyenbinhanltv/huang-tian-against-heaven/tree/main/scripts/blender",
         }
   - name: Combat never waits for React
@@ -49,13 +53,16 @@ steps:
         }
 pictures:
   - {
-      file: ./chain.jpg,
-      alt: "Lightning strikes three soldiers around the hero, who stands in a ring of light.",
+      file: ./swords.jpg,
+      alt: "The hero raises both arms, and three hundred swords stand around his enemies.",
+    }
+  - {
+      file: ./summit.jpg,
+      alt: "The hero kneels on a black summit between spires of rock, under a storm.",
     }
   - { file: ./duel.jpg, alt: "The duel with the last boss on a flooded plain, in the rain." }
-  - { file: ./summit.jpg, alt: "Bolts of lightning hit a black summit between spires of rock." }
 clip:
   src: ./play.mp4
   poster: ./play.jpg
-  alt: The bot that tests the game fights its last boss on a flooded plain.
+  alt: The bot that tests the game calls three hundred swords around his enemies.
 ---

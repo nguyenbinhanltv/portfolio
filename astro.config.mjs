@@ -12,8 +12,8 @@ import { checkPages } from "./scripts/check-pages.mjs";
 // Its path becomes the base of every link; its host is used for canonical links.
 const url = process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined;
 
-/** Each pod downloads the whole site when it starts, and gives up after 60 seconds. */
-const MOST_MEGABYTES = 15;
+/** Each pod downloads the whole site when it starts: 15 MB in 1 to 2 seconds. It gives up after 60. */
+const MOST_MEGABYTES = 25;
 const sizeLimit = {
   name: "size-limit",
   hooks: {

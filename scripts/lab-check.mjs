@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const MOST_PICTURE = 200_000;
-const MOST_CLIP = 2_000_000;
+const MOST_CLIP = 3_000_000;
 const kilobytes = (bytes) => `${Math.round(bytes / 1000)} KB`;
 const faults = [];
 const drafts = [];

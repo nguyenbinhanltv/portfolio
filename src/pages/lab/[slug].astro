@@ -1,7 +1,7 @@
 ---
 import { getImage, Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
-import { formOf, grouped, playOf, STATUS, years } from "../../content/project";
+import { formOf, grouped, madeWith, playOf, STATUS, years } from "../../content/project";
 import { projectPage } from "../../content/schema";
 import { GAITS } from "../../hall/forms/gaits";
 import { FORMS } from "../../hall/forms/registry";
@@ -22,15 +22,26 @@ export async function getStaticPaths() {
     .filter(({ data }) => data.steps.length > 0);
   return all.map((project, i) => ({
     params: { slug: project.id },
-    props: { project, next: all[(i + 1) % all.length]! },
+    props: {
+      project,
+      next: all[(i + 1) % all.length]!,
+      tool: all.find(({ id }) => id === project.data.madeWith?.project),
+      made: madeWith(all, project.id),
+    },
   }));
 }
 interface Props {
   project: CollectionEntry<"lab">;
   next: CollectionEntry<"lab">;
+  /** The project it was made with, and those that were made with it. */
+  tool?: CollectionEntry<"lab">;
+  made: CollectionEntry<"lab">[];
 }
-const { project, next } = Astro.props;
+const { project, next, tool, made } = Astro.props;
 const { title, summary, role, status, built, credit, links, steps, pictures, clip } = project.data;
+const { licence, loads, sideways } = project.data;
+if (project.data.madeWith && !tool)
+  throw new Error(`${project.id}: there is no page of ${project.data.madeWith.project}`);
 const play = playOf(project.data);
 const facts: [string, string][] = [
   ["Role", role],
@@ -40,10 +51,13 @@ const facts: [string, string][] = [
 ];
 const form = formOf(project.data);
 const { knob, draws, moves }: FormInfo = FORMS[form];
+if (licence) facts.push(["Licence", licence]);
 if (credit) facts.push(["Credit", credit]);
 const base = import.meta.env.BASE_URL;
 /** Pixels under the picture on phones: the title, three lines, the buttons and a row under them. */
 const WORDS_WITH_A_ROW = 372;
+/** What Play needs is one more line. */
+const NEEDS = 28;
 /** Each picture as large as it is. Where nothing opens it over the page, its link leads there. */
 const large = await Promise.all(
   pictures.map(async ({ file }) => (await getImage({ src: file, width: file.width })).src),
@@ -96,7 +110,8 @@ if (shown) stops.push(["inside", "Inside"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
-    data-words={shown || moves ? WORDS_WITH_A_ROW : undefined}
+    data-words={shown || moves ? WORDS_WITH_A_ROW + (play ? NEEDS : 0) : undefined}
+    style={play && `--needs:${NEEDS}px`}
   >
     <div>
       <h1>{title}</h1>
@@ -131,6 +146,11 @@ if (shown) stops.push(["inside", "Inside"]);
               )}
             </>
           ))}
+        </p>
+      )}
+      {play && (
+        <p class="needs">
+          {loads} MB, keyboard or touch. {sideways && <span>Turn your phone.</span>}
         </p>
       )}
       {shown && (
@@ -175,7 +195,30 @@ if (shown) stops.push(["inside", "Inside"]);
       )}
       {draws && <Board />}
       {draws && <Review />}
-      <Facts facts={facts} />
+      <Facts facts={facts}>
+        {tool && (
+          <>
+            <dt>Made with</dt>
+            <dd>
+              <a href={`${base}lab/${tool.id}/`}>{tool.data.title}</a>, for{" "}
+              {project.data.madeWith!.what}
+            </dd>
+          </>
+        )}
+        {made.length > 0 && (
+          <>
+            <dt>Used in</dt>
+            <dd>
+              {made.map(({ id, data }, i) => (
+                <>
+                  {i > 0 && ", "}
+                  <a href={`${base}lab/${id}/`}>{data.title}</a>
+                </>
+              ))}
+            </dd>
+          </>
+        )}
+      </Facts>
     </div>
   </section>
 
@@ -318,6 +361,30 @@ if (shown) stops.push(["inside", "Inside"]);
     gap: 8px;
     text-decoration: none;
   }
+  .needs {
+    margin-top: 10px;
+    font-size: 15px;
+    color: var(--dim);
+  }
+  .needs span {
+    display: none;
+  }
+  /* A phone on its side has just enough height for the pictures under it. */
+  @media (max-height: 479px) {
+    .needs {
+      margin-top: 4px;
+      font-size: 14px;
+      line-height: 1.3;
+    }
+    .needs + .shots {
+      margin-top: 6px;
+    }
+  }
+  @media (max-aspect-ratio: 17/20) {
+    .needs span {
+      display: inline;
+    }
+  }
   .shots {
     display: flex;
     gap: 8px;
@@ -364,7 +431,7 @@ if (shown) stops.push(["inside", "Inside"]);
   /* On phones the words start higher, so the pictures end above the bar at the bottom. */
   @media (max-aspect-ratio: 17/20) {
     .work[data-view][data-words]:not([data-drawing]) {
-      padding-top: calc(100svh - 360px);
+      padding-top: calc(100svh - 360px - var(--needs, 0px));
     }
   }
   /* One picture large, the others beside it, all in one screen. */
