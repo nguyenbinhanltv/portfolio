@@ -30,12 +30,14 @@ The numbers come from a simulation that runs in the browser. They are not measur
 
 The code of these four platforms is not in this repository.
 
-| Lab                                                         | What it is                                               | Links                                                                                                             |
-| ----------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [AAA Studio](https://alandev.io.vn/lab/aaa-studio/)         | A browser editor for 3D characters, motion and effects   | [Website](https://studio3d.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/aaa-studio)               |
-| [Pixel Kiln](https://alandev.io.vn/lab/pixel-kiln/)         | AI agents draw pixel art, and a person decides           |                                                                                                                   |
-| [Soul Stealer](https://alandev.io.vn/lab/soul-stealer/)     | A 3D action RPG in the browser                           | [Play](https://soul-stealer.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/soul-stealer-rpg)        |
-| [Against Heaven](https://alandev.io.vn/lab/against-heaven/) | A fan study of a game trailer, with every model scripted | [Play](https://huang-tian.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/huang-tian-against-heaven) |
+| Lab                                                                       | What it is                                                         | Links                                                                                                                          |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| [AAA Studio](https://alandev.io.vn/lab/aaa-studio/)                       | A browser editor for 3D characters, motion and effects             | [Website](https://studio3d.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/aaa-studio)                            |
+| [Whipcode](https://alandev.io.vn/lab/whipcode/)                           | A desktop overlay that shows what coding agents are doing          | [Download](https://github.com/nguyenbinhanltv/whipcode/releases/latest), [source](https://github.com/nguyenbinhanltv/whipcode) |
+| [Pixel Character Craft](https://alandev.io.vn/lab/pixel-character-craft/) | A skill that turns a drawing by an image model into a sprite sheet | [Source](https://github.com/nguyenbinhanltv/pixel-character-craft)                                                             |
+| [Pixel Kiln](https://alandev.io.vn/lab/pixel-kiln/)                       | AI agents draw pixel art, and a person decides                     |                                                                                                                                |
+| [Soul Stealer](https://alandev.io.vn/lab/soul-stealer/)                   | A 3D action RPG in the browser                                     | [Play](https://soul-stealer.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/soul-stealer-rpg)                     |
+| [Against Heaven](https://alandev.io.vn/lab/against-heaven/)               | A fan study of a game trailer, as an action RPG in the browser     | [Play](https://huang-tian.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/huang-tian-against-heaven)              |
 
 ## How it is made
 

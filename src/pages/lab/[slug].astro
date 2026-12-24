@@ -50,7 +50,11 @@ const facts: [string, string][] = [
   ["Built with", built.join(", ")],
 ];
 const form = formOf(project.data);
-const { knob, draws, moves }: FormInfo = FORMS[form];
+const { knob, draws, moves, cracks }: FormInfo = FORMS[form];
+/** The page has something to do of its own, so the links come second. */
+const own = draws || moves || cracks;
+/** A line of small words under the buttons. */
+const noted = play || cracks;
 if (licence) facts.push(["Licence", licence]);
 if (credit) facts.push(["Credit", credit]);
 const base = import.meta.env.BASE_URL;
@@ -110,17 +114,22 @@ if (shown) stops.push(["inside", "Inside"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
-    data-words={shown || moves ? WORDS_WITH_A_ROW + (play ? NEEDS : 0) : undefined}
-    style={play && `--needs:${NEEDS}px`}
+    data-words={shown || moves ? WORDS_WITH_A_ROW + (noted ? NEEDS : 0) : undefined}
+    style={noted && `--needs:${NEEDS}px`}
   >
     <div>
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
-      {(links.length > 0 || draws || moves) && (
+      {(links.length > 0 || own) && (
         <p class="actions">
           {moves && (
             <button class="cta main" id="poses" type="button" aria-pressed="false">
               Pose it
+            </button>
+          )}
+          {cracks && (
+            <button class="cta main" id="whip" type="button">
+              Crack it
             </button>
           )}
           {draws && (
@@ -135,7 +144,7 @@ if (shown) stops.push(["inside", "Inside"]);
           )}
           {links.map(({ label, href }, i) => (
             <>
-              <a class={i === 0 && !draws ? (moves ? "cta" : "cta main") : undefined} href={href}>
+              <a class={i === 0 && !draws ? (own ? "cta" : "cta main") : undefined} href={href}>
                 {label === "Play" && <PlayIcon />}
                 {label}
               </a>
@@ -151,6 +160,11 @@ if (shown) stops.push(["inside", "Inside"]);
       {play && (
         <p class="needs">
           {loads} MB, keyboard or touch. {sideways && <span>Turn your phone.</span>}
+        </p>
+      )}
+      {cracks && (
+        <p class="needs" id="cracks" role="status">
+          Hold the orange dot and flick it.
         </p>
       )}
       {shown && (
@@ -361,6 +375,12 @@ if (shown) stops.push(["inside", "Inside"]);
     gap: 8px;
     text-decoration: none;
   }
+  /* The picture below does the same, and four of them do not fit into a line. */
+  @media (max-width: 480px) {
+    #whip ~ .watch {
+      display: none;
+    }
+  }
   .needs {
     margin-top: 10px;
     font-size: 15px;
@@ -541,11 +561,11 @@ if (shown) stops.push(["inside", "Inside"]);
     }
   }
   /* Without a hall there is a photograph, and nobody to move. */
-  :global(body:has(#hall[style*="url"])) :is(#moves, #poses, #poser) {
+  :global(body:has(#hall[style*="url"])) :is(#moves, #poses, #poser, #whip, #cracks) {
     display: none;
   }
   @media (scripting: none) {
-    :is(#moves, #poses) {
+    :is(#moves, #poses, #whip, #cracks) {
       display: none;
     }
   }

@@ -6,7 +6,9 @@ import { pixels } from "./pixels";
 import { screens } from "./screens";
 import { storm } from "./storm";
 import type { Form } from "./types";
+import { sprite } from "./sprite";
 import { walker } from "./walker";
+import { whip } from "./whip";
 
 /** Every form by the name that projects use. The page only knows names; the worker does the work. */
 export const FORMS = {
@@ -14,6 +16,8 @@ export const FORMS = {
   pixels,
   blades,
   storm,
+  whip,
+  sprite,
   gauge,
   level,
   screens,

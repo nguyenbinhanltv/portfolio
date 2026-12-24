@@ -9,7 +9,6 @@ role: Solo project
 status: building
 built: [Node.js, MCP]
 form: pixels
-featured: 2
 published: true
 rights: own
 steps:

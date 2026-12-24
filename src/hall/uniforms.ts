@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { atRest } from "./forms/loop";
 import { allParts } from "./forms/motion";
 import { DOORS, IDLE } from "./doors";
 import { LAMPS } from "./lamps";
@@ -187,6 +188,8 @@ export function createUniforms() {
     uGait: { value: new Float32Array(16) },
     /** Two poses that a visitor made for that person, see forms/pose.ts. */
     uPose: { value: new Float32Array(21) },
+    /** The whip of another form, and what it does to the robot, see forms/motion.ts. */
+    uLash: { value: Float32Array.from([...atRest(), 0, 0, 9, 0, 0, 0, 0, 0]) },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },
