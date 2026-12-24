@@ -39,6 +39,8 @@ The code of these four platforms is not in this repository.
 | [Soul Stealer](https://alandev.io.vn/lab/soul-stealer/)                   | A 3D action RPG in the browser                                     | [Play](https://soul-stealer.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/soul-stealer-rpg)                     |
 | [Against Heaven](https://alandev.io.vn/lab/against-heaven/)               | A fan study of a game trailer, as an action RPG in the browser     | [Play](https://huang-tian.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/huang-tian-against-heaven)              |
 
+[From script to player](https://alandev.io.vn/lab/pipeline/) shows how the games ship: send a bug to the players and see which check stops it.
+
 ## How it is made
 
 [Astro](https://astro.build) builds static HTML, [three.js](https://threejs.org) draws the hall with WebGL2, and everything is TypeScript. There is no framework in the browser and no server behind it.

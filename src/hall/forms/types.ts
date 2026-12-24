@@ -2,7 +2,16 @@ import type { Random } from "../random";
 import type { Knob } from "./knob";
 
 /** How the dots of a form move. The shader knows each by its place in this list. */
-export const MOTIONS = ["turn", "sway", "walk", "assemble", "climb", "whip", "refine"] as const;
+export const MOTIONS = [
+  "turn",
+  "sway",
+  "walk",
+  "assemble",
+  "climb",
+  "whip",
+  "refine",
+  "ship",
+] as const;
 
 /** Parts share one byte with the bones, so there is room for eight of each sixteen. */
 export const MAX_PARTS = 8;

@@ -1231,6 +1231,12 @@ export class Hall {
     if (cracked) this.workshop.make(false);
   }
 
+  /** Sends a version of a game along the belt, see forms/gates.ts. Drawers open when it gets somewhere. */
+  ship(numbers: ArrayLike<number>, arrived: boolean): void {
+    this.uniforms.uShip.value.set(numbers);
+    if (arrived) this.workshop.make(false);
+  }
+
   /** Where that knob stands, 0 to 1. */
   get knob(): number {
     return this.uniforms.uKnob.value.getComponent(Math.round(this.relay.swap));

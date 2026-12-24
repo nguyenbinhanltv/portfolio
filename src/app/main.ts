@@ -1220,6 +1220,11 @@ function mount(): void {
     void import("./whip").then(({ Whip }) => {
       if (whip.isConnected) new Whip(whip, () => hall);
     });
+  const ship = document.getElementById("ship");
+  if (ship)
+    void import("./ship").then(({ Ship }) => {
+      if (ship.isConnected) new Ship(ship, () => hall);
+    });
   // A reload can land below the work, where no section names a system. The last one passed stands.
   const passed = sections.filter(
     (s) => s.dataset.system && s.getBoundingClientRect().top <= innerHeight * 0.5,

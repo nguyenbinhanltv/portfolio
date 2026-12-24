@@ -97,6 +97,8 @@ const EMPTY = new Set(
 );
 /** How much a hit counts, by where it stands. */
 const [TITLE, TAG, BUILT, ROLE, FACT, SUMMARY, STEP] = [100, 60, 50, 45, 35, 25, 20];
+/** More for a title that has the word itself: "play" is not the beginning of "player". */
+const WHOLE = 5;
 const FACTS: Record<string, number> = {
   "": SUMMARY,
   "Built with": BUILT,
@@ -195,6 +197,7 @@ export function cut(pieces: Piece[]): Piece[] {
 /** Places with at least `share` of the words. */
 function look(places: readonly Place[], typed: string, guess: boolean, share: number): Found[] {
   const fits = wishes(typed, guess);
+  const said = new Set((typed.match(WORD) ?? []).map(plain));
   const found: { met: number; score: number; it: Found }[] = [];
   for (const place of places) {
     const title = mark(place.title, fits);
@@ -223,10 +226,11 @@ function look(places: readonly Place[], typed: string, guess: boolean, share: nu
       }
     }
     const met = best.filter(Boolean).length;
+    const whole = title.pieces.some(([text, hit]) => hit && said.has(plain(text)));
     if (met > 0 && met >= share * fits.length)
       found.push({
         met,
-        score: best.reduce((a, b) => a + b, 0),
+        score: best.reduce((a, b) => a + b, whole ? WHOLE : 0),
         it: { place, title: title.pieces, tag: tag.pieces, ...line },
       });
   }

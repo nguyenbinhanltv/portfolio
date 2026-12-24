@@ -23,6 +23,7 @@ export const GET: APIRoute = async ({ site }) => {
     ["about/", changedFiles("src/pages/about.astro", "src/content/profile.ts")],
     ["about/career/", changedFiles("src/pages/about/career.astro", "src/content/career.ts")],
     ["lab/", changedFiles("src/pages/lab/index.astro", "src/content/lab")],
+    ["lab/pipeline/", changedFiles("src/pages/lab/pipeline.astro", "src/content/pipeline.ts")],
     ...projects
       .filter(({ data }) => data.steps.length > 0)
       .map(({ id }): [string, string | undefined] => [`lab/${id}/`, changedFiles(folder(id))]),
