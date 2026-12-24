@@ -1,0 +1,1 @@
+var e=[`none`,`one`,`two`,`three`,`four`,`five`,`six`],t=(t,n,r)=>`${t} in ${n===r?`all`:`${e[n]} of`} ${e[r]} projects`,n=e=>/^#tool=([a-z0-9-]+)$/.exec(e)?.[1];function r(e,t){let n=e.indexOf(t),r=document.createElement(`b`);return r.textContent=t,[e.slice(0,n),r,e.slice(n+t.length)]}export{t as n,n as r,r as t};
