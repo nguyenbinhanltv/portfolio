@@ -5,6 +5,7 @@ import { sideOf } from "../content/compare";
 import { facts, more, profile, runs, storeys as parts, SUMMARY } from "../content/profile";
 import { featured } from "../content/project";
 import { profilePage } from "../content/schema";
+import { proofOf, strengths } from "../content/strengths";
 import { systems } from "../content/systems";
 import { VCARD } from "../content/vcard";
 import Facts from "../layouts/Facts.astro";
@@ -14,7 +15,7 @@ import { nameOf } from "../app/scene";
 
 const base = import.meta.env.BASE_URL;
 const projects = featured(await getCollection("lab"));
-const certificate = more.filter(([term]) => term === "Certificate" || term === "Strengths");
+const certificate = more.filter(([term]) => term === "Certificate");
 ---
 
 <Page
@@ -51,7 +52,20 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
         </a>
         <a href={`${base}work/match/`}>Match a role</a>
       </p>
-      <Facts facts={facts} />
+      <Facts facts={facts}>
+        <dt>Strong in</dt>
+        <dd class="strengths">
+          {strengths.map((strength) => (
+            <a href={base + proofOf(strength)}>{strength[0]}</a>
+          ))}
+        </dd>
+      </Facts>
+      <p class="yours">
+        Would your platform hold?{" "}
+        <a href={`${base}work/problems/`} data-check>
+          Check it
+        </a>
+      </p>
     </div>
   </section>
 
@@ -89,6 +103,10 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
         <a href={`${base}#load=6&bypass=job-queue&down=workers`}>remove the queue first</a> and
         compare. Or start from <a href={`${base}work/problems/`}>a problem of your own</a>.
       </p>
+      {/* Without scripts it leads to the problems. */}
+      <a class="cta main" href={`${base}work/problems/`} data-check>
+        Check your platform
+      </a>
     </div>
   </section>
 
@@ -153,7 +171,151 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
     </div>
   </section>
 </Page>
+<script>
+  import "../app/check";
+</script>
 <style is:global>
+  /* Each of them leads to the part of a project that shows it. */
+  .strengths {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .strengths a {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+    background: color-mix(in srgb, var(--bg) 50%, transparent);
+    font-size: 15px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .facts dt:has(+ .strengths) {
+    line-height: 34px;
+  }
+  .yours {
+    margin-top: 16px;
+    color: var(--soft);
+  }
+  .yours a,
+  .check .quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -10px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+  }
+  /* The questions take the place of the words, below the same heading. */
+  .checking > div > :not(h2, .check) {
+    display: none !important;
+  }
+  main .check p {
+    margin-top: 0;
+  }
+  main .check .count {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 16px;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .marks {
+    display: flex;
+    gap: 6px;
+  }
+  .marks i {
+    width: 22px;
+    height: 3px;
+    background: color-mix(in srgb, var(--ink) 27%, transparent);
+  }
+  .marks :is(.y, .now) {
+    background: var(--ink);
+  }
+  .marks .now {
+    height: 5px;
+    margin: -1px 0;
+  }
+  .marks .n {
+    background: var(--hot);
+  }
+  .marks .u {
+    background: linear-gradient(90deg, var(--soft) 8px, transparent 8px 14px, var(--soft) 14px);
+  }
+  body:has(#stops) main .check :is(.asks, .verdict) {
+    max-width: 440px;
+    margin-top: 12px;
+    outline: none;
+    font-size: 22px;
+    line-height: 1.35;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .check .tries {
+    margin: 18px 0 14px;
+  }
+  .check .tries button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-color: color-mix(in srgb, var(--ink) 48%, transparent);
+    background: color-mix(in srgb, var(--bg) 50%, transparent);
+    font-size: 16px;
+    color: var(--ink);
+  }
+  .check .proof {
+    margin: 12px 0;
+  }
+  main .check .actions {
+    margin-top: 14px;
+  }
+  main .check .verdict + p {
+    margin-top: 8px;
+  }
+  /* The name and what becomes of it in one line, the advice below. */
+  body .step .check .pairs li:has(p) a {
+    width: auto;
+  }
+  body .step .check .pairs li:has(p) small {
+    order: 0;
+    line-height: inherit;
+  }
+  .check .pairs small.n {
+    color: var(--hot);
+  }
+  .check .actions {
+    gap: 8px 20px;
+  }
+  .check .actions .quiet {
+    margin: 0;
+  }
+  @media (hover: hover) {
+    .strengths a:hover {
+      border-color: var(--ink);
+    }
+    .check .tries button:hover {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .check .quiet:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  @media (pointer: coarse) {
+    .strengths a {
+      min-height: 44px;
+      padding: 0 13px;
+    }
+  }
   .facts dd {
     text-wrap: pretty;
   }
@@ -186,8 +348,34 @@ const certificate = more.filter(([term]) => term === "Certificate" || term === "
       gap: 4px 12px;
       font-size: 15px;
     }
+    /* One row that goes on beyond the edge, as on the pages of the projects. It says by itself what it is. */
+    .facts dt:has(+ .strengths) {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .work .strengths {
+      flex-wrap: nowrap;
+      grid-column: 1 / -1;
+      min-width: 0;
+      margin: 8px calc(-1 * var(--edge)) 0;
+      padding: 0 var(--edge);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .yours {
+      margin-top: 14px;
+    }
+    /* Under each other, as wide as a thumb likes them. */
+    .check .tries {
+      display: grid;
+    }
+    .check .tries button {
+      text-align: left;
+    }
     /* These are tall, and the lit alcove is right behind them. */
-    main .step:is([data-view="storey-2"], [data-view="storey-4"], [data-view="storey-6"]) > div {
+    main
+      .step:is([data-view="storey-2"], [data-view="storey-4"], [data-view="storey-6"], .checking)
+      > div {
       margin: 0 calc(-1 * var(--edge));
       padding: 36px var(--edge) 0;
       background: linear-gradient(#06080a00, #06080ad9 72px);

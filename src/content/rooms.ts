@@ -76,7 +76,7 @@ export const rooms: Room[] = [
     picture: "about",
     title: `About ${profile.name}`,
     to: "about/",
-    tries: [[storeys.fit, `about/#${nameOf(storeys.fit)}`]],
+    tries: [...triesIn("shaft"), [storeys.fit, `about/#${nameOf(storeys.fit)}`]],
   },
 ];
 
