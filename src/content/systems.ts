@@ -63,7 +63,7 @@ const warranty: SystemPage = {
   scenario: {
     name: "Drill: worker outage at 6× load",
     text: "Claims keep completing while jobs wait in the queue. When the workers return, the backlog drains.",
-    action: "Take the workers down",
+    action: "Take workers down",
     load: 6,
     drop: "work",
   },
@@ -294,7 +294,7 @@ const vitachain: SystemPage = {
   scenario: {
     name: "Drill: indexer outage at 5× load",
     text: "The apps keep working while chain events queue up. When the indexer returns, it catches up.",
-    action: "Take the indexer down",
+    action: "Take indexer down",
     load: 5,
     drop: "idx",
   },

@@ -220,6 +220,15 @@
     text-underline-offset: 4px;
   }
 }
+/* Tall phones: the words are taller too, see Scenario.astro. */
+@media (max-width: 860px) and (max-aspect-ratio: 17/20) and (min-height: 761px) {
+  #flat {
+    --below: 442px;
+  }
+  body:not(.reading, .dark) #change {
+    top: calc(100svh - 411px);
+  }
+}
 /* Short phones: every pixel for the boxes, and one line for what a part is made with. */
 @media (max-width: 600px) and (max-height: 760px) {
   #flat {

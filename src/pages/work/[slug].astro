@@ -5,12 +5,12 @@ import { drawingOf } from "../../content/diagram";
 import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
 import type { SystemPage } from "../../content/types";
-import Facts from "../../layouts/Facts.astro";
 import Intro from "../../layouts/Intro.astro";
 import Losses from "../../layouts/Losses.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
 import Stops from "../../layouts/Stops.astro";
+import Tools from "../../layouts/Tools.astro";
 import { nameOf } from "../../app/scene";
 import { placeOf } from "../../hall/buildings";
 import { LOSSES } from "../../content/places";
@@ -49,7 +49,7 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
       [LOSSES, "What if it fails?"],
       ...(notes.length > 0 ? [["try", "Try it, then read why"] as [string, string]] : []),
     ]}
-    next={{ title: next.title, href: `${base}work/${next.slug}/` }}
+    next={{ word: "Next project", title: next.title, href: `${base}work/${next.slug}/` }}
   />
   <section class="live work" id="top" data-system={system.slug} data-place={place}>
     <div>
@@ -57,7 +57,11 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
       <p class="part">{role}</p>
       <p class="lead">{system.summary}</p>
       <Scenario system={system} />
-      <Facts facts={facts} />
+      <Tools system={system} facts={facts} />
+      <p class="ways">
+        <a href={`#${LOSSES}`}>What if it fails?</a>
+        <a href={`${base}work/compare/#${system.slug}`}>Compare projects</a>
+      </p>
     </div>
   </section>
 

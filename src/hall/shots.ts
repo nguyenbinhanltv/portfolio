@@ -160,6 +160,9 @@ const MENU = 88;
 const WORDS: Record<string, number> = { [OPENING]: 276, contact: 280, work: 270, project: 242 };
 /** The least that five lines and a button need, or the first screen of a project, over its bar. */
 const STEP = 332;
+/** Tall phones also show what a project was built with, see Scenario.astro: from which height, and the words then. */
+const TALL = 761;
+const TOOLS = 388;
 /** A table under the system needs more of them, but never more than half of the screen. */
 const TABLE = 398;
 /** Size of an upright system with its labels, in metres. */
@@ -225,10 +228,12 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
       return pose;
     }
     // Step back until the system fits between the menu and the words.
+    const seen = frame.height - (frame.hidden ?? 0);
+    const least = seen < TALL ? STEP : TOOLS;
     const words = table
       ? Math.min(TABLE, frame.height * 0.5)
-      : (WORDS[name] ?? (textBeside ? Math.max(STEP, frame.height * 0.4) : WORDS.project!));
-    const room = frame.height - (frame.hidden ?? 0) - words - MENU;
+      : (WORDS[name] ?? (textBeside ? Math.max(least, frame.height * 0.4) : WORDS.project!));
+    const room = seen - words - MENU;
     const scale = Math.min(room / SYSTEM_TALL, (frame.width - 24) / SYSTEM_WIDE);
     pose.fov = 44;
     pose.look = 3.6;
