@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "astro/zod";
-import { type Entry, featured, grouped, inShort, madeWith, projectSchema } from "./project";
+import { type Entry, featured, framed, grouped, inShort, madeWith, projectSchema } from "./project";
 
 const schema = projectSchema(z.any());
 
@@ -105,4 +105,17 @@ it("finds what was made with a project, but no drafts", () => {
   const all = [entry("bench"), entry("game", made), entry("draft", { ...made, published: false })];
   expect(ids(madeWith(all, "bench"))).toEqual(["game"]);
   expect(madeWith(all, "game")).toEqual([]);
+});
+
+it("opens a game over the page only from an address beside this site", () => {
+  const game = { title: "A Game" };
+  expect(framed(game, "https://a-game.alandev.io.vn/")).toBe("A Game");
+  for (const other of [
+    "https://alandev.io.vn/",
+    "https://example.com/",
+    "https://a-game.alandev.io.vn.example.com/",
+    "https://example.com/?https://a-game.alandev.io.vn/",
+    "http://a-game.alandev.io.vn/",
+  ])
+    expect(framed(game, other), other).toBeUndefined();
 });

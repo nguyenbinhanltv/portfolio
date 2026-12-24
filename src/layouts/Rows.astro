@@ -4,7 +4,7 @@ import type { Entry } from "../content/project";
 import { FORMS } from "../hall/forms/registry";
 import type { FormInfo } from "../hall/forms/types";
 import PlayIcon from "./PlayIcon.astro";
-import { formOf, inShort, lookOf, playOf } from "../content/project";
+import { formOf, framed, inShort, lookOf, playOf } from "../content/project";
 import { updated } from "../content/updated";
 import Pixels from "./Pixels.astro";
 
@@ -69,7 +69,12 @@ const days = await Promise.all(projects.map(({ data }) => updated(data)));
           </a>
         )}
         {play && (
-          <a class="play" href={play} aria-label={`Play ${data.title}`}>
+          <a
+            class="play"
+            href={play}
+            aria-label={`Play ${data.title}`}
+            data-game={framed(data, play)}
+          >
             <PlayIcon />
             Play
           </a>

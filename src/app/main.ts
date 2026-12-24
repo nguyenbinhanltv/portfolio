@@ -1173,10 +1173,12 @@ function setDark(dark: boolean): void {
 /** On a small screen the menu covers everything. */
 const covers = matchMedia("(max-width: 600px), (max-height: 479px)");
 
-/** Nothing is drawn while solid sections or the menu cover the whole screen. */
+/** A game of the Lab is open over the page, see arcade.ts. */
+let playing = false;
+/** Nothing is drawn while solid sections, the menu or a game cover the whole screen. */
 function rest(): void {
   const seen = sections.some((s) => stopOf(s) && s.dataset.seen === "true");
-  if (seen && !(finder.isOpen && covers.matches)) hall?.resume();
+  if (seen && !playing && !(finder.isOpen && covers.matches)) hall?.resume();
   else hall?.pause();
 }
 const covered = new IntersectionObserver((entries) => {
@@ -1676,6 +1678,22 @@ document.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || !(e.target as Element).closest("a[data-card]")) return;
   e.preventDefault();
   openCard();
+});
+/** Where a game opens over the page. Two pictures in 3D are too much for phones: they go to its own page. */
+const roomy = matchMedia("(min-width: 1000px) and (min-height: 560px) and (pointer: fine)");
+document.addEventListener("click", (e) => {
+  const link = (e.target as Element).closest<HTMLAnchorElement>("a[data-game]");
+  if (!link || !roomy.matches || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  import("./arcade").then(
+    ({ play }) =>
+      play(link, (open) => {
+        playing = open;
+        sounding.hush(open);
+        rest();
+      }),
+    () => location.assign(link.href),
+  );
 });
 /** A first message to send comes along shortly before the last section does. */
 const nearEnd = new IntersectionObserver(

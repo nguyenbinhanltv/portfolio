@@ -1,7 +1,7 @@
 ---
 import { getImage, Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
-import { formOf, grouped, madeWith, playOf, STATUS, years } from "../../content/project";
+import { formOf, framed, grouped, madeWith, playOf, STATUS, years } from "../../content/project";
 import { projectPage } from "../../content/schema";
 import { GAITS } from "../../hall/forms/gaits";
 import { FORMS } from "../../hall/forms/registry";
@@ -144,7 +144,11 @@ if (shown) stops.push(["inside", "Inside"]);
           )}
           {links.map(({ label, href }, i) => (
             <>
-              <a class={i === 0 && !draws ? (own ? "cta" : "cta main") : undefined} href={href}>
+              <a
+                class={i === 0 && !draws ? (own ? "cta" : "cta main") : undefined}
+                href={href}
+                data-game={label === "Play" ? framed(project.data, href) : undefined}
+              >
                 {label === "Play" && <PlayIcon />}
                 {label}
               </a>

@@ -159,6 +159,10 @@ export const lookOf = ({ clip, pictures, look }: Pick<Project, "clip" | "picture
 export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>
   links.find(({ label }) => label === "Play")?.href;
 
+/** Its name, if it stands beside this site and lets this site frame it, see app/arcade.ts. */
+export const framed = ({ title }: Pick<Project, "title">, href: string): string | undefined =>
+  /^https:\/\/[\w-]+\.alandev\.io\.vn\//.test(href) ? title : undefined;
+
 export const years = ({ from, to }: Project) => (to ? `${from}–${to}` : String(from));
 
 /** Where its code is, if everyone can read it: "owner/name". */
