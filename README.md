@@ -184,6 +184,10 @@ Every project page has a table of its parts: what catches the loss of each, and 
 - `src/app/parts.ts` is the code behind the rows, the drill, and the button of each step. It asks the page with an event called `break`, and `src/app/main.ts` does it.
 - On upright phones the camera steps back for the table. A section asks for that with `data-view="warranty+table"`.
 
+## Pick a tool
+
+`work/` starts with everything that the projects were built with. A press shows which of them used it and what for, puts those first, and lights the parts in the hall. `#tool=redis` is the address of it, also on the page of a project. `src/content/stack.ts` gathers it from the sentences in `src/content/tools.ts`, so there is nothing to keep up to date by hand. `src/app/stack.ts` is the code behind the buttons.
+
 ## Match a role
 
 `work/match/` reads a job description and shows which of its skills the projects have. The text stays in the browser: the address gets the names of the skills only, `#skills=redis+kafka`.

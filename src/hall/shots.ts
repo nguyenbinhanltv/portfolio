@@ -83,6 +83,7 @@ const POSES: Record<string, Omit<Pose, "pan">> = {
   about: { turn: -24, height: 4.2, back: 11, look: 3.2, fov: 46, shift: 0.17, lift: 0.03 },
   // The list of systems: each stands whole, seen from the gallery.
   work: { turn: 14, height: 3.6, back: 12.6, look: 3.4, fov: 49, shift: 0.17, lift: 0.02 },
+  projects: { turn: 14, height: 3.6, back: 12.6, look: 3.4, fov: 49, shift: 0.17, lift: 0.02 },
   // Back where the visit began, with the system whole again.
   contact: { turn: -8, height: 1.7, back: 12.6, look: 3.7, fov: 50, shift: 0.15, lift: 0.02 },
 };
@@ -165,6 +166,8 @@ const TALL = 761;
 const TOOLS = 388;
 /** A table under the system needs more of them, but never more than half of the screen. */
 const TABLE = 398;
+/** The list of the work: the title, the tools and four projects. The styles in pages/work/index.astro say the same. */
+export const listed = (seen: number) => Math.min(484, seen * 0.6);
 /** Size of an upright system with its labels, in metres. */
 const SYSTEM_TALL = 7.3;
 const SYSTEM_WIDE = 4.5;
@@ -232,7 +235,9 @@ function poseOf(name: string, frame: Frame, textBeside: boolean): Pose {
     const least = seen < TALL ? STEP : TOOLS;
     const words = table
       ? Math.min(TABLE, frame.height * 0.5)
-      : (WORDS[name] ?? (textBeside ? Math.max(least, frame.height * 0.4) : WORDS.project!));
+      : name === "projects"
+        ? listed(seen)
+        : (WORDS[name] ?? (textBeside ? Math.max(least, frame.height * 0.4) : WORDS.project!));
     const room = seen - words - MENU;
     const scale = Math.min(room / SYSTEM_TALL, (frame.width - 24) / SYSTEM_WIDE);
     pose.fov = 44;

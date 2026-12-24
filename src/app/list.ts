@@ -67,7 +67,9 @@ export class ProjectList {
 
   /** Asked for each time: the page that matches a job description takes some out, and sorts them. */
   private get rows(): HTMLElement[] {
-    return [...this.section.querySelectorAll<HTMLElement>(ROW)].filter((row) => !row.hidden);
+    const all = [...this.section.querySelectorAll<HTMLElement>(ROW)];
+    // Scrolling does not lead to what steps back, see stack.ts.
+    return all.filter((row) => !row.hidden && !row.matches(".off"));
   }
 
   /** Only the full list is read by scrolling. The one on the home page fits a screen. */

@@ -1,4 +1,6 @@
 ---
+import { nameOf } from "../app/scene";
+import { toolOf } from "../content/compare";
 import { BUILT, toolsOf } from "../content/tools";
 import type { SystemPage } from "../content/types";
 import { FACTS } from "../content/places";
@@ -21,6 +23,7 @@ const { system, facts } = Astro.props;
             <button
               type="button"
               aria-pressed="false"
+              data-tool={nameOf(toolOf(name).name)}
               data-nodes={nodes.join(" ")}
               data-line={line}
             >
