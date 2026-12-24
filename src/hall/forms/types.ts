@@ -20,6 +20,8 @@ export interface FormInfo {
   knob?: Knob;
   /** Whether visitors can draw a picture for it to stand as, see art.ts. */
   draws?: true;
+  /** Whether visitors can choose how it moves, see gaits.ts. */
+  moves?: true;
 }
 
 /** One way to arrange the dust. Every project in the Lab stands as one of these. */

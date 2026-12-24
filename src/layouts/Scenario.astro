@@ -11,13 +11,14 @@ const { slug, scenario } = Astro.props.system;
 <div class="scenario" id="drill">
   <div class="actions">
     <button
+      class="cta"
       type="button"
       data-break={scenario.drop ? `all ${scenario.drop}` : ""}
       data-load={scenario.load}
     >
       {scenario.action}
     </button>
-    <button type="button" data-flat>
+    <button class="cta" type="button" data-flat>
       See the diagram
     </button>
   </div>

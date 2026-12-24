@@ -1041,7 +1041,7 @@ function mount(): void {
   if (bar)
     void import("./knob").then(({ KnobBar }) => {
       if (!bar.isConnected) return;
-      knob = new KnobBar(bar, (stop) => hall?.turn(stop));
+      knob = new KnobBar(bar, (...to) => hall?.turn(...to));
       showKnob();
     });
   // A reload can land below the work, where no section names a system. The last one passed stands.

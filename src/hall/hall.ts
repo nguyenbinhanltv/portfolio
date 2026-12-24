@@ -1194,8 +1194,12 @@ export class Hall {
     this.lit = parts;
   }
 
-  /** Turns the knob of the form in view to a stop. Without one, the form goes its own way. */
-  turn(stop: number | undefined): void {
+  /**
+   * Turns the knob of the form in view to a stop. Without one, the form goes its own way. `gait` is how
+   * the walking person moves from now on.
+   */
+  turn(stop: number | undefined, gait?: ArrayLike<number>): void {
+    if (gait) this.uniforms.uGait.value.set(gait);
     if (stop !== undefined && this.held !== undefined && stop !== this.held)
       this.workshop.make(false);
     this.held = stop;

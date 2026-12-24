@@ -1,0 +1,124 @@
+/* The pictures of a project over the whole screen. */
+#viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #050709;
+  color: var(--ink);
+  overflow: hidden;
+  /* The words of a page let the hand through to the hall. */
+  pointer-events: auto;
+}
+#viewer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: viewer 0.25s;
+}
+@keyframes viewer {
+  from {
+    opacity: 0;
+  }
+}
+html:has(#viewer[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+#viewer ul {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+#viewer li {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 24px var(--edge) 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+#viewer img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+}
+#viewer > div {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  padding: 16px var(--edge);
+}
+#viewer p {
+  flex: 1;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+#viewer b {
+  margin-right: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#viewer button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid #ffffff52;
+  background: none;
+  color: inherit;
+}
+#viewer button:hover {
+  border-color: var(--ink);
+}
+#viewer button:active {
+  background: #ffffff1f;
+}
+#viewer svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+@media (max-width: 860px), (max-height: 479px) {
+  #viewer li {
+    padding: 0;
+  }
+  #viewer > div {
+    gap: 8px;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  #viewer p {
+    font-size: 16px;
+  }
+}
+/* On a phone held upright the words stand over the buttons, with room for the longest. */
+@media (max-width: 480px) {
+  #viewer > div {
+    flex-wrap: wrap;
+  }
+  #viewer p {
+    flex: 0 0 100%;
+    min-height: 3lh;
+  }
+  #viewer button[name="close"] {
+    margin-left: auto;
+  }
+}

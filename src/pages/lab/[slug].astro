@@ -1,8 +1,9 @@
 ---
-import { Image } from "astro:assets";
+import { getImage, Image } from "astro:assets";
 import { getCollection, type CollectionEntry } from "astro:content";
 import { formOf, grouped, STATUS, years } from "../../content/project";
 import { projectPage } from "../../content/schema";
+import { GAITS } from "../../hall/forms/gaits";
 import { FORMS } from "../../hall/forms/registry";
 import type { FormInfo } from "../../hall/forms/types";
 import Board from "../../layouts/Board.astro";
@@ -37,11 +38,15 @@ const facts: [string, string][] = [
   ["Built with", built.join(", ")],
 ];
 const form = formOf(project.data);
-const { knob, draws }: FormInfo = FORMS[form];
+const { knob, draws, moves }: FormInfo = FORMS[form];
 if (credit) facts.push(["Credit", credit]);
 const base = import.meta.env.BASE_URL;
-/** Pixels under the picture on phones: the title, three lines, the buttons and the row of pictures. */
-const WORDS_WITH_PICTURES = 372;
+/** Pixels under the picture on phones: the title, three lines, the buttons and a row under them. */
+const WORDS_WITH_A_ROW = 372;
+/** Each picture as large as it is. Where nothing opens it over the page, its link leads there. */
+const large = await Promise.all(
+  pictures.map(async ({ file }) => (await getImage({ src: file, width: file.width })).src),
+);
 const shown = !!clip || pictures.length > 0;
 const stops: [id: string, name: string][] = [
   ["top", "Overview"],
@@ -75,7 +80,7 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
-    data-words={pictures.length > 0 ? WORDS_WITH_PICTURES : undefined}
+    data-words={pictures.length > 0 || moves ? WORDS_WITH_A_ROW : undefined}
   >
     <div>
       <h1>{title}</h1>
@@ -99,12 +104,21 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
         <ul class="shots" aria-label="Pictures">
           {pictures.map(({ file, alt }, i) => (
             <li>
-              <a href={`#picture-${i + 1}`}>
+              <a href={large[i]} data-astro-reload>
                 <Image src={file} {alt} width={320} loading="eager" />
               </a>
             </li>
           ))}
         </ul>
+      )}
+      {moves && (
+        <div class="tries" id="moves" role="group" aria-label="How the figure moves">
+          {Object.keys(GAITS).map((name) => (
+            <button type="button" aria-pressed={name === "Walk" ? "true" : "false"}>
+              {name}
+            </button>
+          ))}
+        </div>
       )}
       {draws && <Board />}
       <Facts facts={facts} />
@@ -162,17 +176,24 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
             preload="none"
           />
         )}
-        {pictures.map(({ file, alt }, i) => (
-          <figure id={`picture-${i + 1}`}>
-            <Image
-              src={file}
-              alt={alt}
-              widths={[640, 1100, 1600]}
-              sizes="(max-width: 860px) 94vw, 62vw"
-            />
-            <figcaption aria-hidden="true">{alt}</figcaption>
-          </figure>
-        ))}
+        {pictures.length > 0 && (
+          <ul class="frames">
+            {pictures.map(({ file, alt }, i) => (
+              <li id={`picture-${i + 1}`}>
+                <a href={large[i]} data-astro-reload>
+                  <Image
+                    src={file}
+                    alt={alt}
+                    widths={[640, 1100, file.width]}
+                    sizes={
+                      i === 0 ? "(max-width: 860px) 94vw, 42vw" : "(max-width: 860px) 47vw, 20vw"
+                    }
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )}
@@ -220,6 +241,32 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       </div>
     </section>
   )}
+  {pictures.length > 0 && (
+    <dialog id="viewer" aria-label={`Pictures of ${title}`}>
+      <ul tabindex="-1" />
+      <div>
+        <p aria-live="polite">
+          <b />
+          <span />
+        </p>
+        <button name="back" type="button" aria-label="Previous picture">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M20 12H4m6-6-6 6 6 6" />
+          </svg>
+        </button>
+        <button name="on" type="button" aria-label="Next picture" autofocus>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
+        </button>
+        <button name="close" type="button" aria-label="Close">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5.5 5.5l13 13m0-13l-13 13" />
+          </svg>
+        </button>
+      </div>
+    </dialog>
+  )}
 </Page>
 <style>
   .actions .cta {
@@ -256,20 +303,75 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
       padding-top: calc(100svh - 360px);
     }
   }
-  figure {
-    margin: 0;
+  /* One picture large, the others beside it, all in one screen. */
+  .frames {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 8px;
+  }
+  .frames li {
     scroll-margin-top: 84px;
   }
-  figcaption {
-    margin-top: 6px;
-    font-size: 15px;
-    line-height: 22px;
-    color: var(--soft);
-    text-wrap: pretty;
+  .frames li:first-child {
+    grid-row: span 2;
+  }
+  .frames li:only-child {
+    grid-column: span 2;
+  }
+  .frames a {
+    position: relative;
+    display: block;
+    height: 100%;
+    pointer-events: auto;
+    outline: 1px solid #ffffff29;
+    overflow: clip;
+  }
+  .frames a:is(:hover, :focus-visible) {
+    outline: 2px solid var(--ink);
+  }
+  .frames img {
+    height: 100%;
+    max-height: none;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: center;
+  }
+  @media (max-width: 860px) and (min-height: 480px) {
+    .frames {
+      grid-template-columns: 1fr 1fr;
+    }
+    .frames li:first-child {
+      grid-area: span 1 / span 2;
+    }
+  }
+  #moves {
+    margin-top: 16px;
+  }
+  #moves button {
+    min-height: 44px;
+    padding: 0 16px;
+    background: #07090bcc;
+    font-size: 17px;
+  }
+  @media (max-height: 479px) {
+    #moves button {
+      padding: 0 11px;
+      font-size: 16px;
+    }
+  }
+  /* Without a hall there is a photograph, and nobody to move. */
+  :global(body:has(#hall[style*="url"])) #moves {
+    display: none;
+  }
+  @media (scripting: none) {
+    #moves {
+      display: none;
+    }
   }
 </style>
 <script>
   import "../../app/clips";
+  import "../../app/viewer";
 </script>
 <style is:global>
   @media (max-width: 860px), (max-height: 479px) {
