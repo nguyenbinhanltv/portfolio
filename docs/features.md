@@ -131,6 +131,10 @@ what the pages say already, so a new system appears there by itself. It needs a 
 
 The first screen of the same page names what I am good at. Each name leads to the step of a project that shows it (`src/content/strengths.ts`), and a test checks that the step is there and says so.
 
+## The career
+
+`/about/career/` goes down the shaft with one storey for every job, the latest on top. `src/content/career.ts` holds them. The tests stop a gap between two jobs, a date that another page contradicts, and a project that belongs to no job. There is a storey for five jobs, so a sixth needs a look at the page first.
+
 ## One page about the person
 
 `/about/summary/` has the role, the projects, own projects and strengths on one sheet, for the file of somebody who hires. "Print or PDF" fits it on one side of A4 or Letter, "Copy as text" gives the same as plain text, and phones can share it. The search finds it under "CV" and "resume".

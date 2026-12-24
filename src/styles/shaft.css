@@ -1,0 +1,82 @@
+/* The two pages about me: words beside the shaft, or below it. */
+/* The build may put it before or after site.css, so each rule has to win by what it names. */
+.work .actions .cta {
+  text-decoration: none;
+}
+.step > div > a.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 18px;
+  text-decoration: none;
+}
+/*
+ * On phones the alcove ends well above the middle of the screen, unlike the system of a project page. So
+ * the words start sooner, and what somebody who hires asks first stands on the first screen.
+ */
+@media (max-width: 860px) and (max-aspect-ratio: 17/20) {
+  body .work[data-view="storey-1"] {
+    padding-top: max(36svh, 100svh - 520px);
+  }
+  /* These have many words, and the lit alcove is right behind them. */
+  main .step:is(.tall, .checking) > div {
+    margin: 0 calc(-1 * var(--edge));
+    padding: 36px var(--edge) 0;
+    background: linear-gradient(#06080a00, #06080ad9 72px);
+  }
+}
+/* In low windows the heading stands close to the menu, so the shade of the menu ends sooner. */
+@media (min-width: 861px) and (min-height: 480px) {
+  .reading:not(.covered):has([data-view="storey-1"]) nav::before {
+    inset: 0 0 -20px;
+  }
+  body .work[data-view="storey-1"] h1 {
+    white-space: nowrap;
+  }
+}
+/* On a phone on its side the lit alcove is right behind the menu. */
+@media (max-height: 479px) {
+  body:has(.work[data-view="storey-1"]) nav::before {
+    right: 0;
+    width: auto;
+    mask-image: none;
+  }
+}
+.pairs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.pairs small {
+  font-size: 15px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+/* Stops.astro names the paragraphs of low windows with an id. */
+body:has(#stops) main .step .pairs p {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+/* Short rows on phones: the name, and below it the part and the time. */
+@media (max-width: 860px) and (max-aspect-ratio: 17/20), (max-height: 479px) {
+  .step .pairs li:has(p) {
+    padding: 4px 0 8px;
+  }
+  .step .pairs li:has(p) a {
+    width: 100%;
+  }
+  .step .pairs li:has(p) small {
+    order: 1;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  body:has(#stops) main .step .pairs p {
+    width: auto;
+    font-size: 14px;
+    line-height: 22px;
+  }
+}

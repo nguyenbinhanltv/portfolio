@@ -3,6 +3,7 @@ import { nameOf } from "../app/scene";
 import factsPart from "../layouts/Facts.astro?raw";
 import drillPart from "../layouts/Scenario.astro?raw";
 import { DRILL, FACTS, placesOf } from "./places";
+import { career, idOf } from "./career";
 import { experience, facts, more, storeys } from "./profile";
 import { systems } from "./systems";
 
@@ -40,6 +41,7 @@ describe("the places of the site", () => {
     expect(groups[2]!.places.map((p) => p.to)).toEqual([
       "map/",
       "about/",
+      "about/career/",
       "about/summary/",
       "#contact",
     ]);
@@ -71,7 +73,7 @@ describe("the places of the site", () => {
     const parts = new Set(
       [...systems.flatMap((s) => s.steps.map((x) => x.name)), ...Object.values(storeys), "A step"]
         .map(nameOf)
-        .concat(FACTS, DRILL),
+        .concat(FACTS, DRILL, ...career.map(idOf)),
     );
     for (const { says } of all) for (const [, , at] of says) if (at) expect(parts).toContain(at);
     expect(factsPart).toContain(`id="${FACTS}"`);

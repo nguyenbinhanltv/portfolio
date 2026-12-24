@@ -7,7 +7,7 @@ import "../../styles/paper.css";
 
 const base = import.meta.env.BASE_URL;
 const summary = summaryOf(await getCollection("lab"));
-const { name, headline, facts, work, own, strengths, links } = summary;
+const { name, headline, facts, work, before, own, strengths, links } = summary;
 const site = new URL(base, Astro.site ?? Astro.url);
 ---
 
@@ -64,6 +64,22 @@ const site = new URL(base, Astro.site ?? Astro.url);
               <p class="part">{part}</p>
               <p>{text}</p>
               <p class="built">{built}</p>
+            </li>
+          ))}
+        </ul>
+        <h2>Before</h2>
+        <ul class="jobs">
+          {before.map(({ title, when, part, text, built }) => (
+            <li>
+              <h3>
+                <span>
+                  {title}, <span class="part">{part.toLowerCase()}</span>
+                </span>
+                <small>{when}</small>
+              </h3>
+              <p>
+                {text} <span class="built">{built}</span>
+              </p>
             </li>
           ))}
         </ul>

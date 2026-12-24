@@ -3,6 +3,7 @@
  * made from it. It is built from the content of the pages, so it never says more than they do.
  */
 import { nameOf } from "../app/scene";
+import { CAREER, career, idOf } from "./career";
 import { type Note, published } from "./note";
 import { experience, facts, more, profile, storeys, SUMMARY } from "./profile";
 import { type Entry, grouped } from "./project";
@@ -128,6 +129,16 @@ export const placesOf = (projects: Entry[], notes: Note[]): Group[] => [
             STOREY[name] ?? REST,
           ]),
         ],
+      },
+      {
+        to: CAREER,
+        title: "Career",
+        tag: "Since 2020",
+        quiet: true,
+        says: career.flatMap((job): Place["says"] => [
+          [job.name, job.text, idOf(job)],
+          ...(job.built ? [["Built with", job.built, idOf(job)] as Place["says"][number]] : []),
+        ]),
       },
       {
         to: SUMMARY,

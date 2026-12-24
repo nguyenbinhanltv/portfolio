@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import { CAREER } from "../content/career";
 import { experience, profile, SUMMARY, years } from "../content/profile";
 import { homePage } from "../content/schema";
 import { featured, formOf, grouped } from "../content/project";
@@ -102,6 +103,7 @@ const more = grouped(projects).flatMap(([, group]) => group).length > chosen.len
         <a href={`${base}about/`} data-astro-prefetch="viewport">
           More about me
         </a>
+        <a href={base + CAREER}>Career</a>
         <a href={base + SUMMARY}>One-page summary</a>
       </p>
     </div>

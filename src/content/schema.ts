@@ -2,7 +2,8 @@
  * What a page is about, in the vocabulary of schema.org, for search engines and AI assistants. All of
  * it is made from the content of the site, so it never says more than a reader can see.
  */
-import { credential, experience, profile } from "./profile";
+import { CAREER } from "./career";
+import { credential, education, experience, profile } from "./profile";
 import type { Note } from "./note";
 import type { Project } from "./project";
 import type { SystemPage } from "./types";
@@ -37,6 +38,7 @@ export const person = (home: Home): Thing => ({
   },
   worksFor: { "@type": "Organization", name: experience[0]![0] },
   affiliation: { "@type": "Organization", name: experience[1]![0] },
+  alumniOf: { "@type": "CollegeOrUniversity", name: education.by },
   hasCredential: {
     "@type": "EducationalOccupationalCredential",
     name: credential.name,
@@ -77,6 +79,18 @@ export const profilePage = (home: Home, changed?: string): Thing[] => [
   },
   person(home),
   trail(home, ["About", "about/"]),
+];
+
+export const careerPage = (home: Home): Thing[] => [
+  {
+    "@type": "WebPage",
+    url: home + CAREER,
+    name: `Career of ${profile.name}`,
+    inLanguage: "en",
+    about: { "@id": id(home, "person") },
+  },
+  person(home),
+  trail(home, ["About", "about/"], ["Career", CAREER]),
 ];
 
 export const systemPage = (home: Home, system: SystemPage): Thing[] => [
