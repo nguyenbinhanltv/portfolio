@@ -1,0 +1,1 @@
+const e=[-1.28,.98],t=[-1.62,1.3];export{t as n,e as t};

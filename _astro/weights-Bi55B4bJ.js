@@ -1,0 +1,1 @@
+const e={high:3.8,arm:1.7,floor:1.96,pan:.7,tilt:.3},t={beam:1,left:2,right:6};export{e as n,t};

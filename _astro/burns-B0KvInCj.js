@@ -1,0 +1,1 @@
+const e=[`Mountain Dusk`,`Moonlit Pond`,`Flash Cut`,`Master's Name`],t={kept:1,first:2,blade:6,master:7},n={y:2.22,z:-.2,radius:2.02,apart:22.5*Math.PI/180},r=e=>{let t=(e-3)*n.apart;return[Math.sin(t)*n.radius,n.y+Math.cos(t)*n.radius,n.z]};r(3);export{r as i,e as n,n as r,t};

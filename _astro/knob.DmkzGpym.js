@@ -1,1 +1,0 @@
-var e=e=>e&&!e.plays?1:0;function t(t,n,r,i){return n?n.plays?r===void 0?(t+i/n.plays)%1:(t+((r/n.stops.length-t+1.5)%1-.5)*(1-Math.exp(-i*14))+1)%1:t+((r===void 0?e(n):r/(n.stops.length-1))-t)*(1-Math.exp(-i*5)):0}var n=(e,{stops:t,plays:n})=>n?Math.round(e*t.length)%t.length:Math.round(e*(t.length-1));export{n,t as r,e as t};
