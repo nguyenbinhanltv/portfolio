@@ -46,6 +46,7 @@ import { openAhead } from "./ahead";
 import { Finder } from "./finder";
 import type { KnobBar } from "./knob";
 import type { ProjectList } from "./list";
+import type { Meeting } from "./meet";
 import { litBy } from "./lit";
 import { markOf } from "./mark";
 import { Pour } from "./pour";
@@ -276,6 +277,10 @@ function press(id: string | undefined, y?: number): void {
   } else if (isQueue(id)) reconnect(id);
   else strike(id, y);
   if (id) teller.learned();
+  pressed = traced;
+  meeting?.close();
+  // A finger has left already.
+  if (touch) trace(undefined);
   if (id && !isStart(id)) record();
   readout();
 }
@@ -480,8 +485,60 @@ function trace(id: string | undefined): void {
   traced = id;
   near = id && world ? neighbours(world.def, id) : new Set();
   hall?.trace(id);
+  introduce();
   canvas.style.cursor = id ? "pointer" : "";
   readout();
+}
+
+/** The part that somebody points at says what it is. Its words come with the first move of a hand. */
+let meeting: Meeting | undefined;
+let meetings: Promise<void> | undefined;
+/** The part that was pressed. It has said enough until somebody points at it again. */
+let pressed: string | undefined;
+function openMeetings(): void {
+  meetings ??= Promise.all([
+    import("./meet"),
+    fetch(`${import.meta.env.BASE_URL}parts.json`).then((r) => r.json()),
+  ])
+    .then(([{ Meeting }, all]) => {
+      meeting = new Meeting(stage, all, touch);
+      describeNames();
+      introduce();
+    })
+    .catch((error) => {
+      console.warn("The parts have nothing to say.", error);
+      // The next hand asks again.
+      meetings = undefined;
+    });
+}
+for (const hand of ["pointerover", "focusin"]) document.addEventListener(hand, openMeetings);
+
+/** Only a part that works as it was built. Otherwise its name says what is wrong, which matters more. */
+function introducible(id: string | undefined): id is string {
+  if (!id || !world || !hall || act || replay || hall.riding || labels.inert) return false;
+  if (document.body.matches(".flat, .dark")) return false;
+  const s = world.nodes[id]!;
+  const well = s.down <= 0 && running(s) >= s.instances && s.strain <= 0.2;
+  return well && !s.bypassed && !s.breaker && !s.backoff;
+}
+function nameBox(id: string): Box | undefined {
+  const i = world!.def.nodes.findIndex((n) => n.id === id);
+  const [at, size] = [namePlaces[i], nameSizes[i]];
+  if (!at || !size) return undefined;
+  const top = at.y + size.above;
+  return {
+    left: at.x - size.wide / 2,
+    right: at.x + size.wide / 2,
+    top,
+    bottom: top + size.tall,
+  };
+}
+function introduce(): void {
+  if (traced !== pressed) pressed = undefined;
+  const box = traced !== pressed && introducible(traced) ? nameBox(traced) : undefined;
+  if (!box) return meeting?.close();
+  measureWords();
+  meeting?.show(world!.def.slug, traced!, box, hall!.topOf(traced!), texts, lowest);
 }
 
 /** The queue whose waiting calls a pointer event means. */
@@ -527,6 +584,8 @@ function visit(slug: string): void {
   if (to !== location.pathname) void navigate(to);
 }
 
+/** Where the hall has put the names. */
+let namePlaces: { x: number; y: number }[] = [];
 /** What the hall needs to know to keep names apart. Read only when a text has changed. */
 const nameSizes: { text: string; wide: number; tall: number; above: number }[] = [];
 const words = document.createRange();
@@ -561,17 +620,27 @@ function drawLabels(def: SystemDef): void {
       button.type = "button";
       button.dataset.id = n.id;
       button.append(n.label, document.createElement("small"));
-      button.ariaDescription =
-        n.kind === "client" || n.kind === "device"
-          ? "Hold to send more and more requests"
-          : opens(n.kind)
-            ? "Hold to look inside"
-            : n.kind === "queue"
-              ? "Hold to look inside, or to let fewer calls retry"
-              : null;
       return button;
     }),
   );
+  describeNames();
+}
+/** For whoever listens to the page: what a part is, once that is known, and what holding it does. */
+function describeNames(): void {
+  if (!world) return;
+  const { slug, nodes } = world.def;
+  nodes.forEach(({ id, kind }, i) => {
+    const hold =
+      kind === "client" || kind === "device"
+        ? "Hold to send more and more requests"
+        : opens(kind)
+          ? "Hold to look inside"
+          : kind === "queue"
+            ? "Hold to look inside, or to let fewer calls retry"
+            : "";
+    const button = labels.children[i];
+    if (button) button.ariaDescription = meeting?.tell(slug, id) || hold;
+  });
 }
 
 /**
@@ -649,6 +718,8 @@ function readout(onPaper = false): void {
   const turnedAway = 1 - (world.share ?? 1);
   /** On a phone nothing hovers, so what lies on the water says at once what can be done. */
   const offered = (id: string) => traced === id || (touch && !onPaper);
+  /** Its card says the same, and more. */
+  const hinted = (id: string) => traced === id && !meeting?.open;
   const doored = (id: string) => def.links.some((l, i) => l.from === id && world!.doors[i]);
   def.nodes.forEach((n, i) => {
     const button = labels.children[i] as HTMLButtonElement;
@@ -727,12 +798,12 @@ function readout(onPaper = false): void {
     else if (doored(n.id) && turnedAway > 0.005)
       note = `${Math.round(turnedAway * 100)}% turned away`;
     else if (hall?.pouring === n.id) note = `${controls.load}×`;
-    else if (traced === n.id && isStart(n.id))
+    else if (hinted(n.id) && isStart(n.id))
       note = rode && !poured ? "hold for a crowd" : "follow a request";
-    else if (traced === n.id && n.kind === "queue") note = "bypass it";
+    else if (hinted(n.id) && n.kind === "queue") note = "bypass it";
     else if (s.standby > 0)
       note = s.lag > BEHIND ? `standby, ${s.lag.toFixed(1)} s missing` : "on the standby";
-    else if (traced === n.id && opens(n.kind) && !looked) note = "hold to look in";
+    else if (hinted(n.id) && opens(n.kind) && !looked) note = "hold to look in";
     else if (traced === n.id && n.kind === "store" && s.lag > BEHIND)
       note = `standby ${s.lag.toFixed(1)} s behind`;
     else if (n.kind === "queue" && jobs > 2) note = `${jobs} waiting`;
@@ -1236,11 +1307,17 @@ async function openHall(): Promise<void> {
       onLabels(points, visible) {
         // Reads places on the page, so it comes before anything is written.
         if (hall) lightTitles(hall.shining);
+        namePlaces = points;
         points.forEach(({ x, y }, i) => {
           const style = (labels.children[i] as HTMLElement).style;
           style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`;
           style.visibility = visible ? "visible" : "hidden";
         });
+        if (meeting?.open) {
+          const box = visible && introducible(traced) && nameBox(traced);
+          if (box) meeting.move(box);
+          else meeting.close();
+        }
         if (otherButton.hidden || !hall) return;
         const { shore, comparing } = hall;
         const names = points.map(({ x, y }, i): Box => {
@@ -1403,7 +1480,13 @@ for (const surface of [labels, canvas])
     const plinth = plinthOf(e);
     if (plinth) visit(plinth);
     else if (knot) pinch(knot);
-    else press(nodeOf(e), surface === canvas ? e.clientY : undefined);
+    else {
+      const id = nodeOf(e);
+      // Nothing hovers under a finger, so the first tap on a name asks, and the second one presses.
+      if (touch && surface === labels && !(meeting?.open && traced === id) && introducible(id))
+        return trace(id);
+      press(id, surface === canvas ? e.clientY : undefined);
+    }
   });
 // A finger has no hover: it would leave the light on after the tap.
 document.addEventListener("pointermove", (e) => {
@@ -1418,7 +1501,10 @@ document.addEventListener("pointermove", (e) => {
 });
 document.documentElement.addEventListener(
   "pointerleave",
-  () => (trace(undefined), reach(undefined)),
+  // A finger leaves after every tap, and the name that it asked goes on speaking.
+  (e) => {
+    if (e.pointerType !== "touch") (trace(undefined), reach(undefined));
+  },
 );
 document.addEventListener("click", (e) => {
   const plinth = e.target !== canvas && plinthOf(e);
