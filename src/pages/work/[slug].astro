@@ -5,8 +5,10 @@ import { drawingOf } from "../../content/diagram";
 import { systemPage } from "../../content/schema";
 import { systems } from "../../content/systems";
 import type { SystemPage } from "../../content/types";
+import Follow from "../../layouts/Follow.astro";
 import Intro from "../../layouts/Intro.astro";
 import Losses from "../../layouts/Losses.astro";
+import Named from "../../layouts/Named.astro";
 import Page from "../../layouts/Page.astro";
 import Scenario from "../../layouts/Scenario.astro";
 import Stops from "../../layouts/Stops.astro";
@@ -56,9 +58,13 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
       <h1>{system.title}</h1>
       <p class="part">{role}</p>
       <p class="lead">{system.summary}</p>
+      <Follow system={system} />
       <Scenario system={system} />
       <Tools system={system} facts={facts} />
       <p class="ways">
+        <button type="button" data-flat>
+          See the diagram
+        </button>
         <a href={`#${LOSSES}`}>What if it fails?</a>
         <a href={`${base}work/compare/#${system.slug}`}>Compare projects</a>
       </p>
@@ -75,7 +81,9 @@ const notes = published(await getCollection("notes")).filter((n) => n.data.syste
     >
       <div>
         <h2>{step.name}</h2>
-        <p>{step.text}</p>
+        <p>
+          <Named text={step.text} />
+        </p>
         <button type="button" class="cta" data-break={step.breaks.join(" ")}>
           {step.action}
         </button>

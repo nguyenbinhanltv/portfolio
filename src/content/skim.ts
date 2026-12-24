@@ -1,0 +1,40 @@
+/** What somebody looks for who skims a page: the names of tools and services in its sentences. */
+const NAMES = [
+  "Bitbucket Pipelines",
+  "Spring Boot",
+  "AWS EKS",
+  "AWS SNS",
+  "Sakura VPS",
+  "Socket.IO",
+  "CloudWatch",
+  "CloudFront",
+  "PostgreSQL",
+  "RabbitMQ",
+  "Kubernetes",
+  "Ethereum",
+  "Next.js",
+  "Node.js",
+  "Flutter",
+  "Angular",
+  "Laravel",
+  "Polygon",
+  "ZaloPay",
+  "Grafana",
+  "BullMQ",
+  "NestJS",
+  "ArgoCD",
+  "Solana",
+  "MySQL",
+  "VNPay",
+  "React",
+  "Redis",
+  "MoMo",
+  "MQTT",
+  "CASL",
+  "Vue",
+  "S3",
+];
+const named = new RegExp(`\\b(${NAMES.map((n) => n.replace(".", "\\.")).join("|")})\\b`);
+
+/** The sentence in pieces. Every second one is a name. */
+export const skimmed = (text: string): string[] => text.split(named);

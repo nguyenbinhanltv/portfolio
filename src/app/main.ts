@@ -981,8 +981,11 @@ function follow(): void {
 }
 
 /** Lights the parts of the system that a section, or a row of a list, speaks of. */
-const lightUp = ({ dataset }: HTMLElement) =>
+function lightUp({ dataset }: HTMLElement): void {
   shine(dataset.focus?.split(" ").filter(Boolean) ?? []);
+  // One piece of work on its way, see follow.ts.
+  hall?.carry(dataset.way?.split(" "));
+}
 function shine(ids: string[]): void {
   focus = ids;
   hall?.focusOn(ids);

@@ -144,6 +144,17 @@ what the pages say already, so a new system appears there by itself. It needs a 
 - `src/content/summary.ts` makes it from the content of the other pages, so there is nothing to keep up to date. The tests check that it says nothing else, and that no email address or phone number is in it.
 - `src/styles/paper.css` is what every printed page has in common. Give the section the class `paper`.
 
+## Follow a claim
+
+The first button of every project page follows one piece of work through the system: a claim, a booking, a
+rental or a reward. Six sentences say what each part does with it, the parts light up one after the other,
+and a light goes from one to the next. `/work/warranty/#follow` starts it.
+
+- `src/content/follow.ts` holds the ways and the sentences. `follow.test.ts` keeps every way on the lines of
+  the system, and every name to what the page says.
+- `src/app/follow.ts` turns the pages. It lights the hall through the section, as the tools do.
+- `src/content/skim.ts` lists the names of tools that stand out in the sentences of a page.
+
 ## The diagram
 
 "See the diagram" on a project page turns the hall into a plain drawing: boxes, lines, what each part is made with, and which lines a visitor waits for. The boxes are the same buttons that name the shapes in the hall, so a press does the same in both, and the boxes say how the running system is doing. Without WebGL the page starts with it. `/work/warranty/#diagram` opens it.

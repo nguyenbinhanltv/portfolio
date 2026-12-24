@@ -1,0 +1,10 @@
+---
+import { skimmed } from "../content/skim";
+interface Props {
+  text: string;
+}
+const pieces = skimmed(Astro.props.text);
+---
+
+{/* The names of tools stand out, for whoever skims. */}
+{pieces.map((piece, i) => (i % 2 ? <b class="named">{piece}</b> : piece))}

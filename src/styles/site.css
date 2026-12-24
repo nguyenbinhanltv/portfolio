@@ -1001,6 +1001,25 @@ main {
   font-size: 18px;
   white-space: nowrap;
 }
+/* The one thing to do first. */
+.cta.main {
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+}
+.main .go {
+  margin: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.main .go svg {
+  margin-left: 8px;
+}
+/* Names of tools in a sentence. */
+.named {
+  font-weight: 500;
+  color: var(--ink);
+}
 /* The way in stands in the row of the button that breaks things, and before it. */
 .slide .cta {
   display: inline-flex;

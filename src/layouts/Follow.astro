@@ -1,0 +1,200 @@
+---
+import { journeys, partsOf } from "../content/follow";
+import { LOSSES } from "../content/places";
+import type { SystemPage } from "../content/types";
+import Named from "./Named.astro";
+
+interface Props {
+  system: SystemPage;
+}
+const { system } = Astro.props;
+const { name, stages } = journeys[system.slug]!;
+const label = (id: string) => system.nodes.find((n) => n.id === id)!.label;
+---
+
+{/* One piece of work on its way through the system. It takes the place of the facts, see follow.ts. */}
+<div class="trail" role="group" aria-label={name}>
+  <ol>
+    {stages.map((stage, i) => (
+      <li
+        data-way={stage.way.join(" ")}
+        data-parts={partsOf(stages, i).join(" ")}
+        data-name={label(partsOf(stages, i)[0]!)}
+      >
+        <p class="stop">
+          {partsOf(stages, i).map(label).join(", ")}
+          <span>
+            {i + 1} of {stages.length}
+          </span>
+        </p>
+        <p>
+          <Named text={stage.says} />
+        </p>
+      </li>
+    ))}
+  </ol>
+  <p class="unseen" role="status"></p>
+  <div class="actions">
+    <button type="button" class="cta main" data-go="1">
+      <span class="go">
+        Next<span class="to"></span>
+        <svg viewBox="0 0 16 10" aria-hidden="true">
+          <path d="M0 5h15M11 1l4 4-4 4"></path>
+        </svg>
+      </span>
+    </button>
+    <a class="cta main" href={`#${LOSSES}`}>
+      What if it fails?
+    </a>
+    <button type="button" class="back-one" data-go="-1" aria-label="Back">
+      <svg viewBox="0 0 16 10" aria-hidden="true">
+        <path d="M16 5H1M5 1 1 5l4 4"></path>
+      </svg>
+    </button>
+    <button type="button" data-go="0" aria-label="Close">
+      <svg viewBox="0 0 14 14" aria-hidden="true">
+        <path d="m2 2 10 10M12 2 2 12"></path>
+      </svg>
+    </button>
+  </div>
+</div>
+<script>
+  import "../app/follow";
+</script>
+<style is:global>
+  /* The build may put these before or after site.css, so each rule has to win by what it names. */
+  .work .trail,
+  .work.following > div > :not(h1, .trail),
+  .trail:not(.last) a,
+  .trail.last [data-go="1"] {
+    display: none;
+  }
+  .work.following .trail {
+    display: block;
+    margin-top: 20px;
+  }
+  /* All of them in one place, so that nothing below moves from one to the next. */
+  .trail ol {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .trail li {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .trail li.on {
+    visibility: visible;
+    animation: stop 0.5s;
+  }
+  @keyframes stop {
+    from {
+      opacity: 0;
+    }
+  }
+  .trail p {
+    /* The shapes come closer to the words as more of them light up. */
+    max-width: min(420px, 32vw);
+    font-size: 21px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .trail .stop {
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--hot);
+  }
+  .trail .stop span {
+    margin-left: 8px;
+    font-weight: 400;
+    color: var(--dim);
+  }
+  .trail .actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 16px;
+  }
+  .trail .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 1 222px;
+    padding: 0 12px;
+    min-height: 44px;
+  }
+  .trail [aria-label] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+  }
+  .trail [aria-label] svg {
+    width: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+  .trail [aria-label]:disabled {
+    color: color-mix(in srgb, var(--dim) 45%, var(--bg));
+    cursor: default;
+  }
+  @media (hover: hover) {
+    .trail [aria-label]:not(:disabled):hover {
+      color: var(--hot);
+    }
+  }
+  /* Where the work is now. */
+  .drilling #labels [data-here] {
+    color: var(--hot);
+  }
+  @media (max-width: 860px), (max-height: 479px) {
+    .work.following .trail {
+      margin-top: 12px;
+    }
+    .trail p {
+      max-width: none;
+      font-size: 18px;
+    }
+    .trail .stop {
+      font-size: 16px;
+    }
+    .trail .actions {
+      margin-top: 12px;
+    }
+  }
+  @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+    .trail p,
+    .trail .stop {
+      font-size: 16px;
+    }
+    .trail .cta {
+      flex: none;
+    }
+    .trail .to {
+      display: none;
+    }
+  }
+  @media (max-width: 359px) {
+    .trail p {
+      font-size: 16px;
+    }
+    .trail .cta {
+      padding: 0 8px;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .trail li.on {
+      animation: none;
+    }
+  }
+</style>
