@@ -13,7 +13,7 @@ const FALLS = 0.35;
 /** Light is faster than sound: seconds from the lightning to its thunder. */
 const THUNDER = 0.55;
 
-/** How loud each signal is on its own, set by measuring them, see README. */
+/** How loud each signal is on its own, set by measuring them, see docs/hall.md. */
 const LEVEL = {
   note: 0.0095,
   hum: 0.006,

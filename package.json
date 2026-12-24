@@ -2,6 +2,25 @@
   "name": "portfolio",
   "type": "module",
   "version": "0.1.0",
+  "description": "Portfolio of An Nguyen, solution architect: live system simulations in a 3D hall you can load, break and repair.",
+  "license": "MIT",
+  "author": "An Nguyen (https://alandev.io.vn)",
+  "homepage": "https://alandev.io.vn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nguyenbinhanltv/portfolio.git"
+  },
+  "bugs": "https://github.com/nguyenbinhanltv/portfolio/issues",
+  "keywords": [
+    "portfolio",
+    "solution-architecture",
+    "simulation",
+    "resilience",
+    "threejs",
+    "webgl2",
+    "astro",
+    "typescript"
+  ],
   "private": true,
   "packageManager": "pnpm@10.15.0",
   "engines": {
