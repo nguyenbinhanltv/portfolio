@@ -122,9 +122,15 @@ brings the summary back.
 ## The work, by problem
 
 `work/problems/` lists what the platforms had to cope with, and what solved it. `src/content/problems.ts`
-names the project and the step for each. The row in hand lights the parts that solve it, and the hall says
-their names. A row leads to the step, or plays the drill of the project if it names no step. The search
+names the project and the step for each. The problem in hand lights the parts that solve it, and the hall says
+their names. Its button leads to the step, or plays the drill of the project if it names no step. The search
 finds problems too. `src/content/problems.test.ts` fails if an answer says something that the step does not.
+
+A problem with a `trial` has two buttons, for example "Without RabbitMQ" and "With RabbitMQ". Each plays the
+same trouble in the hall for 14 seconds, on a system that nobody has touched, and counts along. The numbers on
+the buttons come from the same simulation when the site is built, so they are what the hall arrives at. Only
+one thing may differ between the two, a queue that is left out or the autoscaling, and a test holds them to it.
+`/work/problems/#traffic-peaks` opens a problem, and `#traffic-peaks=without` or `=with` also plays it.
 
 ## Two projects side by side
 

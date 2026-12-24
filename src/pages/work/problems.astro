@@ -1,4 +1,5 @@
 ---
+import { FALLS, hurts } from "../../app/trial";
 import { problems } from "../../content/problems";
 import { listPage } from "../../content/schema";
 import Page from "../../layouts/Page.astro";
@@ -24,46 +25,324 @@ const first = problems[0]!;
   <section
     class="solid list problems"
     id="top"
-    data-view="work"
+    data-view="projects"
     data-system={first.system.slug}
     data-focus={first.nodes.join(" ")}
   >
     <div class="wrap">
       <WorkHead at="problem" />
-      <ul class="rows">
-        {problems.map(({ problem, solved, project, system, nodes, to }) => (
-          <li data-system={system.slug} data-focus={nodes.join(" ")}>
-            <a href={`${base}${to}`}>
+      {/* All of them at once, for whoever looks for one. The answer to the one in hand stands below. */}
+      <ul class="names">
+        {problems.map(({ problem, project, id }, i) => (
+          <li>
+            <a href={`#${id}`} aria-current={i === 0 ? "true" : undefined}>
               <span>{problem}</span>
               <small>{project}</small>
-              <p>{solved}</p>
             </a>
           </li>
         ))}
       </ul>
+      {problems.map(({ problem, solved, project, system, nodes, to, id, trial }, i) => (
+        <article
+          class:list={["answer", { on: i === 0 }]}
+          id={id}
+          data-id={id}
+          data-system={system.slug}
+          data-focus={nodes.join(" ")}
+          data-measure={trial?.measure}
+          aria-labelledby={`${id}-name`}
+        >
+          <h2 id={`${id}-name`}>{problem}</h2>
+          <p>{solved}</p>
+          {trial && (
+            <div class="sides" role="group" aria-label={trial.about}>
+              <p>{trial.about}</p>
+              {trial.sides.map(({ way, name, scene, figure, value, says }) => (
+                <button
+                  type="button"
+                  aria-pressed="false"
+                  data-way={way}
+                  data-says={says}
+                  data-trial={JSON.stringify({ scene, seconds: FALLS })}
+                >
+                  <small>{name}</small>
+                  <svg class="play-icon" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M2 1v12l11-6z" />
+                  </svg>
+                  <b class:list={{ bad: hurts(value, trial.measure) }} data-figure={figure}>
+                    {figure}
+                  </b>
+                </button>
+              ))}
+              <p role="status">Press one to see it happen.</p>
+            </div>
+          )}
+          <a class="cta" href={`${base}${to}`}>
+            See the project
+          </a>
+          <small>{project}</small>
+        </article>
+      ))}
     </div>
   </section>
 </Page>
+<script>
+  import "../../app/solve";
+</script>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
-  @media (min-width: 861px) and (min-height: 480px) {
-    /* All of them at once, for whoever looks for one. */
-    .problems.solid.list[data-view] {
-      padding-top: clamp(100px, 50svh - 300px, 30svh);
-      padding-bottom: 60px;
+  .problems .names {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+    margin-top: 12px;
+  }
+  .problems .names a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 58px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 18px;
+    line-height: 1.3;
+    text-decoration: none;
+  }
+  .problems.list .names span {
+    color: var(--soft);
+  }
+  .problems .names small {
+    font-size: 14px;
+    color: var(--dim);
+  }
+  /* The one that is open below, and stands in the hall. */
+  .problems .names [aria-current] {
+    border-color: var(--ink);
+    box-shadow: 0 1px var(--ink);
+  }
+  .problems.list .names [aria-current] span {
+    color: var(--ink);
+  }
+  .problems .answer {
+    margin-top: 20px;
+    /* An address that names one would scroll past the names of the others. */
+    scroll-margin-top: 100svh;
+  }
+  .problems .answer h2 {
+    font-size: 20px;
+    font-stretch: 100%;
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+  .problems .answer > p {
+    color: var(--ink);
+    font-size: 17px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .problems .sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+    margin-top: 16px;
+  }
+  .problems .sides p {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--soft);
+  }
+  .problems .sides button {
+    position: relative;
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    align-items: center;
+    gap: 0 8px;
+    min-height: 66px;
+    margin: 8px 0;
+    padding: 8px 12px;
+    border: 1px solid #ffffff3d;
+    border-radius: 0;
+    background: #07090bcc;
+    font: inherit;
+    line-height: 1.25;
+    text-align: left;
+    color: var(--ink);
+  }
+  .problems .sides small {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .problems .sides b {
+    font-size: 21px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .problems .sides .bad {
+    color: var(--down);
+  }
+  /* A finger leaves the hover behind on what it touched last. */
+  @media (hover: hover) {
+    .problems .names a:hover {
+      border-color: var(--soft);
     }
-    .problems .rows {
-      margin-top: 20px;
+    .problems.list .names a:hover span {
+      color: var(--ink);
+    }
+    .problems .sides button:hover {
+      border-color: var(--ink);
+    }
+  }
+  .problems .sides button:active {
+    background: #14181c;
+  }
+  .problems .sides [aria-pressed="true"] {
+    border-color: var(--hot);
+  }
+  .problems .sides [aria-pressed="true"] :is(small, svg) {
+    color: var(--hot);
+  }
+  /* How much of it is over. */
+  .problems .sides button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--hot);
+    transform: scaleX(var(--at, 0));
+    transform-origin: left;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .problems .sides .runs::after {
+    opacity: 1;
+  }
+  /* Two lines, so that nothing moves when the words change. */
+  .problems .sides [role="status"] {
+    min-height: 2.8em;
+  }
+  .problems .answer .cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 16px 16px 0 0;
+    text-decoration: none;
+  }
+  .problems .sides + .cta {
+    margin-top: 8px;
+  }
+  .problems .answer > small {
+    font-size: 15px;
+    color: var(--dim);
+  }
+  @media (scripting: enabled) {
+    .problems .answer:not(.on) {
+      display: none;
+    }
+    /* Its name stands above, underlined. */
+    .problems .answer h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  /* Nothing can be played there. The numbers still tell the difference. */
+  @media (scripting: none) {
+    .problems .sides :is(svg, [role="status"]) {
+      display: none;
+    }
+    .problems .sides button {
+      grid-template-columns: 1fr;
+      pointer-events: none;
+    }
+    .problems .answer {
+      margin-top: 40px;
+      scroll-margin-top: 90px;
+    }
+  }
+  @media (min-width: 861px) and (min-height: 480px) {
+    .problems.solid.list[data-view] {
+      padding-top: clamp(96px, 50svh - 280px, 26svh);
+      padding-bottom: 60px;
     }
     /* The heading stands close to the menu, so the shade of the menu ends sooner. */
     .reading:not(.covered):has(.problems) nav::before {
       inset: 0 0 -20px;
     }
   }
-  /* The parts in question often stand low in the picture, so the shade begins right above the words. */
   @media (max-aspect-ratio: 17/20) {
-    main:has(.problems)::before {
-      background: linear-gradient(0deg, #06080af2 230px, #06080a00 290px);
+    /* As much as shots.ts leaves for it, and a little more on short phones: there the buttons come first. */
+    .problems.solid.list[data-view] {
+      --top: calc(100svh - min(484px, 64svh));
+      padding-bottom: 60px;
+    }
+  }
+  /* The names are enough where they stand close. The project is named with its button. */
+  @media (max-width: 860px), (max-height: 479px) {
+    .problems .names {
+      gap: 0 16px;
+      margin-top: 0;
+    }
+    .problems .names a {
+      min-height: 44px;
+      padding: 0;
+      font-size: 16px;
+    }
+    .problems .names small {
+      display: none;
+    }
+    .problems .answer {
+      margin-top: 12px;
+    }
+    .problems .answer > p {
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    .problems .sides {
+      margin-top: 4px;
+    }
+    .problems .sides + .cta {
+      margin-top: 4px;
+    }
+    .problems .sides button {
+      min-height: 60px;
+      margin: 8px 0;
+      padding: 8px 12px;
+      gap: 0 8px;
+    }
+  }
+  /* Words grow with the picture there. */
+  @media (min-width: 1600px) and (min-height: 860px) {
+    .problems.solid.list[data-view] {
+      padding-top: clamp(96px, 50svh - 330px, 26svh);
+    }
+    .problems .names a {
+      min-height: 68px;
+      font-size: 21px;
+    }
+    .problems :is(.names small, .sides p, .sides small) {
+      font-size: 17px;
+    }
+    .problems .answer > p {
+      font-size: 20px;
+    }
+    .problems .sides b {
+      font-size: 25px;
+    }
+  }
+  @media (max-width: 359px) {
+    .problems .names a,
+    .problems .sides small {
+      font-size: 14px;
+    }
+    .problems .sides button {
+      padding: 8px;
+    }
+    .problems .sides b {
+      font-size: 19px;
     }
   }
   /* The hall names the parts that solve the problem in hand. */

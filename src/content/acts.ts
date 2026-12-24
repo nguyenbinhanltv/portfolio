@@ -43,6 +43,9 @@ const follows = systems.map(({ slug, title }) => {
   );
 });
 
+/** The first problem that can be tried on the page of problems. */
+const tried = problems.find(({ trial }) => trial)!;
+
 /** Those that do not depend on the projects of the Lab. */
 export const acts: Act[] = [
   VISIT,
@@ -74,6 +77,11 @@ export const acts: Act[] = [
   act("about/#check", "Check your platform", "Five questions, and what would fail first.", {
     room: "shaft",
   }),
+  act(
+    `work/problems/#${tried.id}=without`,
+    "With and without",
+    `One outage, without and with ${tried.trial!.sides[1]!.name.replace("With ", "")}, and how much of the work fails in each.`,
+  ),
   act("work/warranty/#plain", "In plain words", "Tells a project without technical terms."),
   act("work/#tool=redis", "Pick a tool", "Shows which projects were built with it, and what for."),
   act(
