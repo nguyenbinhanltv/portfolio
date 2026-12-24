@@ -17,12 +17,23 @@ const { slug, scenario } = Astro.props.system;
     >
       {scenario.action}
     </button>
+    <button type="button" data-flat>
+      See the diagram
+    </button>
+  </div>
+  {/* The hall tells what the drill shows while it runs. This is for a search that leads here. */}
+  <div class="told">
+    <h2>{scenario.name}</h2>
+    <p>{scenario.text}</p>
+  </div>
+  <p class="ways">
     <a href={`#${LOSSES}`}>What if it fails?</a>
     <a href={`${import.meta.env.BASE_URL}work/compare/#${slug}`}>Compare projects</a>
-  </div>
-  <h2>{scenario.name}</h2>
-  <p>{scenario.text}</p>
+  </p>
 </div>
+<script>
+  import "../app/diagram";
+</script>
 <style is:global>
   /* The build may put these before or after site.css, so each rule has to win by what it names. */
   .work .part {
@@ -39,13 +50,20 @@ const { slug, scenario } = Astro.props.system;
   .work .scenario {
     margin-top: 20px;
   }
-  /* The button and two ways on, in one line. */
+  /* What to do here, side by side. */
   .scenario .actions {
-    column-gap: 16px;
+    gap: 10px;
     margin-top: 0;
   }
+  .work .scenario button {
+    min-height: 44px;
+    padding: 0 18px;
+  }
+  .scenario:not(:target) .told {
+    display: none;
+  }
   .work .scenario h2 {
-    margin: 18px 0 2px;
+    margin: 16px 0 2px;
     font-size: 16px;
     font-stretch: 100%;
     font-weight: 500;
@@ -55,10 +73,28 @@ const { slug, scenario } = Astro.props.system;
   .scenario p {
     color: var(--soft);
   }
+  .scenario .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin-top: 6px;
+  }
+  .ways a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .work .scenario + .facts {
-    margin-top: 18px;
+    margin-top: 10px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+  }
+  /* A phone on its side: both buttons in the narrow column. */
+  @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
+    .work .scenario button {
+      padding: 0 10px;
+      font-size: 15px;
+    }
   }
   /* Upright phones: name, part, summary and the button fit the first screen, and shots.ts fits the system above. */
   @media (max-width: 860px) and (max-aspect-ratio: 17/20) {

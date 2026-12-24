@@ -268,7 +268,26 @@ if (proof.length > 0) stops.push(["proof", "Proof"]);
     text-wrap: pretty;
   }
 </style>
+<script>
+  import "../../app/clips";
+</script>
 <style is:global>
+  @media (max-width: 860px), (max-height: 479px) {
+    /* Right under the words, where it takes no room from the picture. Its place stays when it goes. */
+    body #knob {
+      position: relative;
+      inset: auto;
+      margin: 0 var(--edge);
+    }
+    body #knob[hidden] {
+      display: flex !important;
+      visibility: hidden;
+    }
+    body #knob [type="range"] {
+      flex: 1;
+      width: 40vw;
+    }
+  }
   /* What a project looks like when it runs. The hall steps back behind it. */
   .live.inside > div {
     display: grid;
