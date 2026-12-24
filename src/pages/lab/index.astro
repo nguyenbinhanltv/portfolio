@@ -9,6 +9,8 @@ import Rows from "../../layouts/Rows.astro";
 const groups = grouped(await getCollection("lab"));
 const all = groups.flatMap(([, projects]) => projects);
 const form = all[0] && formOf(all[0].data);
+/** Pixels under the picture on phones: the title and four projects, see the styles below. */
+const WORDS = 412;
 ---
 
 <Page
@@ -33,6 +35,7 @@ const form = all[0] && formOf(all[0].data);
     data-place="workshop"
     data-form={form}
     data-project={all[0]?.id}
+    data-words={WORDS}
   >
     <div class="wrap">
       <ListHead
@@ -48,6 +51,13 @@ const form = all[0] && formOf(all[0].data);
         </>
       ))}
     </div>
+    {/* On the shortest phones the list goes on below the screen, so the figure keeps its size. */}
+    <script is:inline>
+      {
+        const list = document.querySelector('.list[data-view="lab"]');
+        list.dataset.words = Math.min(list.dataset.words, innerHeight - 184);
+      }
+    </script>
   </section>
 </Page>
 <style is:global>
@@ -55,6 +65,31 @@ const form = all[0] && formOf(all[0].data);
   @media (min-width: 861px) and (min-height: 480px) {
     .solid.list[data-view="lab"][id] {
       --top: 22svh;
+    }
+  }
+  .rows .short {
+    display: none;
+  }
+  /* The same on a phone: a line for each, and the picture has what is left. */
+  @media (max-aspect-ratio: 17/20) {
+    .solid.list[data-view="lab"][id] {
+      --top: max(100svh - 408px, 188px);
+      padding-bottom: 40px;
+    }
+    .list .over ~ .rows > li > a:first-child {
+      gap: 1px 16px;
+      padding: 10px 0;
+    }
+    .over ~ .rows > li {
+      gap: 14px;
+    }
+    .rows .long,
+    .over ~ .rows .film {
+      display: none;
+    }
+    .over ~ .rows .short {
+      display: block;
+      font-size: 15px;
     }
   }
 </style>

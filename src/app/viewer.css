@@ -46,7 +46,7 @@ html:has(#viewer[open]) {
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
-#viewer img {
+#viewer :is(img, video) {
   display: block;
   width: auto;
   max-width: 100%;
@@ -73,6 +73,24 @@ html:has(#viewer[open]) {
   font-weight: 500;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+#viewer video {
+  /* The clip is smaller than most screens. */
+  width: 100%;
+}
+#viewer .cta {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 48px;
+  padding: 0 18px;
+  text-decoration: none;
+}
+#viewer .cta svg {
+  width: 14px;
+  fill: currentColor;
+  stroke: none;
 }
 #viewer button {
   display: grid;

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "astro/zod";
-import { type Entry, featured, grouped, projectSchema } from "./project";
+import { type Entry, featured, grouped, inShort, projectSchema } from "./project";
 
 const schema = projectSchema(z.any());
 
@@ -74,4 +74,20 @@ it("puts chosen projects on the home page in order, one to a place", () => {
     ),
   ).toEqual(["a", "b"]);
   expect(() => featured([b, entry("e", { featured: 2, steps })])).toThrow("b and e");
+});
+
+it("takes a clip that lies beside the project, or the address of one", () => {
+  const clip = (src: string) =>
+    schema.safeParse({ ...good, clip: { src, poster: "./play.jpg", alt: "It runs." } }).success;
+  expect(clip("./play.mp4")).toBe(true);
+  expect(clip("https://example.com/play.mp4")).toBe(true);
+  for (const src of ["play.mp4", "../play.mp4", "./play.mov", "http://example.com/play.mp4"])
+    expect(clip(src), src).toBe(false);
+});
+
+it("says in one line what a project is, for a phone", () => {
+  expect(inShort(entry("a", { search: "Test bench: a bench in the browser" }).data)).toBe(
+    "A bench in the browser",
+  );
+  expect(inShort(entry("b", { summary: "A bench. It stands." }).data)).toBe("A bench.");
 });

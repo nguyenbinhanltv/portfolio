@@ -3,7 +3,7 @@ import type { Entry } from "../content/project";
 import { FORMS } from "../hall/forms/registry";
 import type { FormInfo } from "../hall/forms/types";
 import PlayIcon from "./PlayIcon.astro";
-import { formOf, gist, playOf, STATUS } from "../content/project";
+import { formOf, gist, inShort, playOf, STATUS } from "../content/project";
 
 interface Props {
   projects: Entry[];
@@ -26,7 +26,12 @@ const { projects, full } = Astro.props;
             {(!full || !(play || draws || moves)) && (
               <small>{full ? STATUS[data.status] : data.tag}</small>
             )}
-            {full && <p>{gist(data)}</p>}
+            {full && (
+              <>
+                <p class="long">{gist(data)}</p>
+                <p class="short">{inShort(data)}</p>
+              </>
+            )}
           </a>
         ) : (
           <details name="projects">
@@ -43,6 +48,11 @@ const { projects, full } = Astro.props;
               </p>
             )}
           </details>
+        )}
+        {full && data.clip && (
+          <a class="play film" href={`${page}#watch`} aria-label={`Watch ${data.title}`}>
+            Watch
+          </a>
         )}
         {play && (
           <a class="play" href={play} aria-label={`Play ${data.title}`}>

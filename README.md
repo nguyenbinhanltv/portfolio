@@ -260,7 +260,9 @@ How much it shows depends on how much you write:
 
 The list shows the first sentence of the summary, so let that one say what the project is. A link with the label `Play` becomes a button in the list and on the page. Pictures from the project stand small on its first screen, and large with their alt text as a caption under "Inside".
 
-The dust gathers into the default shape of its `kind`. Name another one with `form`, and light its `parts` in a step. The names are in `src/hall/forms`. Pictures live beside `index.md`. Clips are 6 to 12 seconds, silent, under 2 MB, and live outside this repository.
+The dust gathers into the default shape of its `kind`. Name another one with `form`, and light its `parts` in a step. The names are in `src/hall/forms`. Pictures live beside `index.md`.
+
+A `clip` puts "Watch" on the page and in the list: 6 to 12 silent seconds of the project running, for whoever does not play it. It opens over the whole screen, before the pictures, and is only loaded then. A small one (an MP4 with H.264, under 2 MB) lies beside `index.md` as `./play.mp4`. A larger one belongs somewhere else, and `src` is its address. Nothing in it may flash more than three times a second. The clips of the two games show their own test bots: the games were stepped one picture at a time, so the clips are smooth.
 
 Before publishing:
 
