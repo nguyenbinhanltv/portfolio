@@ -15,6 +15,7 @@ rights: own
 links:
   - { label: Website, href: "https://studio3d.alandev.io.vn/" }
   - { label: Source, href: "https://github.com/nguyenbinhanltv/aaa-studio" }
+look: ./look.jpg
 steps:
   - name: One shared stage
     text: Characters, motion, effects and sound each have their own workspace. All seven stand on the same live 3D stage.

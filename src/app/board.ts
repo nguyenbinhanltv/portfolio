@@ -9,15 +9,9 @@ import {
   SIDE,
   writeArt,
 } from "../hall/forms/art";
+import { fold, gather, print, stand, unfold } from "./paper";
 
 const NAMES: Record<Mark, string> = { ".": "empty", "#": "light", o: "grey", "*": "amber" };
-/** The same colours as the paints beside it, see Board.astro. */
-const COLOURS: Record<Mark, number[]> = {
-  ".": [0, 0, 0, 0],
-  "#": [234, 240, 243, 255],
-  o: [116, 130, 139, 255],
-  "*": [255, 213, 138, 255],
-};
 const HINT = "Draw on the grid.";
 const KEPT = "Your picture is in the link. Copy it to share.";
 const STEPS_BACK = 60;
@@ -101,30 +95,20 @@ export class Board {
   }
 
   private open(says = HINT): void {
-    this.board.hidden = false;
-    this.top.dataset.drawing = "";
+    // The review of sprites has the same place.
+    document.querySelector<HTMLElement>("#review:not([hidden]) [name=close]")?.click();
     this.says.textContent = says;
     this.show();
-    this.tell(this.art);
+    stand(this.top, this.art);
+    unfold(this.top, this.board);
     if (!touch.matches) this.paper.focus({ preventScroll: true });
-    // On phones the picture stands above the board, and both fill the first screen.
-    scrollTo({ top: 0, behavior: "instant" });
-    const { top } = this.board.getBoundingClientRect();
-    this.top.dataset.words = String(Math.round(innerHeight - top - scrollY + 32));
-    this.stage();
+    gather(this.top);
   }
   private close(): void {
-    this.board.hidden = true;
-    delete this.top.dataset.drawing;
-    delete this.top.dataset.words;
-    if (this.art === LANTERN) this.tell();
-    this.stage();
+    fold(this.top, this.board);
+    if (this.art === LANTERN) stand(this.top);
+    gather(this.top);
     this.way.focus({ preventScroll: true });
-  }
-
-  /** Without WebGL nobody listens, and the board is all there is. */
-  private stage(): void {
-    this.top.dispatchEvent(new Event("drawn", { bubbles: true }));
   }
 
   private take(mark: Mark): void {
@@ -165,26 +149,16 @@ export class Board {
     this.beat ??= setTimeout(() => {
       this.beat = undefined;
       if (!this.board.isConnected) return;
-      this.tell(this.art);
+      stand(this.top, this.art);
       // The router keeps its own notes in the state.
       history.replaceState(history.state, "", writeArt(this.art));
-      this.stage();
+      gather(this.top);
     }, BEAT);
-  }
-  /** Every section of the page names the drawing, so it stands there while somebody reads on. */
-  private tell(art?: string): void {
-    for (const section of document.querySelectorAll<HTMLElement>(
-      `main > [data-project="${this.top.dataset.project}"]`,
-    ))
-      if (art) section.dataset.art = art;
-      else delete section.dataset.art;
   }
 
   private show(): void {
     const { art, past, board } = this;
-    const pen = this.paper.getContext("2d")!;
-    const bytes = [...art].flatMap((mark) => COLOURS[mark as Mark]);
-    pen.putImageData(new ImageData(Uint8ClampedArray.from(bytes), SIDE), 0, 0);
+    print(this.paper, art);
     const button = (name: string) => board.querySelector<HTMLButtonElement>(`[name=${name}]`)!;
     button("undo").disabled = past.length === 0;
     button("clear").disabled = art === EMPTY;

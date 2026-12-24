@@ -63,6 +63,12 @@ export const acts: Act[] = [
     room: "hall",
   }),
   act(
+    "lab/pixel-kiln/#review",
+    "Review sprites",
+    "Four sprites from an agent: approve them or send them back, and the check says what it finds.",
+    { room: "workshop" },
+  ),
+  act(
     "lab/pixel-kiln/#draw",
     "Draw your own",
     "A board of 16 by 16 pixels. The dust in the workshop stands as the drawing.",

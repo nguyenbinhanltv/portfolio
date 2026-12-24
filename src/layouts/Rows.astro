@@ -1,9 +1,11 @@
 ---
+import { Image } from "astro:assets";
 import type { Entry } from "../content/project";
 import { FORMS } from "../hall/forms/registry";
 import type { FormInfo } from "../hall/forms/types";
 import PlayIcon from "./PlayIcon.astro";
-import { formOf, gist, inShort, playOf, STATUS } from "../content/project";
+import { formOf, inShort, lookOf, playOf, STATUS } from "../content/project";
+import Pixels from "./Pixels.astro";
 
 interface Props {
   projects: Entry[];
@@ -17,21 +19,22 @@ const { projects, full } = Astro.props;
   {projects.map(({ id, data }) => {
     const play = playOf(data);
     const { draws, moves }: FormInfo = FORMS[formOf(data)];
+    const look = full && lookOf(data);
     const page = `${import.meta.env.BASE_URL}lab/${id}/`;
     return (
       <li data-form={formOf(data)} data-project={id}>
         {data.steps.length > 0 ? (
           <a href={page} data-astro-prefetch="viewport">
+            {look ? (
+              <Image class="look" src={look} alt="" width={216} height={144} loading="eager" />
+            ) : (
+              full && draws && <Pixels />
+            )}
             <span>{data.title}</span>
             {(!full || !(play || draws || moves)) && (
               <small>{full ? STATUS[data.status] : data.tag}</small>
             )}
-            {full && (
-              <>
-                <p class="long">{gist(data)}</p>
-                <p class="short">{inShort(data)}</p>
-              </>
-            )}
+            {full && <p>{inShort(data)}</p>}
           </a>
         ) : (
           <details name="projects">
@@ -58,6 +61,15 @@ const { projects, full } = Astro.props;
           <a class="play" href={play} aria-label={`Play ${data.title}`}>
             <PlayIcon />
             Play
+          </a>
+        )}
+        {full && draws && (
+          <a
+            class="play film"
+            href={`${page}#review`}
+            aria-label={`Review sprites of ${data.title}`}
+          >
+            Review
           </a>
         )}
         {full && draws && (

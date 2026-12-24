@@ -73,6 +73,8 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
         .array(z.strictObject({ file: picture, alt: words(20) }))
         .max(4)
         .default([]),
+      /** How it looks in the list when there is neither a clip nor a picture. */
+      look: picture.optional(),
       /** A few silent seconds of it: a small MP4 beside this file, or the address of a larger one. */
       clip: z
         .strictObject({
@@ -124,6 +126,10 @@ export const inShort = (project: Pick<Project, "summary" | "search">): string =>
   const said = project.search?.split(": ")[1];
   return said ? said[0]!.toUpperCase() + said.slice(1) : gist(project);
 };
+
+/** What stands beside its name in the list. */
+export const lookOf = ({ clip, pictures, look }: Pick<Project, "clip" | "pictures" | "look">) =>
+  clip?.poster ?? pictures[0]?.file ?? look;
 
 /** Where it can be played at once, if it can. */
 export const playOf = ({ links }: Pick<Project, "links">): string | undefined =>

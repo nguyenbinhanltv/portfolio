@@ -52,7 +52,7 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
   });
 </script>
 <style is:global>
-  #board {
+  :is(#board, #review) {
     /* As large as the words beside the picture allow, and whole on phones. */
     --cell: min(20px, (100vw - 2 * var(--edge) - 100px) / 16);
     display: grid;
@@ -65,21 +65,23 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
   [data-drawing] :is(.lead, .actions, .facts) {
     display: none;
   }
-  #board .paper {
+  :is(#board, #review) .paper {
     position: relative;
     aspect-ratio: 1;
     outline: 1px solid #ffffff52;
     background: #07090be6;
   }
-  #board canvas {
+  :is(#board, #review) canvas {
     display: block;
     width: 100%;
     height: 100%;
-    cursor: crosshair;
     image-rendering: pixelated;
+  }
+  #board canvas {
+    cursor: crosshair;
     touch-action: none;
   }
-  #board .paper::after {
+  :is(#board, #review) .paper::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -89,7 +91,7 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
     pointer-events: none;
   }
   /* Where the keyboard stands. */
-  #board .spot {
+  :is(#board, #review) .spot {
     position: absolute;
     z-index: 1;
     top: calc(var(--row, 7) * var(--cell));
@@ -142,11 +144,10 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
     border-color: var(--hot);
     background: var(--hot);
   }
-  #board .tries,
-  #board p {
+  :is(#board, #review) :is(.tries, [role="status"]) {
     grid-column: 1 / -1;
   }
-  #board .tries button {
+  :is(#board, #review) .tries button {
     min-height: 44px;
     background: #07090bcc;
   }
@@ -155,7 +156,7 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
     color: var(--dim);
     cursor: default;
   }
-  #board p {
+  :is(#board, #review) [role="status"] {
     min-height: 22px;
     margin: 0;
     font-size: 15px;
@@ -170,19 +171,19 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
   }
   /* Phones on their side: everything to press stands beside the board. */
   @media (max-height: 479px) and (min-aspect-ratio: 17/20) {
-    #board {
+    :is(#board, #review) {
       --cell: min(20px, (100svh - 178px) / 16);
       grid-template-columns: calc(16 * var(--cell)) 184px;
       grid-template-rows: auto 1fr auto;
       margin-top: 8px;
     }
-    #board .paper {
+    :is(#board, #review) .paper {
       grid-row: 1 / 3;
     }
     #board .paints {
       grid-template-columns: 1fr 1fr;
     }
-    #board .tries {
+    :is(#board, #review) .tries {
       display: grid;
       grid-column: 2;
       grid-template-columns: 1fr 1fr;
@@ -194,7 +195,7 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
     }
   }
   @media (min-width: 1600px) and (min-height: 860px) {
-    #board {
+    :is(#board, #review) {
       --cell: 24px;
     }
   }
@@ -202,14 +203,14 @@ const paints = MARKS.map((mark, i) => ({ mark, name: PAINTS[i]! }));
     [data-drawing] h1 {
       display: none;
     }
-    #board {
+    :is(#board, #review) {
       margin: 0;
     }
     /* Board and picture share the first screen: the board ends above the bar at the bottom. */
     main > .work[data-view][data-drawing] {
       padding-top: calc(100svh - 188px - 16 * min(20px, (100vw - 2 * var(--edge) - 100px) / 16));
     }
-    #board p {
+    :is(#board, #review) [role="status"] {
       font-size: 14px;
     }
   }
