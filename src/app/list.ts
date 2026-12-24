@@ -63,6 +63,8 @@ export class ProjectList {
       if (!(e.target as Element).closest('[href^="#"]')) return;
       this.jumped = true;
       this.held = false;
+      // "Games" leaves only the games, and the first of them stands in the hall.
+      requestAnimationFrame(() => this.scroll());
     });
     section.addEventListener("pointerleave", () => (this.held = false));
     section.addEventListener("focusin", (e) => {
@@ -77,8 +79,8 @@ export class ProjectList {
   /** Asked for each time: the page that matches a job description takes some out, and sorts them. */
   private get rows(): HTMLElement[] {
     const all = [...this.section.querySelectorAll<HTMLElement>(ROW)];
-    // Scrolling does not lead to what steps back, see stack.ts.
-    return all.filter((row) => !row.hidden && !row.matches(".off"));
+    // Scrolling does not lead to what steps back, see stack.ts, or to what a filter took out.
+    return all.filter((row) => row.getClientRects().length > 0 && !row.matches(".off"));
   }
 
   /** Only the full list is read by scrolling. The one on the home page fits a screen. */

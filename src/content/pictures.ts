@@ -18,6 +18,8 @@ const FIGURES: Record<FormName, string> = {
   whip: "a developer with a long whip, and a robot that types at its desk",
   sprite: "a pixel character on a pose card",
   gates: "a belt that carries a box through four checks to three players",
+  scales: "a balance with two sides of fighters, all chained to one stall",
+  memories: "a swordsman under seven glowing cards, and an old man",
   gauge: "a round gauge",
   lattice: "a lattice of points",
   level: "the steps of a game level",

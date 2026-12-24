@@ -3,7 +3,9 @@ import { gates } from "./gates";
 import { gauge } from "./gauge";
 import { lattice } from "./lattice";
 import { level } from "./level";
+import { memories } from "./memories";
 import { pixels } from "./pixels";
+import { scales } from "./scales";
 import { screens } from "./screens";
 import { storm } from "./storm";
 import type { Form } from "./types";
@@ -20,6 +22,8 @@ export const FORMS = {
   whip,
   sprite,
   gates,
+  scales,
+  memories,
   gauge,
   level,
   screens,

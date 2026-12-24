@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { type Knob, restOf, stopAt, turn } from "./knob";
+import { FORMS } from "./registry";
 
 const frames: Knob = {
   label: "Frame",
@@ -32,4 +33,13 @@ test("a knob with ends rests at its last stop, and reaches every other", () => {
   expect(restOf(sizes)).toBe(1);
   for (const stop of [0, 1, 2]) expect(stopAt(run(1, sizes, stop, 2), sizes)).toBe(stop);
   expect(run(0, sizes, undefined, 3)).toBeCloseTo(1, 3);
+});
+
+test("a balance rests level, and its two ends say the same", () => {
+  const { knob } = FORMS.scales;
+  expect(restOf(knob)).toBe(0.5);
+  expect(knob!.stops[stopAt(restOf(knob), knob!)]).toBe("Level");
+  expect(knob!.stops.at(0)).toBe(knob!.stops.at(-1));
+  expect(run(0.5, knob!, 4, 3)).toBeCloseTo(1, 2);
+  expect(run(1, knob!, undefined, 3)).toBeCloseTo(0.5, 2);
 });

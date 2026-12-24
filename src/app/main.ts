@@ -1217,6 +1217,11 @@ function mount(): void {
       knob = new KnobBar(bar, () => hall);
       showKnob();
     });
+  const burn = document.getElementById("fire");
+  if (burn)
+    void import("./burn").then(({ Burn }) => {
+      if (burn.isConnected) new Burn(burn, () => hall);
+    });
   const whip = document.getElementById("whip");
   if (whip)
     void import("./whip").then(({ Whip }) => {

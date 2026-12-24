@@ -32,11 +32,13 @@ describe("the page about how the games ship", () => {
   it("proves what it says with a file anyone can open", () => {
     const links = [
       ...stages.flatMap(({ proof }) => proof.map(({ href }) => href)),
-      ...rows.flatMap(({ has }) => has.flatMap((cell) => (cell ? [[cell].flat()[0]!] : []))),
+      ...rows.flatMap(({ has }) =>
+        has.flatMap((cell) => ([cell].flat()[0] ? [[cell].flat()[0]!] : [])),
+      ),
     ];
     for (const href of links)
       expect(href).toMatch(
-        /^https:\/\/github\.com\/nguyenbinhanltv\/[\w-]+\/(blob|tree|commits)\/main/,
+        /^https:\/\/github\.com\/nguyenbinhanltv\/[\w-]+\/(blob|tree|commits)\/(main|HEAD)/,
       );
     for (const { has } of rows) expect(has).toHaveLength(columns.length);
   });

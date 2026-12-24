@@ -41,6 +41,7 @@ const WORDS = 444;
       <ListHead
         title="Lab"
         ways={[
+          { name: "All", href: "#top" },
           ...groups.map(([name]) => ({ name, href: `#${name.toLowerCase()}` })),
           { name: "How games ship", href: `${import.meta.env.BASE_URL}lab/pipeline/` },
         ]}
@@ -64,6 +65,18 @@ const WORDS = 444;
   </section>
 </Page>
 <style is:global>
+  /* "Tools" shows the tools and nothing else, "All" brings the games back. */
+  .list .wrap:has(#tools:target) :is(#games, #games + .rows),
+  .list .wrap:has(#games:target) :is(#tools, #tools + .rows) {
+    display: none;
+  }
+  .list .wrap:has(#tools:target) a[href="#tools"],
+  .list .wrap:has(#games:target) a[href="#games"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
   /* All that there is on one screen of a laptop, for whoever looks for something to play. */
   @media (min-width: 861px) and (min-height: 480px) {
     .solid.list[data-view="lab"][id] {

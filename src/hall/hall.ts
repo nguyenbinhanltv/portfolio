@@ -1237,6 +1237,12 @@ export class Hall {
     if (arrived) this.workshop.make(false);
   }
 
+  /** Takes away what a visitor burned, see forms/memories.ts. Fire starts at `x`, `y` on the screen. */
+  forget(burnt: readonly number[], { x, y }: { x: number; y: number }): void {
+    this.uniforms.uBurnt.value.fromArray(burnt);
+    this.uniforms.uBurntAt.value.set(x / this.width, 1 - y / this.height);
+  }
+
   /** Where that knob stands, 0 to 1. */
   get knob(): number {
     return this.uniforms.uKnob.value.getComponent(Math.round(this.relay.swap));

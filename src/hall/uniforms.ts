@@ -193,6 +193,10 @@ export function createUniforms() {
     uLash: { value: Float32Array.from([...atRest(), 0, 0, 9, 0, 0, 0, 0, 0]) },
     /** A version of a game on its way through four checks, see SHIP_GLSL in forms/motion.ts. */
     uShip: { value: Float32Array.from([START, LIES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]) },
+    /** Which memories of another form a visitor has burned: the colour, the reflection, a blade, a friend. */
+    uBurnt: { value: new THREE.Vector4(0, 0, 0, 0) },
+    /** Where on the screen the first of them hangs. */
+    uBurntAt: { value: new THREE.Vector2(0.5, 0.5) },
     uSwap: { value: 0 },
     /** 1 for the parts of a form in the light, 0 for the dark, and a little more for a part being explained. */
     uParts: { value: allParts() },

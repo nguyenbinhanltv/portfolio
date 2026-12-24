@@ -13,6 +13,7 @@ import Page from "../../layouts/Page.astro";
 import Review from "../../layouts/Review.astro";
 import PlayIcon from "../../layouts/PlayIcon.astro";
 import Stops from "../../layouts/Stops.astro";
+import { says } from "../../app/burn";
 import { nameOf } from "../../app/scene";
 
 export async function getStaticPaths() {
@@ -50,11 +51,11 @@ const facts: [string, string][] = [
   ["Built with", built.join(", ")],
 ];
 const form = formOf(project.data);
-const { knob, draws, moves, cracks }: FormInfo = FORMS[form];
+const { knob, draws, moves, cracks, burns }: FormInfo = FORMS[form];
 /** The page has something to do of its own, so the links come second. */
-const own = draws || moves || cracks;
-/** A line of small words under the buttons. */
-const noted = play || cracks;
+const own = draws || moves || cracks || burns;
+/** Lines of small words under the buttons. */
+const noted = [play, cracks || burns].filter(Boolean).length;
 if (licence) facts.push(["Licence", licence]);
 if (credit) facts.push(["Credit", credit]);
 const base = import.meta.env.BASE_URL;
@@ -114,8 +115,8 @@ if (shown) stops.push(["inside", "Inside"]);
     data-place="workshop"
     data-form={form}
     data-project={project.id}
-    data-words={shown || moves ? WORDS_WITH_A_ROW + (noted ? NEEDS : 0) : undefined}
-    style={noted && `--needs:${NEEDS}px`}
+    data-words={shown || moves ? WORDS_WITH_A_ROW + noted * NEEDS : undefined}
+    style={noted > 0 && `--needs:${noted * NEEDS}px`}
   >
     <div>
       <h1>{title}</h1>
@@ -130,6 +131,11 @@ if (shown) stops.push(["inside", "Inside"]);
           {cracks && (
             <button class="cta main" id="whip" type="button">
               Crack it
+            </button>
+          )}
+          {burns && (
+            <button class="cta main" id="fire" type="button">
+              Burn a memory
             </button>
           )}
           {draws && (
@@ -164,6 +170,11 @@ if (shown) stops.push(["inside", "Inside"]);
       {play && (
         <p class="needs">
           {loads} MB, keyboard or touch. {sideways && <span>Turn your phone.</span>}
+        </p>
+      )}
+      {burns && (
+        <p class="needs" id="burnt" role="status">
+          {says(0)}
         </p>
       )}
       {cracks && (
@@ -381,7 +392,7 @@ if (shown) stops.push(["inside", "Inside"]);
   }
   /* The picture below does the same, and four of them do not fit into a line. */
   @media (max-width: 480px), (max-height: 479px) {
-    .actions:has(> :nth-child(4 of .cta, a)) .watch {
+    .actions:is(:has(> :nth-child(4 of .cta, a)), :has(#fire)) .watch {
       display: none;
     }
   }
@@ -523,10 +534,14 @@ if (shown) stops.push(["inside", "Inside"]);
     background: #07090bcc;
     font-size: 17px;
   }
-  /* Its name changes, and nothing beside it moves. */
-  #poses {
+  /* Their names change, and nothing beside them moves. */
+  #poses,
+  #fire {
     min-width: 98px;
     justify-content: center;
+  }
+  #fire {
+    min-width: 146px;
   }
   @media (max-height: 479px) {
     #moves button {
@@ -565,11 +580,12 @@ if (shown) stops.push(["inside", "Inside"]);
     }
   }
   /* Without a hall there is a photograph, and nobody to move. */
-  :global(body:has(#hall[style*="url"])) :is(#moves, #poses, #poser, #whip, #cracks) {
+  :global(body:has(#hall[style*="url"]))
+    :is(#moves, #poses, #poser, #whip, #cracks, #fire, #burnt) {
     display: none;
   }
   @media (scripting: none) {
-    :is(#moves, #poses, #whip, #cracks) {
+    :is(#moves, #poses, #whip, #cracks, #fire, #burnt) {
       display: none;
     }
   }

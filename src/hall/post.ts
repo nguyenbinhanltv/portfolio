@@ -139,10 +139,23 @@ varying vec2 vU;
 uniform sampler2D tScene, tBloom, tGathered, tSoft;
 uniform vec2 uAirSize, uHalfSize;
 uniform float uT, uAspect, uVeil;
+uniform vec4 uBurnt;
+uniform vec2 uBurntAt;
 uniform vec3 uRush; // the point that the camera flies to, and how far the picture is drawn out
 vec3 film(vec3 x) {
   x *= .92;
   return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.);
+}
+/** Fire eats the colour of the picture, from one memory outward. Ink on paper is left. */
+vec3 inked(vec3 c) {
+  float ink = dot(c, vec3(.2126, .7152, .0722));
+  vec3 left = vec3(1.02, 1., .955) * mix(ink, ink * ink * (3. - 2. * ink), .5);
+  if (uBurnt.x > .999) return left;
+  vec2 q = (vU - uBurntAt) * vec2(uAspect, 1.);
+  float ragged = sin(q.x * 23. + 2. * sin(q.y * 17.)) * sin(q.y * 29. + 2. * sin(q.x * 13.)) + .5 * sin(q.x * 71. + q.y * 57.);
+  float ahead = length(q) - uBurnt.x * (uAspect + 1.) + .035 * ragged;
+  c = mix(left, c, smoothstep(-.012, .012, ahead));
+  return c + vec3(1., .42, .1) * (exp(-abs(ahead) * 60.) * .9 + exp(-abs(ahead) * 14.) * .22) * smoothstep(0., .04, uBurnt.x);
 }
 void main() {
   vec2 q = vU - .5;
@@ -169,6 +182,7 @@ void main() {
   c *= 1. - smoothstep(.35, 1.05, e) * .72;
   c = film(c * 1.12 * (1. - uVeil));
   c = mix(c, c * c * (3. - 2. * c), .35);
+  if (uBurnt.x > 0.) c = inked(c);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233)) + floor(uT * 24.) * 3.7) * 43758.5453) - .5;
   gl_FragColor = vec4(c + grain * .045 * (1. - c * .6), 1.);
@@ -317,6 +331,8 @@ export class Post {
       uT: uniforms.uT,
       uVeil: uniforms.uVeil,
       uRush: uniforms.uRush,
+      uBurnt: uniforms.uBurnt,
+      uBurntAt: uniforms.uBurntAt,
       uAspect: { value: 1 },
     };
     this.wetLens = material(lens, lensFragment, lensVertex);
