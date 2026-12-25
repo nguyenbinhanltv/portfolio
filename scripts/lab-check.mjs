@@ -51,8 +51,8 @@ for await (const path of glob("src/content/lab/*/index.md", { cwd: root })) {
   const links = text.replace(/^\s*#.*$/gm, "").match(/https:\/\/[^\s"'}]+/g) ?? [];
   for (const href of new Set(links)) jobs.push(checkLink(slug, href));
   jobs.push(checkPictures(slug));
-  const [, clip] = text.match(/^\s*src: \.\/(\S+\.mp4)$/m) ?? [];
-  if (clip) jobs.push(checkClip(slug, clip));
+  for (const [, clip] of text.matchAll(/^[\s-]*src: \.\/(\S+\.mp4)$/gm))
+    jobs.push(checkClip(slug, clip));
 }
 await Promise.all(jobs);
 

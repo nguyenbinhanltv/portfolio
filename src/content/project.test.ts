@@ -87,6 +87,15 @@ it("takes a clip that lies beside the project, or the address of one", () => {
     expect(clip(src), src).toBe(false);
 });
 
+it("takes a clip in other languages, but only beside the clip itself", () => {
+  const film = (src: string) => ({ src, poster: "./play.jpg", alt: "It runs." });
+  const versions = [film("./play-vi.mp4"), film("./long-vi.mp4")];
+  const fits = (more: object) => schema.safeParse({ ...good, ...more }).success;
+  expect(fits({ clip: film("./play.mp4"), versions })).toBe(true);
+  expect(fits({ versions })).toBe(false);
+  expect(fits({ clip: film("./play.mp4"), versions: [...versions, film("./a.mp4")] })).toBe(false);
+});
+
 it("says in one line what a project is, for a phone", () => {
   expect(inShort(entry("a", { search: "Test bench: a bench in the browser" }).data)).toBe(
     "A bench in the browser",

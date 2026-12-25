@@ -9,13 +9,12 @@ function pictureOf(link: HTMLAnchorElement, src = link.href): HTMLImageElement {
   return picture;
 }
 
-/** The clip and the pictures of a project over the whole screen, in a strip that a finger can push on. */
+/** The clips and the pictures of a project over the whole screen, in a strip that a finger can push on. */
 class Viewer {
   private readonly strip: HTMLElement;
   private readonly count: HTMLElement;
   private readonly words: HTMLElement;
   private at = -1;
-  private film?: HTMLVideoElement;
 
   constructor(
     private readonly dialog: HTMLDialogElement,
@@ -25,7 +24,7 @@ class Viewer {
     this.count = dialog.querySelector("b")!;
     this.words = dialog.querySelector("p span")!;
     this.strip.addEventListener("scroll", () => this.read(), { passive: true });
-    dialog.addEventListener("close", () => this.film?.pause());
+    dialog.addEventListener("close", () => this.films.forEach((film) => film.pause()));
     dialog.addEventListener("click", ({ target }) => {
       const way = (target as Element).closest("button")?.name;
       if (way === "close" || (target as Element).matches("li, ul, dialog")) dialog.close();
@@ -56,20 +55,33 @@ class Viewer {
     this.read();
   }
 
-  /** It runs without sound, from the click that asked for it. With less motion it waits for another one. */
+  private get films(): NodeListOf<HTMLVideoElement> {
+    return this.strip.querySelectorAll("video");
+  }
+
+  /**
+   * It runs without sound, from the click that asked for it, and its own controls turn the sound on. With
+   * less motion it waits for another click.
+   */
   private filmOf(link: HTMLAnchorElement): HTMLVideoElement {
     const { currentSrc, alt } = link.querySelector("img")!;
     const film = document.createElement("video");
-    Object.assign(film, { muted: true, loop: true, playsInline: true, controls: true });
+    const manner = { muted: true, loop: true, playsInline: true, controls: true };
+    Object.assign(film, manner, { preload: "metadata" });
     film.poster = currentSrc;
     film.ariaLabel = alt;
     film.src = link.href;
     film.addEventListener("error", () => {
       // The words say what the clip shows, so they stay true for its picture.
       film.replaceWith(pictureOf(link, currentSrc));
-      this.film = undefined;
     });
-    return (this.film = film);
+    // The hall is quiet while a film is heard.
+    for (const change of ["play", "pause", "volumechange"])
+      film.addEventListener(change, () => {
+        const heard = !film.paused && !film.muted;
+        document.dispatchEvent(new CustomEvent("hush", { detail: heard }));
+      });
+    return film;
   }
 
   /** After the last picture comes the first. */
@@ -85,9 +97,10 @@ class Viewer {
   /** Names the picture that fills most of the screen. A clip runs only while it is the one. */
   private read(): void {
     const at = Math.round(this.strip.scrollLeft / (this.strip.clientWidth || 1));
-    const here = this.strip.children[at]?.firstElementChild === this.film;
-    if (!here) this.film?.pause();
-    else if (at !== this.at && !lessMotion()) this.film?.play().catch(() => {});
+    const here = this.strip.children[at]?.firstElementChild;
+    for (const film of this.films)
+      if (film !== here) film.pause();
+      else if (at !== this.at && !lessMotion()) film.play().catch(() => {});
     if (at === this.at) return;
     this.at = at;
     this.count.textContent = `${at + 1} / ${this.pictures.length}`;

@@ -27,7 +27,7 @@ sh deploy.sh
 5. It looks at the real address to see that the new release is there.
 6. It tells Bing and other search engines, through [IndexNow](https://www.indexnow.org), which pages have new words.
 
-Cloudflare handles HTTPS in front. The site may weigh 30 MB at most, because every pod downloads all of it when it starts. The build stops above that.
+Cloudflare handles HTTPS in front. The site may weigh 35 MB at most, because every pod downloads all of it when it starts. The build stops above that.
 
 To go back to the release before:
 
