@@ -1,0 +1,1 @@
+import{Ft as e,Pt as t}from"./Page.CXwJG96B.js";function n(...n){let r=new e;for(let e of n)r.setAttribute(e,new t(new Float32Array,3));return r}export{n as t};
