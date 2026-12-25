@@ -39,8 +39,8 @@ interface Props {
   made: CollectionEntry<"lab">[];
 }
 const { project, next, tool, made } = Astro.props;
-const { title, summary, role, status, built, credit, links, steps, pictures, clip } = project.data;
-const { licence, loads, sideways } = project.data;
+const { title, summary, role, status, built, credit, links, steps } = project.data;
+const { pictures, clip, versions, licence, loads, sideways } = project.data;
 if (project.data.madeWith && !tool)
   throw new Error(`${project.id}: there is no page of ${project.data.madeWith.project}`);
 const play = playOf(project.data);
@@ -73,15 +73,17 @@ const beside = import.meta.glob<string>("../../content/lab/*/*.mp4", {
   import: "default",
   eager: true,
 });
-const film = clip && {
-  ...clip,
-  src: beside[`../../content/lab/${project.id}/${clip.src.slice(2)}`] ?? clip.src,
+const viewOf = ({ src, poster, alt }: NonNullable<typeof clip>) => {
+  const href = beside[`../../content/lab/${project.id}/${src.slice(2)}`] ?? src;
+  if (href.startsWith("./")) throw new Error(`${project.id}: there is no ${src}`);
+  return { file: poster, alt, href, film: true };
 };
-if (film?.src.startsWith("./")) throw new Error(`${project.id}: there is no ${film.src}`);
+const film = clip && viewOf(clip);
 /** What there is to look at. The clip comes first, everywhere. */
 const views = [
-  ...(film ? [{ file: film.poster, alt: film.alt, href: film.src, film: true }] : []),
+  ...(film ? [film] : []),
   ...pictures.map(({ file, alt }, i) => ({ file, alt, href: large[i]!, film: false })),
+  ...versions.map(viewOf),
 ];
 const shown = views.length > 0;
 const stops: [id: string, name: string][] = [
@@ -159,7 +161,7 @@ if (shown) stops.push(["inside", "Inside"]);
                 {label}
               </a>
               {i === 0 && film && (
-                <a class="cta watch" href={film.src} data-astro-reload>
+                <a class="cta watch" href={film.href} data-astro-reload>
                   Watch
                 </a>
               )}
@@ -310,7 +312,7 @@ if (shown) stops.push(["inside", "Inside"]);
     >
       <div>
         <h2>Inside</h2>
-        <ul class:list={["frames", { four: views.length === 4 }]}>
+        <ul class:list={["frames", { four: views.length === 4, five: views.length === 5 }]}>
           {views.map(({ file, alt, href, film }, i) => (
             <li>
               <a class:list={{ film }} href={href} data-astro-reload>
@@ -508,8 +510,12 @@ if (shown) stops.push(["inside", "Inside"]);
   .frames.four li:first-child {
     grid-row: span 3;
   }
+  .frames.five {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
   @media (max-width: 860px) and (min-height: 480px) {
-    .frames {
+    .frames,
+    .frames.five {
       grid-template-columns: 1fr 1fr;
     }
     .frames li:first-child {

@@ -1684,6 +1684,7 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   openCard();
 });
+document.addEventListener("hush", (e) => sounding.hush((e as CustomEvent<boolean>).detail));
 /** Where a game opens over the page. Two pictures in 3D are too much for phones: they go to its own page. */
 const roomy = matchMedia("(min-width: 1000px) and (min-height: 560px) and (pointer: fine)");
 document.addEventListener("click", (e) => {

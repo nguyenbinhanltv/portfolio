@@ -33,6 +33,14 @@ export const LICENCES = {
 
 const secure = z.url({ protocol: /^https$/ });
 
+/** A small MP4 beside the text, or the address of a larger one. */
+const film = <T extends z.ZodType>(picture: T) =>
+  z.strictObject({
+    src: z.union([secure, z.string().regex(/^\.\/[\w-]+\.mp4$/)]),
+    poster: picture,
+    alt: words(20),
+  });
+
 /** `picture` is the image rule of Astro, which finds the file next to the text. */
 export const projectSchema = <T extends z.ZodType>(picture: T) =>
   z
@@ -100,14 +108,10 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
         .default([]),
       /** How it looks in the list, if its clip and its first picture say too little there. */
       look: picture.optional(),
-      /** A few silent seconds of it: a small MP4 beside this file, or the address of a larger one. */
-      clip: z
-        .strictObject({
-          src: z.union([secure, z.string().regex(/^\.\/[\w-]+\.mp4$/)]),
-          poster: picture,
-          alt: words(20),
-        })
-        .optional(),
+      /** A few seconds of it, or a short film about it. */
+      clip: film(picture).optional(),
+      /** The clip in another language, or longer. They come after the pictures. */
+      versions: z.array(film(picture)).max(2).default([]),
     })
     .refine((p) => p.rights === "own" || p.credit, "credit is required unless rights is own")
     .refine((p) => !p.featured || p.steps.length > 0, "a project on the home page needs steps")
@@ -115,6 +119,7 @@ export const projectSchema = <T extends z.ZodType>(picture: T) =>
       (p) => !p.links.some(({ label }) => label === "Play") || p.loads,
       "say in `loads` how many megabytes Play downloads",
     )
+    .refine((p) => p.clip || !p.versions.length, "versions of what? There is no clip")
     .refine((p) => !p.to || p.to > p.from, "to must be a later year than from")
     .superRefine((p, issue) => {
       const form = formOf(p);
