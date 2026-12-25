@@ -140,7 +140,6 @@ const stops: [id: string, name: string][] = [
             ))}
         </tbody>
       </table>
-      <p class="private">The code of Memory Thief is private, so there is no file to open.</p>
       <p class="actions">
         <a href={`${base}lab/`}>All projects</a>
         <a href={`${base}work/`}>Platforms I built for work</a>
@@ -290,10 +289,5 @@ const stops: [id: string, name: string][] = [
     .pipeline :is(.actions, #said) {
       display: none;
     }
-  }
-  .private {
-    margin-top: 12px;
-    font-size: 15px;
-    color: var(--dim);
   }
 </style>

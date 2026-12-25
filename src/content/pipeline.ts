@@ -5,6 +5,7 @@
 const SOUL = "https://github.com/nguyenbinhanltv/soul-stealer-rpg";
 const HEAVEN = "https://github.com/nguyenbinhanltv/huang-tian-against-heaven";
 const FORGE = "https://github.com/nguyenbinhanltv/pawn-forge-rpg";
+const THIEF = "https://github.com/nguyenbinhanltv/memory-thief-rpg";
 
 export interface Check {
   /** Beside the frame in the hall. */
@@ -161,9 +162,14 @@ export const rows: Row[] = [
     ],
   },
   {
-    // Its code is private, so there is nothing to open.
     game: "Memory Thief",
     to: "lab/memory-thief/",
-    has: [["", "Yes"], ["", "Yes"], ["", "Yes"], ["", "Yes"], undefined],
+    has: [
+      `${THIEF}/blob/HEAD/scripts/blender/build_assets.py`,
+      `${THIEF}/blob/HEAD/tests/combat.test.ts`,
+      `${THIEF}/blob/HEAD/tests/combat.test.ts`,
+      `${THIEF}/blob/HEAD/scripts/verify.mjs`,
+      undefined,
+    ],
   },
 ];
