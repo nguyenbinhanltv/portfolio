@@ -39,7 +39,7 @@ The code of these four platforms is not in this repository.
 | [Soul Stealer](https://alandev.io.vn/lab/soul-stealer/)                   | A 3D action RPG in the browser                                     | [Play](https://soul-stealer.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/soul-stealer-rpg)                     |
 | [Against Heaven](https://alandev.io.vn/lab/against-heaven/)               | A fan study of a game trailer, as an action RPG in the browser     | [Play](https://huang-tian.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/huang-tian-against-heaven)              |
 | [Pawn Forge](https://alandev.io.vn/lab/pawn-forge/)                       | An economy game between two armies, in 3D                          | [Play](https://pawn-forge.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/pawn-forge-rpg)                         |
-| [Memory Thief](https://alandev.io.vn/lab/memory-thief/)                   | A 3D action game without a health bar                              | [Play](https://memory-thief.alandev.io.vn/)                                                                                    |
+| [Memory Thief](https://alandev.io.vn/lab/memory-thief/)                   | A 3D action game without a health bar                              | [Play](https://memory-thief.alandev.io.vn/), [source](https://github.com/nguyenbinhanltv/memory-thief-rpg)                     |
 
 [From script to player](https://alandev.io.vn/lab/pipeline/) shows how the games ship: send a bug to the players and see which check stops it.
 
