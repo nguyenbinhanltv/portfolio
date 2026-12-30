@@ -11,7 +11,7 @@ built: [three.js, React, TypeScript, Blender]
 form: storm
 published: true
 rights: reuse
-licence: MIT
+licence: Apache-2.0
 loads: 17
 sideways: true
 madeWith: { project: aaa-studio, what: the hero }

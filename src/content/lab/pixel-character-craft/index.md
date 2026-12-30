@@ -12,7 +12,7 @@ form: sprite
 published: true
 rights: reuse
 credit: Rig and walk data from nb3-pixel-character-craft (MIT). The character here is its sample (CC0).
-licence: MIT
+licence: Apache-2.0
 links:
   - { label: Source, href: "https://github.com/nguyenbinhanltv/pixel-character-craft" }
 steps:

@@ -1,6 +1,6 @@
 # An Nguyen: portfolio
 
-**[alandev.io.vn](https://alandev.io.vn)** · [LinkedIn](https://www.linkedin.com/in/an-nguyen-techm/) · [X](https://x.com/AlanNguyen1ns) · [MIT License](LICENSE)
+**[alandev.io.vn](https://alandev.io.vn)** · [LinkedIn](https://www.linkedin.com/in/an-nguyen-techm/) · [X](https://x.com/AlanNguyen1ns) · [Apache License 2.0](LICENSE)
 
 The portfolio of An Nguyen, solution architect and tech lead in Ho Chi Minh City. Four platforms stand in a 3D machine hall as running systems. Raise the load, take a service down, leave out a queue, and see who notices.
 
@@ -85,7 +85,7 @@ pnpm dev       # http://localhost:4321
 
 ## License
 
-The code is under the [MIT License](LICENSE), © 2026 An Nguyen. three.js and Astro are under the MIT License as well, and the typeface [Archivo](https://github.com/Omnibus-Type/Archivo) is under the SIL Open Font License 1.1. Their notices are in [public/licenses.txt](public/licenses.txt), which the site serves too.
+The code is under the [Apache License 2.0](LICENSE), © 2026 An Nguyen. three.js and Astro are under the MIT License, and the typeface [Archivo](https://github.com/Omnibus-Type/Archivo) is under the SIL Open Font License 1.1. Their notices are in [public/licenses.txt](public/licenses.txt), which the site serves too.
 
 If you build your own portfolio on this, please put your own name, words, logo and projects in it. Start in `src/content`.
 

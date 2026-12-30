@@ -11,7 +11,7 @@ built: [three.js, React, TypeScript, Blender]
 form: scales
 published: true
 rights: own
-licence: MIT
+licence: Apache-2.0
 loads: 2
 sideways: true
 links:

@@ -12,7 +12,7 @@ form: blades
 featured: 3
 published: true
 rights: own
-licence: MIT
+licence: Apache-2.0
 loads: 10
 madeWith: { project: aaa-studio, what: the hero }
 links:
