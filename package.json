@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.1.0",
   "description": "Portfolio of An Nguyen, solution architect: live system simulations in a 3D hall you can load, break and repair.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "An Nguyen (https://alandev.io.vn)",
   "homepage": "https://alandev.io.vn",
   "repository": {

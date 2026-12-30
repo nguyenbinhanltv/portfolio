@@ -1,4 +1,4 @@
-The code of this site is under the MIT License: https://github.com/nguyenbinhanltv/portfolio/blob/site/LICENSE
+The code of this site is under the Apache License 2.0: https://github.com/nguyenbinhanltv/portfolio/blob/site/LICENSE
 It is served together with the work of others, under the licenses below.
 
 

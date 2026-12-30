@@ -12,7 +12,7 @@ form: whip
 featured: 2
 published: true
 rights: own
-licence: MIT
+licence: Apache-2.0
 credit: An unofficial fan project, not endorsed by the companies behind the agents.
 links:
   - { label: Download, href: "https://github.com/nguyenbinhanltv/whipcode/releases/latest" }

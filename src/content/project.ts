@@ -28,6 +28,7 @@ export const STATUS = {
 /** Where to read what each licence allows. */
 export const LICENCES = {
   MIT: "https://opensource.org/license/mit",
+  "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0",
   "AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
 } as const;
 
